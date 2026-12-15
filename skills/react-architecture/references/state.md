@@ -22,7 +22,8 @@ Install: `yarn add react-hook-form @hookform/resolvers`.
 
 For state that several features share and that doesn't come from a backend: theme, a basket before signing in, what is selected.
 
-- One `proxy` per file in `state/`, with the functions that change it next to it. Nobody else writes to it.
+- One `proxy` per file in `state/`, with the functions that change it inside it: `themeState.choose(theme)`. Nobody else
+  writes to it, and the file exports only the proxy.
 - Read with `useSnapshot` in a component, and from the proxy itself in functions.
 - Keep a union in a field of the proxy (`{ theme: 'dark' }`), or replace the whole state, so half a change is never visible.
 - What you load from storage is outside data: `safeParse` it. See `themeState.ts` in the example.

@@ -29,7 +29,9 @@ export function createResolver(root: string): Resolve {
 	const find = createFinder(realRoot)
 	return (file, specifier) => {
 		const found = find(file, specifier)
-		if (found === null) return null
+		if (found === null) {
+			return null
+		}
 		const relative = path.relative(realRoot, found).split(path.sep).join('/')
 		return relative.startsWith('..') ? null : relative
 	}

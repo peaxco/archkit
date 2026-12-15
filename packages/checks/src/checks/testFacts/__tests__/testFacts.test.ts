@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-import { BACKEND, createProject, FRONTEND, summary } from '../../../testing/createProject.ts'
+import { createProject, FRONTEND, summary } from '../../../testing/createProject.ts'
 import { createRepository } from '../../../testing/createRepository.ts'
 import { listTests, testFacts } from '../testFacts.ts'
 
@@ -43,33 +43,6 @@ it('accepts a fake of another package', () => {
 it('reports a test that uses nothing of ours', () => {
 	const code = "import { expect, it } from 'vitest'\nit('adds', () => { expect(1 + 1).toBe(2) })"
 	expect(facts(FRONTEND, { [TEST]: code })).toEqual([`tests/tests-nothing-of-ours ${TEST}:1`])
-})
-
-const USER = 'src/domains/user'
-const ACTIONS = {
-	[`${USER}/actions/disableUser.ts`]: "import { endSession } from './endSession.ts'",
-	[`${USER}/actions/endSession.ts`]: '',
-}
-
-it('reports only the action whose refusal nobody tests, also when a tested action calls it', () => {
-	const test = [
-		"import { disableUser } from '../disableUser.ts'",
-		"it('a', () => expect(disableUser()).rejects.toMatchObject({ code: 'FORBIDDEN' }))",
-	].join('\n')
-	const files = { ...ACTIONS, [`${USER}/actions/__tests__/disableUser.test.ts`]: test }
-	expect(facts(BACKEND, files)).toEqual([`tests/no-refusal ${USER}/actions/endSession.ts:1`])
-})
-
-it('counts a refusal that is tested through HTTP', () => {
-	const files = {
-		[`${USER}/actions/disableUser.ts`]: '',
-		[`${USER}/routes/disableUser/index.ts`]: "import { disableUser } from '../../actions/disableUser.ts'",
-		[`${USER}/routes/disableUser/__tests__/a.test.ts`]: [
-			"import { createTestApp } from '#src/testing/createTestApp.ts'",
-			"it('a', () => { expect(createTestApp().status).toBe(403) })",
-		].join('\n'),
-	}
-	expect(facts(BACKEND, files)).toEqual(['passed'])
 })
 
 it('lists every test and says which files changed', () => {

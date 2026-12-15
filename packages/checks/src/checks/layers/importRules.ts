@@ -1,7 +1,8 @@
+import { locate } from '../../lib/location.ts'
 import type { ImportedModule } from '../../lib/ast.ts'
 import type { Finding } from '../../lib/findings.ts'
 import type { Location } from '../../lib/location.ts'
-import { locate } from '../../lib/location.ts'
+
 import { MATRICES, PUBLIC_CODE } from './matrix.ts'
 
 type Kind = keyof typeof MATRICES
@@ -18,13 +19,17 @@ type DomainLocation = Exclude<Location, { kind: 'outside' }>
 export function checkImport(edge: Edge): Finding[] {
 	const from = locate(edge.file)
 	const to = locate(edge.target)
-	if (to.kind === 'outside') return checkTestingImport(edge)
+	if (to.kind === 'outside') {
+		return checkTestingImport(edge)
+	}
 	return [...checkRoutesIndex(edge, to), ...checkDomainEdge(edge, from, to)]
 }
 
 /** Only tests get here through their own files, which this check leaves out. */
 function checkTestingImport(edge: Edge): Finding[] {
-	if (!edge.target.startsWith('src/testing/') || edge.file.startsWith('src/testing/')) return []
+	if (!edge.target.startsWith('src/testing/') || edge.file.startsWith('src/testing/')) {
+		return []
+	}
 	return [
 		finding(edge, {
 			rule: 'layers/testing-in-production',
@@ -35,13 +40,25 @@ function checkTestingImport(edge: Edge): Finding[] {
 }
 
 function checkDomainEdge(edge: Edge, from: Location, to: DomainLocation): Finding[] {
-	if (from.kind === 'outside') return []
-	if (from.domain !== to.domain) return checkCrossDomain(edge, from)
-	if (from.kind === 'domainRoot') return checkIndexImport(edge, to)
-	if (to.kind === 'domainRoot') return []
-	if (from.folder === to.folder) return checkSiblingUnit(edge, from, to)
+	if (from.kind === 'outside') {
+		return []
+	}
+	if (from.domain !== to.domain) {
+		return checkCrossDomain(edge, from)
+	}
+	if (from.kind === 'domainRoot') {
+		return checkIndexImport(edge, to)
+	}
+	if (to.kind === 'domainRoot') {
+		return []
+	}
+	if (from.folder === to.folder) {
+		return checkSiblingUnit(edge, from, to)
+	}
 	const allowed = MATRICES[edge.kind][from.folder]
-	if (allowed === undefined || allowed.includes(to.folder)) return []
+	if (allowed === undefined || allowed.includes(to.folder)) {
+		return []
+	}
 	return [
 		finding(edge, {
 			rule: 'layers/direction',
@@ -53,7 +70,9 @@ function checkDomainEdge(edge: Edge, from: Location, to: DomainLocation): Findin
 
 /** index.ts describes the domain's types, so it may look at schemas and tables but not at internal types. */
 function checkIndexImport(edge: Edge, to: DomainLocation): Finding[] {
-	if (to.kind !== 'domainFolder' || to.folder !== 'types') return []
+	if (to.kind !== 'domainFolder' || to.folder !== 'types') {
+		return []
+	}
 	return [
 		finding(edge, {
 			rule: 'layers/domain-type-in-types-folder',
@@ -65,7 +84,9 @@ function checkIndexImport(edge: Edge, to: DomainLocation): Finding[] {
 
 function checkCrossDomain(edge: Edge, from: DomainLocation): Finding[] {
 	const home = PUBLIC_CODE[edge.kind]
-	if (edge.imported.kind === 'type' || (from.kind === 'domainFolder' && from.folder === home)) return []
+	if (edge.imported.kind === 'type' || (from.kind === 'domainFolder' && from.folder === home)) {
+		return []
+	}
 	return [
 		finding(edge, {
 			rule: 'layers/cross-domain-code',
@@ -76,12 +97,18 @@ function checkCrossDomain(edge: Edge, from: DomainLocation): Finding[] {
 }
 
 function checkSiblingUnit(edge: Edge, from: DomainLocation, to: DomainLocation): Finding[] {
-	if (from.kind !== 'domainFolder' || to.kind !== 'domainFolder') return []
-	if (from.folder !== 'features' && from.folder !== 'routes') return []
+	if (from.kind !== 'domainFolder' || to.kind !== 'domainFolder') {
+		return []
+	}
+	if (from.folder !== 'features' && from.folder !== 'routes') {
+		return []
+	}
 	const [fromUnit, ...fromInside] = from.rest
 	const [toUnit, ...toInside] = to.rest
 	const isSameUnit = fromUnit === toUnit || toInside.length === 0
-	if (isSameUnit || /^index\.tsx?$/.test(toInside.join('/'))) return []
+	if (isSameUnit || /^index\.tsx?$/.test(toInside.join('/'))) {
+		return []
+	}
 	const importer = fromInside.length === 0 ? `${from.folder}/index.ts` : `${fromUnit}`
 	return [
 		finding(edge, {
@@ -94,9 +121,13 @@ function checkSiblingUnit(edge: Edge, from: DomainLocation, to: DomainLocation):
 
 /** routes/index.ts mounts a domain on the app. Other domains use actions. */
 function checkRoutesIndex(edge: Edge, to: DomainLocation): Finding[] {
-	if (to.kind !== 'domainFolder' || to.folder !== 'routes') return []
+	if (to.kind !== 'domainFolder' || to.folder !== 'routes') {
+		return []
+	}
 	const from = locate(edge.file)
-	if (from.kind === 'outside' || from.domain === to.domain) return []
+	if (from.kind === 'outside' || from.domain === to.domain) {
+		return []
+	}
 	return [
 		finding(edge, {
 			rule: 'layers/routes-are-for-the-app',

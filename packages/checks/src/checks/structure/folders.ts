@@ -1,5 +1,5 @@
-import type { ProjectKind } from '../../lib/config.ts'
 import { MATRICES } from '../layers/matrix.ts'
+import type { ProjectKind } from '../../lib/config.ts'
 
 type Folders = {
 	/** Folders a domain may have. */

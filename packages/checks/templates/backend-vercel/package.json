@@ -1,0 +1,12 @@
+{
+	"scripts": {
+		"build": "vite build --ssr src/server.ts --outDir dist"
+	},
+	"devDependencies": {
+		"@types/node": "^24.0.0",
+		"vercel": ""
+	},
+	"engines": {
+		"node": ">=24.15.0 <25"
+	}
+}

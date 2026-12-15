@@ -1,6 +1,7 @@
 import type { ProjectKind } from '../../lib/config.ts'
 import type { Finding } from '../../lib/findings.ts'
 import type { Checker, TypedFile } from '../../lib/types.ts'
+
 import { findDataSources } from './dataSources.ts'
 import { createUseCheck } from './safeUses.ts'
 

@@ -1,0 +1,22 @@
+import { expect, it } from 'vitest'
+
+import { createTestApp } from '@/testing/createTestApp.ts'
+
+import { userTable } from '../../../models/userTable.ts'
+
+const ID = 'b3f1c8e2-5d7a-4c1e-9a6b-2f8d0e4c7a11'
+
+it('returns the account', async () => {
+	const { app, services } = await createTestApp()
+	await services.db.insert(userTable).values({ id: ID, email: 'ada@example.com' })
+	const response = await app.request(`/user/${ID}`)
+	expect(response.status).toBe(200)
+	expect(await response.json()).toEqual({ status: 'pendingConfirmation', id: ID, email: 'ada@example.com' })
+})
+
+it('answers 404 when there is nobody with that id', async () => {
+	const { app } = await createTestApp()
+	const response = await app.request(`/user/${ID}`)
+	expect(response.status).toBe(404)
+	expect(await response.json()).toEqual({ code: 'USER_NOT_FOUND' })
+})

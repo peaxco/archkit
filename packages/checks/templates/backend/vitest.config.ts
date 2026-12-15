@@ -4,10 +4,12 @@ export default defineConfig({
 	test: {
 		projects: [
 			{
+				resolve: { tsconfigPaths: true },
 				test: {
 					name: 'unit',
 					include: ['src/**/__tests__/*.test.ts'],
-					globalSetup: './src/testing/migrateOnce.ts',
+					clearMocks: true,
+					restoreMocks: true,
 					testTimeout: 15_000,
 				},
 			},

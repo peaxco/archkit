@@ -1,5 +1,4 @@
-import type { Db } from '#src/db/db.ts'
-import type { Logger } from '#src/lib/logger/createLogger.ts'
+import type { Logger } from '@/lib/logger/createLogger.ts'
 
-/** What actions need from outside. Inside a transaction, pass { ...services, db: tx }. */
-export type Services = { readonly db: Db; readonly log: Logger }
+/** What actions need from outside. A new client goes here, and src/app/createServices.ts makes it. */
+export type Services = { readonly log: Logger }

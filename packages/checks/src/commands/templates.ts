@@ -5,6 +5,7 @@ import { z } from 'zod'
 
 import { PACKAGE_ROOT, readOwnJson } from '../lib/ownFiles.ts'
 import { listFiles } from '../lib/project.ts'
+import { deepMerge } from '../lib/sharedConfigs.ts'
 
 const TEMPLATES = path.join(PACKAGE_ROOT, 'templates')
 
@@ -28,11 +29,27 @@ export function planFiles(names: readonly string[], replacements: Replacements, 
 				manifest = merge(manifest, jsonObject.parse(JSON.parse(content)))
 				continue
 			}
-			add(fill(file, replacements).replace('_gitignore', '.gitignore'), content)
+			add(realName(fill(file, replacements)), content)
 		}
 	}
-	if (Object.keys(manifest).length > 0) add('package.json', toJson(withVersions(manifest)))
+	if (Object.keys(manifest).length > 0) {
+		add('package.json', toJson(withVersions(manifest)))
+	}
 	return plan
+}
+
+/** Files that npm and yarn leave out of a package, so the templates keep them under another name. */
+const STORED_AS: ReadonlyMap<string, string> = new Map([
+	['_gitignore', '.gitignore'],
+	['_yarnrc.yml', '.yarnrc.yml'],
+	['_github', '.github'],
+])
+
+function realName(file: string): string {
+	return file
+		.split('/')
+		.map(part => STORED_AS.get(part) ?? part)
+		.join('/')
 }
 
 /** Files of the plan that are there already. */
@@ -61,17 +78,18 @@ function fill(text: string, replacements: Replacements): string {
 }
 
 function merge(base: JsonObject, extra: JsonObject): JsonObject {
-	const merged: JsonObject = { ...base }
-	for (const [key, value] of Object.entries(extra)) {
-		const before = jsonObject.safeParse(merged[key])
-		const after = jsonObject.safeParse(value)
-		merged[key] = before.success && after.success ? sortKeys({ ...before.data, ...after.data }, key) : value
-	}
-	return merged
+	return Object.fromEntries(
+		Object.entries(deepMerge(base, extra)).map(([key, value]) => {
+			const object = jsonObject.safeParse(value)
+			return [key, object.success ? sortKeys(object.data, key) : value]
+		}),
+	)
 }
 
 function sortKeys(object: JsonObject, key: string): JsonObject {
-	if (!key.endsWith('ependencies')) return object
+	if (!key.endsWith('ependencies')) {
+		return object
+	}
 	return Object.fromEntries(Object.entries(object).sort(([a], [b]) => (a < b ? -1 : 1)))
 }
 
@@ -85,7 +103,11 @@ function withVersions(manifest: JsonObject): JsonObject {
 		)
 	}
 	const pinned = { ...manifest }
-	for (const key of ['dependencies', 'devDependencies']) if (key in manifest) pinned[key] = pin(manifest[key])
+	for (const key of ['dependencies', 'devDependencies']) {
+		if (key in manifest) {
+			pinned[key] = pin(manifest[key])
+		}
+	}
 	return pinned
 }
 

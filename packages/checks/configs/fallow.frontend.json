@@ -1,0 +1,6 @@
+{
+	"ignoreDependencies": ["axios", "size-limit", "@size-limit/file", "vitest-browser-react"],
+	"rules": {
+		"unused-component-props": "error"
+	}
+}

@@ -3,8 +3,10 @@ import { userEvent } from '@testing-library/user-event'
 import { HttpResponse, http } from 'msw'
 import { expect, it } from 'vitest'
 
-import { renderWithQueries } from '#src/testing/renderWithQueries.tsx'
-import { API_URL, server } from '#src/testing/server.ts'
+import { API_URL } from '@/testing/API_URL.ts'
+import { renderWithQueries } from '@/testing/renderWithQueries.tsx'
+import { server } from '@/testing/server.ts'
+
 import { UserProfile } from '../../UserProfile/index.ts'
 
 const USER = { id: 'b3f1c8e2-5d7a-4c1e-9a6b-2f8d0e4c7a11', email: 'old@example.com', status: 'active' }

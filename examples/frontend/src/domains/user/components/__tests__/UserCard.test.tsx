@@ -1,8 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import { expect, it } from 'vitest'
 
-import type { User } from '../../index.ts'
 import { UserCard } from '../UserCard.tsx'
+import type { User } from '../../index.ts'
 
 const base = { id: 'user-1', email: 'ada@example.com' }
 

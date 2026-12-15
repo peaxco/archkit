@@ -1,6 +1,7 @@
 import type { ProjectKind } from '../../lib/config.ts'
-import type { Parser } from './parsers.ts'
+
 import { parseBiome, parseFallow, parseGitleaks, parseTsc } from './parsers.ts'
+import type { Parser } from './parsers.ts'
 
 export type Tool = {
 	readonly check: string
@@ -16,7 +17,11 @@ export type Tool = {
 	readonly compares: 'base' | 'nothing'
 	/** Output of a run that passed without measuring anything. It is reported as skipped, not as passed. */
 	readonly emptyRun: RegExp | null
+	/** Output of a run that couldn't start because something outside the project is missing. Skipped, as a missing tool is. */
+	readonly unavailable: RegExp | null
 	readonly install: string
+	/** What runs the command in a terminal: yarn for a package's binary, nothing for a program of its own. */
+	readonly runAloneWith: 'yarn' | 'yarn exec' | null
 }
 
 const CODE: readonly ProjectKind[] = ['backend', 'frontend', 'contracts']
@@ -26,13 +31,21 @@ const DEFAULTS = {
 	needs: null,
 	compares: 'nothing',
 	emptyRun: null,
+	unavailable: null,
 	install: 'yarn install',
+	runAloneWith: 'yarn',
 } as const
 
 /** fallow 3.57 can't read back its own mutation cache: every second run would fail. */
 export const MUTATION = ['mutation', '--allow-dirty', '--no-cache', '--time-budget', '10m', '--quiet'] as const
 
-const GITLEAKS = { scope: 'repo', command: 'gitleaks', parse: parseGitleaks, install: 'brew install gitleaks' } as const
+const GITLEAKS = {
+	scope: 'repo',
+	command: 'gitleaks',
+	parse: parseGitleaks,
+	install: 'brew install gitleaks',
+	runAloneWith: null,
+} as const
 
 export const TOOLS: readonly Tool[] = [
 	{
@@ -125,10 +138,22 @@ export const TOOLS: readonly Tool[] = [
 	},
 	{
 		...DEFAULTS,
+		// The app's own script compares the screenshots, with Chrome in Docker.
+		check: 'visual',
+		scope: ['frontend'],
+		command: 'yarn',
+		args: ['run', 'test:visual'],
+		needs: /\.visual\.test\.tsx$/,
+		unavailable: /^(?:Docker is not running|Playwright is not installed)\b.*$/m,
+		runAloneWith: null,
+	},
+	{
+		...DEFAULTS,
 		check: 'bundleSize',
 		scope: ['frontend'],
 		command: 'sh',
 		args: ['-c', 'vite build --mode test --logLevel error && size-limit'],
+		runAloneWith: 'yarn exec',
 	},
 	{
 		...DEFAULTS,

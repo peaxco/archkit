@@ -1,0 +1,3 @@
+#!/bin/sh
+
+sh .husky/git-hooks/lockfile-changed.sh 'HEAD@{1}' HEAD

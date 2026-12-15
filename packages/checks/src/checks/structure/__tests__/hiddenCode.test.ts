@@ -6,15 +6,18 @@ import { structure } from '../structure.ts'
 const check = (files: Record<string, string>, config: object = BACKEND) =>
 	summary(structure(createProject(config, files)))
 
+const DATABASE = { ...BACKEND, database: true }
+
 it.each(['coverage', 'dist', 'drizzle'])('refuses a folder called %s in src, because tools skip it', name => {
-	expect(check({ [`src/lib/${name}/a/b.ts`]: '', [`src/lib/${name}/c.ts`]: '' })).toEqual([
+	expect(check({ [`src/lib/${name}/a/b.ts`]: '', [`src/lib/${name}/c.ts`]: '' }, DATABASE)).toEqual([
 		`structure/skipped-folder src/lib/${name}:1`,
 	])
 	expect(check({ [`${name}/a.ts`]: '' })).toEqual(['passed'])
 })
 
-it('accepts the folder that archkit.json names for migrations', () => {
-	expect(check({ 'src/db/drizzle/0000.sql': '' }, { ...BACKEND, migrations: 'src/db/drizzle' })).toEqual(['passed'])
+it('accepts a folder called drizzle without a database, where no tool skips it', () => {
+	expect(check({ 'src/lib/drizzle/a.ts': '' })).toEqual(['passed'])
+	expect(check({ 'src/lib/drizzle/a.ts': '' }, FRONTEND)).toEqual(['passed'])
 })
 
 it.each(['js', 'jsx', 'mjs', 'cjs', 'mts', 'cts'])(

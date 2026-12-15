@@ -3,11 +3,12 @@ import path from 'node:path'
 import { z } from 'zod'
 
 import { parseFile } from '../../lib/ast.ts'
-import type { Finding } from '../../lib/findings.ts'
 import { parseJson } from '../../lib/parseJson.ts'
-import type { Project } from '../../lib/project.ts'
 import { sourceFiles } from '../../lib/project.ts'
 import { run } from '../../lib/run.ts'
+import type { Finding } from '../../lib/findings.ts'
+import type { Project } from '../../lib/project.ts'
+
 import { checkSuppressions } from './suppressions.ts'
 
 const REQUIRED_FLAGS = [
@@ -45,10 +46,13 @@ type ShownConfig = z.infer<typeof shownConfig>
 export function checkTypescript(project: Project): Finding[] {
 	const { root } = project
 	const result = run(root, 'tsc', ['--showConfig', '-p', '.'])
-	if (result.status === 'missing') return [finding(CONFIG, 'TypeScript is not installed.', 'yarn add -D typescript')]
+	if (result.status === 'missing') {
+		return [finding(CONFIG, 'TypeScript is not installed.', 'yarn add -D typescript')]
+	}
 	const parsed = shownConfig.safeParse(parseJson(result.stdout))
-	if (!parsed.success)
+	if (!parsed.success) {
 		return [finding(CONFIG, `tsconfig.json can't be read: ${result.output.slice(0, 200)}`, 'Fix tsconfig.json.')]
+	}
 	const sources = sourceFiles(project)
 	return [
 		...checkOptions(parsed.data),
@@ -61,10 +65,10 @@ function checkOptions({ compilerOptions }: ShownConfig): Finding[] {
 	const off = [
 		...REQUIRED_FLAGS.filter(flag => compilerOptions[flag] !== true),
 		...PARTS_OF_STRICT.filter(flag => compilerOptions[flag] === false),
-	].map(flag =>
-		finding(CONFIG, `"${flag}" is off.`, 'Extend a tsconfig from archkit/configs and do not turn it off.'),
-	)
-	if (compilerOptions['noCheck'] !== true) return off
+	].map(flag => finding(CONFIG, `"${flag}" is off.`, 'Set it to true, as archkit init writes it.'))
+	if (compilerOptions['noCheck'] !== true) {
+		return off
+	}
 	return [...off, finding(CONFIG, '"noCheck" switches the type check off.', 'Remove it.')]
 }
 
@@ -72,7 +76,9 @@ function checkOptions({ compilerOptions }: ShownConfig): Finding[] {
 function checkCoverage({ files }: ShownConfig, sources: readonly string[]): Finding[] {
 	const covered = new Set(files.map(file => path.posix.normalize(file)))
 	const missed = sources.filter(file => !covered.has(file))
-	if (missed.length === 0) return []
+	if (missed.length === 0) {
+		return []
+	}
 	const message = `The type check leaves out ${missed.slice(0, 3).join(', ')}${missed.length > 3 ? ' and more' : ''}.`
 	return [finding(CONFIG, message, 'Put "src" in "include", and leave nothing out with "exclude" or "files".')]
 }

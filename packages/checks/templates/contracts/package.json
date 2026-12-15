@@ -16,7 +16,6 @@
 	"devDependencies": {
 		"@fast-check/vitest": "",
 		"@types/node": "^24.0.0",
-		"archkit": "{{archkit}}",
 		"fallow": "",
 		"typescript": "",
 		"vite": "",

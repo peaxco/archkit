@@ -1,4 +1,5 @@
-import { notReachable } from '#src/utils/notReachable.ts'
+import { notReachable } from '@/utils/notReachable.ts'
+
 import { UserCard } from '../../components/UserCard.tsx'
 import { useUser } from '../../hooks/useUser.ts'
 import { ChangeEmail } from '../ChangeEmail/index.ts'

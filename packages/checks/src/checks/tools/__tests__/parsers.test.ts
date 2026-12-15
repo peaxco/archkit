@@ -32,17 +32,6 @@ it('reads fallow findings with and without a line, and leaves out its measuremen
 	])
 })
 
-it('says what to use instead of a banned import', () => {
-	const output = [
-		'policy-violation:src/a.ts:2:axios banned by banned-dependencies/axios',
-		'policy-violation:src/domains/user/utils/b.ts:1:@hono/zod-validator banned by banned-dependencies/@hono/*',
-	].join('\n')
-	expect(parseFallow(output, '/app')).toMatchObject([
-		{ line: 2, fix: expect.stringContaining('request() from src/lib/http') },
-		{ fix: expect.stringContaining('Only routes know about HTTP') },
-	])
-})
-
 it('reads squawk warnings, which count lines from 0', () => {
 	const output = 'drizzle/1.sql:0:22: warning: adding-required-field a new column needs a default'
 	expect(places(parseSquawk(output, '/app'))).toEqual(['unsafeMigrations/adding-required-field drizzle/1.sql:1'])

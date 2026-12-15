@@ -26,19 +26,27 @@ export function countVerdicts(input: string, files: readonly ListedFile[]): Coun
 	const problems: string[] = []
 	for (const line of lines) {
 		const [verdict = '', place = ''] = line.split(/\s+/)
-		if (!VERDICTS.some(one => one === verdict))
+		if (!VERDICTS.some(one => one === verdict)) {
 			problems.push(`"${line}" doesn't start with ${VERDICTS.join(', ')}.`)
-		else if (!known.has(place)) problems.push(`There is no test at ${place}.`)
-		else if (given.has(place)) problems.push(`${place} has two verdicts.`)
-		else given.set(place, verdict)
+		} else if (!known.has(place)) {
+			problems.push(`There is no test at ${place}.`)
+		} else if (given.has(place)) {
+			problems.push(`${place} has two verdicts.`)
+		} else {
+			given.set(place, verdict)
+		}
 	}
 	const read = new Set([...given.keys()].map(fileOf))
 	const missing = [...known].filter(
 		place => changed.has(fileOf(place)) && read.has(fileOf(place)) && !given.has(place),
 	)
 	problems.push(...missing.map(place => `${place} has no verdict, but other tests in that changed file do.`))
-	if (lines.length === 0) problems.push('Give one "<verdict> <file>:<line>" for each test.')
-	if (problems.length > 0) return { status: 'incomplete', problems }
+	if (lines.length === 0) {
+		problems.push('Give one "<verdict> <file>:<line>" for each test.')
+	}
+	if (problems.length > 0) {
+		return { status: 'incomplete', problems }
+	}
 	const totals = VERDICTS.map(verdict => `${verdict} ${[...given.values()].filter(one => one === verdict).length}`)
 	return { status: 'counted', summary: [`${given.size} read of ${known.size}`, ...totals].join(' · ') }
 }

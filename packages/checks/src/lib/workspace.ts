@@ -4,7 +4,9 @@ import path from 'node:path'
 import { z } from 'zod'
 
 import { hasConfig, loadConfig } from './config.ts'
+import { partsOf } from './sharedConfigs.ts'
 import type { Project } from './project.ts'
+import type { Part } from './sharedConfigs.ts'
 
 const manifestSchema = z.looseObject({
 	workspaces: z
@@ -19,7 +21,9 @@ const manifestSchema = z.looseObject({
 function repoRoot(root: string): string {
 	for (let folder = root; !isCheckout(folder) && folder !== path.dirname(folder); ) {
 		folder = path.dirname(folder)
-		if (hasConfig(folder) && loadConfig(folder).kind === 'monorepo') return folder
+		if (hasConfig(folder) && loadConfig(folder).kind === 'monorepo') {
+			return folder
+		}
 	}
 	return root
 }
@@ -35,14 +39,27 @@ export function isRepoRoot(root: string): boolean {
 
 /** Folders inside a monorepo with their own archkit.json, relative to its root. */
 export function checkedWorkspaces({ config, files }: Project): string[] {
-	if (config.kind !== 'monorepo') return []
+	if (config.kind !== 'monorepo') {
+		return []
+	}
 	return files.filter(file => file.endsWith('/archkit.json')).map(file => path.posix.dirname(file))
+}
+
+/** The parts of archkit's configs that the repository's root configs have: those of every app in it. */
+export function repoParts(project: Project): Part[] {
+	const configs =
+		project.config.kind === 'monorepo'
+			? checkedWorkspaces(project).map(folder => loadConfig(path.join(project.root, folder)))
+			: [project.config]
+	return [...new Set(configs.flatMap(config => partsOf(config)))]
 }
 
 /** Folders that Yarn installs, but that no check looks at. */
 export function uncheckedWorkspaces({ root, config }: Project): string[] {
 	const manifest = path.join(root, 'package.json')
-	if (config.kind !== 'monorepo' || !existsSync(manifest)) return []
+	if (config.kind !== 'monorepo' || !existsSync(manifest)) {
+		return []
+	}
 	const { workspaces } = manifestSchema.parse(JSON.parse(readFileSync(manifest, 'utf8')))
 	const excused = new Set(config.unchecked.map(exemption => exemption.path))
 	return globSync(

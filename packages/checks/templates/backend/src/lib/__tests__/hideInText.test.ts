@@ -8,8 +8,8 @@ it.each([
 	['https://a.b/c?page=2&access_token=x1', 'https://a.b/c?page=2&access_token=[Redacted]'],
 	['https://a.b/#id_token=x1&state=ok', 'https://a.b/#id_token=[Redacted]&state=ok'],
 	['sent https://a.b/sign-in?code=x1 twice', 'sent https://a.b/sign-in?code=[Redacted] twice'],
-	['postgres://app:x1@db:5432/app', 'postgres://app:[Redacted]@db:5432/app'],
-	['postgres://app:x1@x2/x3@db:5432/app', 'postgres://app:[Redacted]@db:5432/app'],
+	['amqp://app:x1@queue:5672/app', 'amqp://app:[Redacted]@queue:5672/app'],
+	['amqp://app:x1@x2/x3@queue:5672/app', 'amqp://app:[Redacted]@queue:5672/app'],
 	['https://a.b/c?X-Amz-Signature=x1', 'https://a.b/c?X-Amz-Signature=[Redacted]'],
 	['sent Bearer x1 twice', 'sent Bearer [Redacted] twice'],
 	['got eyJhbGciOi.eyJzdWIi.x-1_', 'got [Redacted]'],
@@ -36,7 +36,10 @@ it('also looks at the texts in fields and errors', () => {
 
 it('finds a secret by its name, also in a list of headers', () => {
 	const secrets = { secretAccessKey: 'x1', signingKey: 'x1', encryptionKey: 'x1', pwd: 'x1', pass: 'x1' }
-	const headers = [['cookie', 'sid=x1'], ['accept', 'text/html']]
+	const headers = [
+		['cookie', 'sid=x1'],
+		['accept', 'text/html'],
+	]
 	expect(JSON.stringify(hideSecrets({ ...secrets, headers }))).not.toContain('x1')
 	const plain = { cacheKey: 'a', compass: 'b', tokens: 3, headers: [['accept', 'text/html']] }
 	expect(hideSecrets(plain)).toEqual(plain)

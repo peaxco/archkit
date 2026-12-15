@@ -1,33 +1,21 @@
 {
-	"imports": {
-		"#src/*": "./src/*"
-	},
 	"scripts": {
 		"typecheck": "tsc -p .",
-		"test": "vitest run --project unit",
-		"db:generate": "drizzle-kit generate",
-		"db:migrate": "drizzle-kit migrate"
+		"test": "vitest run --project unit"
 	},
 	"dependencies": {
 		"@hono/zod-validator": "",
-		"drizzle-orm": "",
 		"hono": "",
 		"pino": "",
 		"zod": ""
 	},
 	"devDependencies": {
-		"@electric-sql/pglite": "",
 		"@fast-check/vitest": "",
-		"drizzle-kit": "",
-		"squawk-cli": "",
 		"typescript": "",
 		"vite": "",
 		"vitest": ""
 	},
 	"dependenciesMeta": {
-		"squawk-cli": {
-			"built": true
-		},
 		"esbuild": {
 			"built": true
 		}

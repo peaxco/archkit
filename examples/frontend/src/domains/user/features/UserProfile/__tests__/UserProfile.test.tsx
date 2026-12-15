@@ -2,8 +2,10 @@ import { screen } from '@testing-library/react'
 import { HttpResponse, http } from 'msw'
 import { expect, it } from 'vitest'
 
-import { renderWithQueries } from '#src/testing/renderWithQueries.tsx'
-import { API_URL, server } from '#src/testing/server.ts'
+import { API_URL } from '@/testing/API_URL.ts'
+import { renderWithQueries } from '@/testing/renderWithQueries.tsx'
+import { server } from '@/testing/server.ts'
+
 import { UserProfile } from '../UserProfile.tsx'
 
 const ID = 'b3f1c8e2-5d7a-4c1e-9a6b-2f8d0e4c7a11'
@@ -21,7 +23,7 @@ it('does not offer a new address to a disabled user', async () => {
 })
 
 it.each([
-	['a refusal', () => HttpResponse.json({ code: 'FORBIDDEN' }, { status: 403 })],
+	['an error', () => HttpResponse.json({ code: 'USER_NOT_FOUND' }, { status: 404 })],
 	['data of an unexpected shape', () => HttpResponse.json({ id: ID, status: 'deleted' })],
 ])('says so after %s', async (_name, response) => {
 	show(response)

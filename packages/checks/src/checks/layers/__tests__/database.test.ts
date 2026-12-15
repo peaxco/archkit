@@ -27,7 +27,7 @@ it.each([
 	'(raw)`select 1`',
 	'(await Promise.resolve(raw))`select 1`',
 ])('keeps the query %s in models', code => {
-	const source = `declare const connect: (url: string) => Db; export const run = async (actor: Actor) => ${code}`
+	const source = `declare const connect: (url: string) => Db; export const run = async () => ${code}`
 	for (const file of [
 		'src/domains/user/actions/run.ts',
 		'src/domains/user/utils/run.ts',
@@ -42,7 +42,7 @@ it.each([
 })
 
 it('knows the connection of a transaction under any name', () => {
-	const code = `export const run = (actor: Actor, db: Db) => db.transaction(async other => { await other.execute(text) })`
+	const code = `export const run = (db: Db) => db.transaction(async other => { await other.execute(text) })`
 	expect(check(BACKEND, 'src/domains/user/actions/run.ts', code)).toEqual([
 		'layers/query-outside-models src/domains/user/actions/run.ts:1',
 	])
@@ -56,6 +56,6 @@ it.each([`cache.delete(key)`, `new Map().delete(key)`, `save(db)`, `postgres(tex
 )
 
 it('opens a transaction of the driver only in actions', () => {
-	const code = `export const run = (actor: Actor) => raw.begin(sql => save(sql))`
+	const code = `export const run = () => raw.begin(sql => save(sql))`
 	expect(check(BACKEND, 'src/lib/a.ts', code)).toEqual(['layers/transaction-outside-actions src/lib/a.ts:1'])
 })

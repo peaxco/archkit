@@ -2,10 +2,10 @@ import { SyntaxKind } from 'typescript/unstable/ast'
 import { isBinaryExpression, isPropertyAccessExpression } from 'typescript/unstable/ast/is'
 import { SymbolFlags } from 'typescript/unstable/sync'
 
+import { memberType } from '../../lib/types.ts'
 import type { ProjectKind } from '../../lib/config.ts'
 import type { Finding } from '../../lib/findings.ts'
 import type { Checker, Node, Type, TypedFile } from '../../lib/types.ts'
-import { memberType } from '../../lib/types.ts'
 
 type GlobalRule = {
 	/** Where it may be used. */
@@ -69,7 +69,9 @@ export function watchGlobals(checker: Checker, kind: ProjectKind): (typed: Typed
 /** socket.readyState === WebSocket.OPEN, and socket instanceof WebSocket. Neither of them opens a connection. */
 function isQuestion(node: Node): boolean {
 	const { parent } = node
-	if (isPropertyAccessExpression(parent)) return parent.expression === node && SOCKET_STATES.has(parent.name.text)
+	if (isPropertyAccessExpression(parent)) {
+		return parent.expression === node && SOCKET_STATES.has(parent.name.text)
+	}
 	return isBinaryExpression(parent) && parent.operatorToken.kind === SyntaxKind.InstanceOfKeyword
 }
 

@@ -1,0 +1,9 @@
+{
+	"extends": "@peax/archkit/configs/tsconfig.node.json",
+	"compilerOptions": {
+		"paths": {
+			"@/*": ["./src/*"]
+		}
+	},
+	"include": ["src", "*.config.ts"]
+}

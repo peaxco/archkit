@@ -1,5 +1,5 @@
-import type { Logger as PinoLogger } from 'pino'
 import { pino } from 'pino'
+import type { Logger as PinoLogger } from 'pino'
 
 import { hideInText } from './hideInText.ts'
 import { hideSecrets } from './hideSecrets.ts'
@@ -24,17 +24,19 @@ const serializers = { err: (described: unknown) => described }
 
 /** One JSON object per line on stdout, which is what cloud log tools read. */
 export function createLogger(level: LogLevel): Logger {
-	// Cloudflare Workers gets pino's browser build, which would otherwise print objects instead of JSON.
-	return withoutSecrets(pino({ level, formatters, serializers, browser: { formatters, write: writeLine } }))
+	return withoutSecrets(pino({ level, formatters, serializers }))
 }
 
-/** Every field and text loses its secrets before pino sees it, in both builds and also in child(). */
+/** Every field and text loses its secrets before pino sees it, also in child(). */
 function withoutSecrets(logger: PinoLogger): Logger {
 	const write =
 		(level: 'debug' | 'info' | 'warn' | 'error'): Write =>
 		(first: string | Fields, text?: string) => {
-			if (typeof first === 'string') logger[level](hideInText(first))
-			else logger[level](hideSecrets(first), hideInText(text ?? ''))
+			if (typeof first === 'string') {
+				logger[level](hideInText(first))
+			} else {
+				logger[level](hideSecrets(first), hideInText(text ?? ''))
+			}
 		}
 	return {
 		debug: write('debug'),
@@ -43,9 +45,4 @@ function withoutSecrets(logger: PinoLogger): Logger {
 		error: write('error'),
 		child: fields => withoutSecrets(logger.child(hideSecrets(fields))),
 	}
-}
-
-function writeLine(line: object): void {
-	// biome-ignore lint/suspicious/noConsole: Workers has no stdout, and its log tools read console.
-	console.log(JSON.stringify(line))
 }

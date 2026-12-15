@@ -2,11 +2,12 @@ import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { expect, it } from 'vitest'
 
-import { AppError } from '#src/lib/errors/AppError.ts'
-import { commonError } from '#src/lib/errors/commonError.ts'
-import type { Logger } from '#src/lib/logger/createLogger.ts'
-import { createTestServices } from '#src/testing/createTestServices.ts'
-import type { AppEnv } from '#src/types/appEnv.ts'
+import { AppError } from '@/lib/errors/AppError.ts'
+import { commonError } from '@/lib/errors/commonError.ts'
+import { createTestServices } from '@/testing/createTestServices.ts'
+import type { Logger } from '@/lib/logger/createLogger.ts'
+import type { AppEnv } from '@/types/appEnv.ts'
+
 import { handleError } from '../handleError.ts'
 
 const answerTo = async (error: Error) => {
@@ -32,7 +33,7 @@ const answerTo = async (error: Error) => {
 }
 
 it.each([
-	['a known failure', commonError('FORBIDDEN'), { status: 403, body: { code: 'FORBIDDEN' } }],
+	['a known failure', commonError('NOT_FOUND'), { status: 404, body: { code: 'NOT_FOUND' } }],
 	['a body that is not JSON', new HTTPException(400), { status: 400, body: { code: 'MALFORMED_REQUEST' } }],
 	['a surprise, without leaking it', new Error('secret'), { status: 500, body: { code: 'INTERNAL_ERROR' } }],
 ])('answers %s', async (_name, error, expected) => {
@@ -44,5 +45,5 @@ it('logs why something of ours failed, and a refusal only with its code', async 
 	const conflict = new AppError('NAME_TAKEN', 409, new Error('duplicate key'))
 	expect((await answerTo(outage)).lines).toEqual([['error', { code: outage.code, err: outage }]])
 	expect((await answerTo(conflict)).lines).toEqual([['warn', { code: conflict.code, err: conflict }]])
-	expect((await answerTo(commonError('FORBIDDEN'))).lines).toEqual([['warn', { code: 'FORBIDDEN' }]])
+	expect((await answerTo(commonError('NOT_FOUND'))).lines).toEqual([['warn', { code: 'NOT_FOUND' }]])
 })

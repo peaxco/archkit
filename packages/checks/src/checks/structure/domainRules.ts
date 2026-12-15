@@ -1,5 +1,5 @@
-import type { Finding } from '../../lib/findings.ts'
 import { locate } from '../../lib/location.ts'
+import type { Finding } from '../../lib/findings.ts'
 
 import type { foldersFor } from './folders.ts'
 
@@ -21,7 +21,9 @@ function checkPlacement(file: string, folders: Folders): Finding[] {
 	const at = { file, line: 1 }
 	if (location.kind === 'outside') {
 		const folder = file.split('/')[1] ?? ''
-		if (!folders.domainOnly.includes(folder) || file.split('/').length < 3) return []
+		if (!folders.domainOnly.includes(folder) || file.split('/').length < 3) {
+			return []
+		}
 		return [
 			{
 				...at,
@@ -32,7 +34,9 @@ function checkPlacement(file: string, folders: Folders): Finding[] {
 		]
 	}
 	if (location.kind === 'domainRoot') {
-		if (location.name === 'index.ts') return []
+		if (location.name === 'index.ts') {
+			return []
+		}
 		return [
 			{
 				...at,
@@ -42,7 +46,9 @@ function checkPlacement(file: string, folders: Folders): Finding[] {
 			},
 		]
 	}
-	if (location.folder === '__tests__' || folders.domain.includes(location.folder)) return []
+	if (location.folder === '__tests__' || folders.domain.includes(location.folder)) {
+		return []
+	}
 	return [
 		{
 			...at,
@@ -57,7 +63,9 @@ function checkDomainNames(files: readonly string[]): Finding[] {
 	const domains = new Set<string>()
 	for (const file of files) {
 		const location = locate(file)
-		if (location.kind !== 'outside') domains.add(location.domain)
+		if (location.kind !== 'outside') {
+			domains.add(location.domain)
+		}
 	}
 	return [...domains]
 		.filter(domain => !CAMEL_CASE.test(domain))
@@ -65,10 +73,14 @@ function checkDomainNames(files: readonly string[]): Finding[] {
 }
 
 function checkUnits(files: readonly string[], folders: Folders): Finding[] {
-	if (folders.units === '') return []
+	if (folders.units === '') {
+		return []
+	}
 	const inUnits = files.flatMap(file => {
 		const location = locate(file)
-		if (location.kind !== 'domainFolder' || location.folder !== folders.units) return []
+		if (location.kind !== 'domainFolder' || location.folder !== folders.units) {
+			return []
+		}
 		const [unit = '', ...inside] = location.rest
 		return [{ file, base: `src/domains/${location.domain}/${location.folder}`, unit, inside }]
 	})
@@ -121,7 +133,9 @@ function checkUnit(unit: string, inside: readonly string[], kind: string): Findi
 		})
 	}
 	const expected = kind === 'features' ? PASCAL_CASE : CAMEL_CASE
-	if (!expected.test(name)) findings.push(folderCase(unit, kind === 'features' ? 'PascalCase' : 'camelCase'))
+	if (!expected.test(name)) {
+		findings.push(folderCase(unit, kind === 'features' ? 'PascalCase' : 'camelCase'))
+	}
 	return findings
 }
 

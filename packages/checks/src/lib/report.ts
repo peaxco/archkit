@@ -1,4 +1,5 @@
 import { notReachable } from '../utils/notReachable.ts'
+
 import type { CheckResult, Finding } from './findings.ts'
 
 const SHOWN_PER_CHECK = 25

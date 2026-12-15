@@ -14,14 +14,14 @@
 		"format": "biome check --write . && prettier --write '**/*.{md,yml,yaml}' --no-error-on-unmatched-pattern"
 	},
 	"lint-staged": {
-		"*.{ts,tsx,js,mjs,json,jsonc,css}": "biome check --write --error-on-warnings --no-errors-on-unmatched",
+		"*.{ts,js,mjs,json{{lintedExtensions}}}": "biome check --write --error-on-warnings --no-errors-on-unmatched",
 		"*.{md,yml,yaml}": "prettier --write"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "",
 		"@commitlint/cli": "",
 		"@commitlint/config-conventional": "",
-		"archkit": "{{archkit}}",
+		"@peax/archkit": "{{archkit}}",
 		"fallow": "",
 		"husky": "",
 		"lint-staged": "",

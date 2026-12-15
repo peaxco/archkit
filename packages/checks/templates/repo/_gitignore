@@ -2,13 +2,10 @@ node_modules/
 dist/
 coverage/
 .fallow/
-.wrangler/
-test-results/
-playwright-report/
+# {{appIgnores}}
 .env*
 !.env.example
 !.env.test
-.dev.vars*
 .DS_Store
 *.log
 .claude/worktrees/

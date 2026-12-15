@@ -1,10 +1,13 @@
+import { isDeepStrictEqual } from 'node:util'
+
 import { z } from 'zod'
 
+import { absentFrom, describeAbsent, FALLOW_SOURCES, sharedFallow } from '../../lib/sharedConfigs.ts'
 import type { ProjectKind } from '../../lib/config.ts'
 import type { Finding } from '../../lib/findings.ts'
+import type { Part } from '../../lib/sharedConfigs.ts'
 
 const fallowSchema = z.looseObject({
-	extends: z.array(z.string()).default([]),
 	entry: z.array(z.string()).default([]),
 	ignorePatterns: z.array(z.string()).default([]),
 	rules: z.record(z.string(), z.string()).default({}),
@@ -34,19 +37,11 @@ type FallowConfig = z.infer<typeof fallowSchema>
 type Boundaries = NonNullable<FallowConfig['boundaries']>
 
 const FILE = '.fallowrc.json'
-const BASE = 'npm:archkit/configs/fallow.base.json'
 
-/** Everything else is shared: a mutation score of 0 or a higher complexity would hide problems quietly. */
-const OWN_SETTINGS = new Set([
-	'$schema',
-	'boundaries',
-	'entry',
-	'extends',
-	'ignoreDependencies',
-	'ignorePatterns',
-	'rules',
-])
-const OUTSIDE_ZONES = new Set(['*.config.*', 'index.html'])
+/** Everything else must be archkit's, exactly: a mutation score of 0 or a higher complexity would hide problems quietly. */
+const OWN_SETTINGS = new Set(['$schema', 'boundaries', 'entry', 'ignoreDependencies', 'ignorePatterns', 'rules'])
+/** Tooling around the app: configs, the page Vite starts from, and scripts such as the one for screenshots. */
+const OUTSIDE_ZONES = new Set(['*.config.*', 'index.html', 'scripts/*'])
 
 /** Code that is started or used from outside. Any other pattern would make fallow take unused code for used. */
 const ENTRY_PATTERNS = new Set(['src/**/__tests__/*.e2e.ts', 'src/domains/*/{schemas,errors}/*.ts'])
@@ -61,32 +56,63 @@ const PUBLIC_FILES = {
  * A project lists its own domain rules, and fallow then drops the shared ones. Without the "domains" rule every
  * unlisted domain could import anything, with no warning, so the rule's presence is checked here.
  */
-export function checkFallowConfig(raw: unknown, kind: ProjectKind, exempt: readonly string[]): Finding[] {
+export function checkFallowConfig(
+	raw: unknown,
+	kind: ProjectKind,
+	exempt: readonly string[],
+	parts: readonly Part[],
+): Finding[] {
 	const parsed = fallowSchema.safeParse(raw)
-	if (!parsed.success)
+	if (!parsed.success) {
 		return [
 			problem(
 				`${FILE} has an unexpected shape: ${z.prettifyError(parsed.error)}`,
 				'Compare it with the archkit template.',
 			),
 		]
+	}
 	const config = parsed.data
+	if ('extends' in config) {
+		return [
+			problem(
+				'It takes settings from another config.',
+				"Write archkit's settings into it, as archkit init does.",
+			),
+		]
+	}
+	const shared = fallowSchema.parse(sharedFallow(parts))
 	return [
-		...(config.extends.join() === BASE
-			? []
-			: [problem('It does not extend only the shared config.', `Write "extends": ["${BASE}"].`)]),
-		...checkSettings(config),
+		...checkShared(config, shared),
+		...checkSettings(config, shared),
 		...checkEntries(config),
-		...checkIgnored(config, exempt),
-		...checkLevels(config),
+		...checkIgnored(config, exempt, shared),
+		...checkLevels(config, shared),
 		...(kind === 'backend' || kind === 'frontend' ? checkBoundaries(config.boundaries, PUBLIC_FILES[kind]) : []),
 	]
 }
 
-function checkSettings(config: FallowConfig): Finding[] {
-	return Object.keys(config)
-		.filter(key => !OWN_SETTINGS.has(key))
-		.map(key => problem(`"${key}" changes a shared setting.`, `Remove it from ${FILE}.`))
+/** archkit's settings are all there: the shared ones unchanged, the lists the project may grow with every item. */
+function checkShared(config: FallowConfig, shared: FallowConfig): Finding[] {
+	const isOwn = (at: string) => OWN_SETTINGS.has(at.split('.')[0] ?? '')
+	return absentFrom(shared, config)
+		.filter(absent => isOwn(absent.path))
+		.map(absent => {
+			const { message, fix } = describeAbsent(absent, FALLOW_SOURCES)
+			return problem(message, fix)
+		})
+}
+
+function checkSettings(config: FallowConfig, shared: FallowConfig): Finding[] {
+	const keys = new Set([...Object.keys(config), ...Object.keys(shared)])
+	const copy = `Set it as node_modules/@peax/archkit/${FALLOW_SOURCES} has it.`
+	return [...keys]
+		.filter(key => !OWN_SETTINGS.has(key) && !isDeepStrictEqual(config[key], shared[key]))
+		.map(key => {
+			if (!(key in shared)) {
+				return problem(`"${key}" is not a setting of archkit's.`, `Remove it from ${FILE}.`)
+			}
+			return problem(key in config ? `"${key}" changes a shared setting.` : `"${key}" is missing.`, copy)
+		})
 }
 
 function checkEntries({ entry }: FallowConfig): Finding[] {
@@ -97,9 +123,9 @@ function checkEntries({ entry }: FallowConfig): Finding[] {
 		)
 }
 
-function checkIgnored({ ignorePatterns }: FallowConfig, exempt: readonly string[]): Finding[] {
+function checkIgnored({ ignorePatterns }: FallowConfig, exempt: readonly string[], shared: FallowConfig): Finding[] {
 	return ignorePatterns
-		.filter(glob => !exempt.includes(glob))
+		.filter(glob => !exempt.includes(glob) && !shared.ignorePatterns.includes(glob))
 		.map(glob =>
 			problem(
 				`It leaves out "${glob}".`,
@@ -108,20 +134,24 @@ function checkIgnored({ ignorePatterns }: FallowConfig, exempt: readonly string[
 		)
 }
 
-function checkLevels({ rules }: FallowConfig): Finding[] {
-	return Object.entries(rules)
-		.filter(([, level]) => level !== 'error')
-		.map(([rule, level]) =>
-			problem(
-				`The rule "${rule}" is lowered to "${level}".`,
-				'Remove it, or suppress single findings with a reason.',
-			),
-		)
+function checkLevels({ rules }: FallowConfig, shared: FallowConfig): Finding[] {
+	return (
+		Object.entries(rules)
+			// archkit's own rules are compared in checkShared.
+			.filter(([rule, level]) => level !== 'error' && !(rule in shared.rules))
+			.map(([rule, level]) =>
+				problem(
+					`The rule "${rule}" is lowered to "${level}".`,
+					'Remove it, or suppress single findings with a reason.',
+				),
+			)
+	)
 }
 
 function checkBoundaries(boundaries: Boundaries | undefined, publicFiles: readonly string[]): Finding[] {
-	if (boundaries === undefined)
+	if (boundaries === undefined) {
 		return [problem('It has no boundaries.', 'Copy "boundaries" from the archkit template.')]
+	}
 	const isCovered =
 		boundaries.coverage?.requireAllFiles === true &&
 		boundaries.coverage.allowUnmatched.every(glob => OUTSIDE_ZONES.has(glob))
@@ -150,7 +180,9 @@ function checkBoundaries(boundaries: Boundaries | undefined, publicFiles: readon
 function checkDomainZone({ zones }: Boundaries, publicFiles: readonly string[]): Finding[] {
 	const domains = zones.find(zone => zone.name === 'domains')
 	const isDiscovered = domains?.autoDiscover?.includes('src/domains') ?? false
-	if (isDiscovered && hasSameItems(domains?.publicFiles, publicFiles)) return []
+	if (isDiscovered && hasSameItems(domains?.publicFiles, publicFiles)) {
+		return []
+	}
 	return [
 		problem(
 			'The "domains" zone does not protect the inside of each domain.',

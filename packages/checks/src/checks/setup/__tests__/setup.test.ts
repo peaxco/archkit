@@ -3,25 +3,25 @@ import path from 'node:path'
 
 import { expect, it, onTestFinished, vi } from 'vitest'
 
+import { deepMerge, sharedBiome, sharedPlugins } from '../../../lib/sharedConfigs.ts'
 import { BACKEND, createProject, FRONTEND } from '../../../testing/createProject.ts'
 import { createRepository } from '../../../testing/createRepository.ts'
 import { setup } from '../setup.ts'
 
 const problems = (config: object, files: Readonly<Record<string, string>>, file: string) => {
 	const result = setup(createProject(config, files))
-	if (result.status !== 'failed') return []
+	if (result.status !== 'failed') {
+		return []
+	}
 	return result.findings.filter(finding => finding.file === file).map(({ message }) => message)
 }
 
 const packages = (extra: object) =>
 	JSON.stringify({ packageManager: 'yarn@4.18.0', scripts: { postinstall: 'husky' }, ...extra })
 
-it('says what to use instead of a package that has a replacement here', () => {
-	const files = { 'package.json': packages({ devDependencies: { jest: '1', 'eslint-plugin-x': '1', vitest: '1' } }) }
-	expect(problems(BACKEND, files, 'package.json')).toEqual([
-		'"jest" is not used here.',
-		'"eslint-plugin-x" is not used here.',
-	])
+it("says that package.json can't be read, and nothing about what it would hold", () => {
+	const broken = '{ "scripts": { "postinstall": "husky" }, broken'
+	expect(problems(BACKEND, { 'package.json': broken }, 'package.json')).toEqual(["It can't be read."])
 })
 
 it.each([
@@ -63,8 +63,10 @@ it.each([
 
 it('notices a rule that biome.json switches off, and a workspace without checks', () => {
 	const off = { linter: { rules: { suspicious: { noExplicitAny: 'off' } } } }
-	const biome = JSON.stringify({ extends: ['archkit/configs/biome.base.json'], ...off })
+	const biome = JSON.stringify(deepMerge({ root: true, ...sharedBiome() }, off))
+	const plugins = [...sharedPlugins()].map(([name, text]) => [`biome-plugins/${name}`, text])
 	const files = {
+		...Object.fromEntries(plugins),
 		'biome.json': biome,
 		'package.json': packages({ workspaces: ['apps/*'] }),
 		'apps/a/package.json': '{}',

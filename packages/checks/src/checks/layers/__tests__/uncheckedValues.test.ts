@@ -9,7 +9,9 @@ const FILE = 'src/lib/a.ts'
 /** The lines that are refused, and the part of the request that the advice names. */
 const refused = (config: object, code: string) => {
 	const result = layers(createTypedProject(config, { [FILE]: `${code}; export {}` }))
-	if (result.status !== 'failed') return []
+	if (result.status !== 'failed') {
+		return []
+	}
 	return result.findings.map(({ rule, line, fix }) => {
 		const part = /validate\("(\w+)"/.exec(fix)?.[1]
 		return [rule, line, ...(part === undefined ? [] : [part])].join(' ')

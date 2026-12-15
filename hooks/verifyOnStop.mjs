@@ -13,27 +13,37 @@ const BIN = 'node_modules/.bin/archkit'
 const TIME_LIMIT = 150_000
 
 const answer = handle(JSON.parse(readFileSync(0, 'utf8')))
-if (answer !== null) console.log(JSON.stringify(answer))
+if (answer !== null) {
+	console.log(JSON.stringify(answer))
+}
 
 function handle(input) {
 	const root = findRoot(input.cwd)
-	if (root === null) return null
+	if (root === null) {
+		return null
+	}
 	const memory = path.join(os.tmpdir(), `archkit-${input.session_id}`)
 	if (input.hook_event_name === 'UserPromptSubmit') {
 		writeFileSync(memory, changes(root))
 		return null
 	}
 	// Claude was already sent back once. A second time could go on forever.
-	if (input.stop_hook_active) return null
+	if (input.stop_hook_active) {
+		return null
+	}
 	const before = existsSync(memory) ? readFileSync(memory, 'utf8') : ''
 	return changes(root) === before ? null : verify(root)
 }
 
 function verify(root) {
 	const bin = findBin(root)
-	if (bin === null) return warn('its packages are not installed. Run yarn install')
+	if (bin === null) {
+		return warn('its packages are not installed. Run yarn install')
+	}
 	const node = findNode()
-	if (node === null) return warn(`it needs Node ${NEEDED_NODE} or newer, and this is ${process.version}`)
+	if (node === null) {
+		return warn(`it needs Node ${NEEDED_NODE} or newer, and this is ${process.version}`)
+	}
 	return explain(
 		spawnSync(bin, ['verify', '--fast'], {
 			cwd: root,
@@ -45,11 +55,15 @@ function verify(root) {
 }
 
 function explain({ status, stdout, stderr, error }) {
-	if (status === 0) return null
+	if (status === 0) {
+		return null
+	}
 	if (status === 1 && stdout.includes('FAILED')) {
 		return { decision: 'block', reason: `archkit verify --fast failed. Fix the code, not the checks.\n\n${stdout}` }
 	}
-	if (error !== undefined) return warn(error.message)
+	if (error !== undefined) {
+		return warn(error.message)
+	}
 	return warn(stderr.trim().slice(-500) || `it ended with ${status}`)
 }
 
@@ -61,14 +75,18 @@ function findRoot(start) {
 	const parent = path.dirname(start)
 	const isTop = parent === start || existsSync(path.join(start, '.git'))
 	const above = isTop ? null : findRoot(parent)
-	if (above !== null) return above
+	if (above !== null) {
+		return above
+	}
 	return existsSync(path.join(start, 'archkit.json')) ? start : null
 }
 
 /** A worktree without packages of its own finds those of the project around it, as Node does. */
 function findBin(folder) {
 	const bin = path.join(folder, BIN)
-	if (existsSync(bin)) return bin
+	if (existsSync(bin)) {
+		return bin
+	}
 	const parent = path.dirname(folder)
 	return parent === folder ? null : findBin(parent)
 }
@@ -87,9 +105,13 @@ function changes(root) {
 
 /** The folder of a Node that is new enough. Claude's own PATH may have an older one than the project. */
 function findNode() {
-	if (majorOf(process.version) >= NEEDED_NODE) return path.dirname(process.execPath)
+	if (majorOf(process.version) >= NEEDED_NODE) {
+		return path.dirname(process.execPath)
+	}
 	const versions = path.join(process.env.NVM_DIR ?? path.join(os.homedir(), '.nvm'), 'versions/node')
-	if (!existsSync(versions)) return null
+	if (!existsSync(versions)) {
+		return null
+	}
 	const newest = readdirSync(versions)
 		.filter(version => majorOf(version) >= NEEDED_NODE)
 		.sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))

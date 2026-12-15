@@ -1,5 +1,7 @@
-import type { Db } from '#src/db/db.ts'
+import type { Db } from '@/db/db.ts'
+
 import type { Session } from '../index.ts'
+
 import { sessionTable } from './sessionTable.ts'
 
 export async function insertSession(db: Db, userId: string): Promise<Session> {

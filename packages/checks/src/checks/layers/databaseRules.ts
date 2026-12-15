@@ -4,13 +4,13 @@ import {
 	isPropertyAccessExpression,
 	isTaggedTemplateExpression,
 } from 'typescript/unstable/ast/is'
-import type { Symbol as TypeSymbol } from 'typescript/unstable/sync'
 import { SymbolFlags } from 'typescript/unstable/sync'
+import type { Symbol as TypeSymbol } from 'typescript/unstable/sync'
 
-import type { Finding } from '../../lib/findings.ts'
 import { locate } from '../../lib/location.ts'
-import type { Node, Type, TypedFile } from '../../lib/types.ts'
 import { isDeclaredIn } from '../../lib/types.ts'
+import type { Finding } from '../../lib/findings.ts'
+import type { Node, Type, TypedFile } from '../../lib/types.ts'
 
 /** Where Drizzle declares what a connection and a transaction can do, and the findMany of db.query. */
 const CONNECTION = /\/drizzle-orm\/.*\/(?:db|session|query-builders\/query)\.d\.c?ts$/
@@ -27,12 +27,16 @@ const TESTING = 'src/testing/'
  */
 export function checkDatabase(typed: TypedFile): Finding[] {
 	const { file, lineOf } = typed
-	if (file.startsWith(TESTING)) return []
+	if (file.startsWith(TESTING)) {
+		return []
+	}
 	const location = locate(file)
 	const folder = location.kind === 'domainFolder' ? location.folder : null
 	return [...methodUses(typed), ...templates(typed)].flatMap(({ node, method }) => {
 		const isTransaction = TRANSACTIONS.has(method)
-		if (folder === (isTransaction ? 'actions' : 'models')) return []
+		if (folder === (isTransaction ? 'actions' : 'models')) {
+			return []
+		}
 		return [{ file, line: lineOf(node), ...(isTransaction ? TRANSACTION : query(method)) }]
 	})
 }
@@ -42,7 +46,9 @@ type Use = { readonly node: Node; readonly method: string }
 /** db.execute and db['execute'], and a method that is taken out: const { execute } = db. */
 function methodUses({ checker, nodes, typeOf }: TypedFile): Use[] {
 	const members = nodes.flatMap(node => {
-		if (isPropertyAccessExpression(node)) return [node.name]
+		if (isPropertyAccessExpression(node)) {
+			return [node.name]
+		}
 		return isElementAccessExpression(node) ? [node.argumentExpression] : []
 	})
 	const bindings = nodes.filter(isBindingElement).flatMap(({ name }) => name ?? [])

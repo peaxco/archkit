@@ -1,4 +1,9 @@
 {
-	"extends": "archkit/configs/tsconfig.react.json",
-	"include": ["src", "*.config.ts"]
+	"extends": "@peax/archkit/configs/tsconfig.react.json",
+	"compilerOptions": {
+		"paths": {
+			"@/*": ["./src/*"]
+		}
+	},
+	"include": ["src", "scripts", "*.config.ts"]
 }

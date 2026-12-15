@@ -4,12 +4,18 @@ import path from 'node:path'
 import { expect, it } from 'vitest'
 
 import { run } from '../../../lib/run.ts'
+import { PARTS, sharedPlugins } from '../../../lib/sharedConfigs.ts'
 import { createFolder } from '../../../testing/createProject.ts'
 import { parseBiome } from '../parsers.ts'
 
 const PACKAGE = path.resolve(import.meta.dirname, '../../../..')
 const BIOME = path.resolve(PACKAGE, '../../node_modules/.bin/biome')
-const CONFIG = '{ "root": true, "vcs": { "enabled": false }, "extends": ["archkit/configs/biome.base.json"] }'
+/** Every app's plugins, where archkit keeps them. */
+const CONFIG = JSON.stringify({
+	root: true,
+	vcs: { enabled: false },
+	plugins: [...sharedPlugins(PARTS).keys()].map(name => `./node_modules/@peax/archkit/configs/grit/${name}`),
+})
 const BAD = 'export type Bad = { isBad: boolean }'
 
 /** The lines on which one of our own Biome rules fires. */
@@ -17,9 +23,12 @@ function reported(file: string, code: string): number[] {
 	// macOS reaches its temporary folder through a link, and Biome reports the real path.
 	const root = realpathSync(createFolder({ 'biome.json': CONFIG, [file]: code, 'bad.ts': BAD }))
 	mkdirSync(path.join(root, 'node_modules'))
-	symlinkSync(PACKAGE, path.join(root, 'node_modules/archkit'))
+	mkdirSync(path.join(root, 'node_modules/@peax'), { recursive: true })
+	symlinkSync(PACKAGE, path.join(root, 'node_modules/@peax/archkit'))
 	const result = run(root, BIOME, ['lint', '--only=plugin', '--reporter=github', '.'])
-	if (result.status === 'missing') throw new Error('Biome is not installed')
+	if (result.status === 'missing') {
+		throw new Error('Biome is not installed')
+	}
 	const findings = parseBiome(result.output, root)
 	// Without this, a rule that doesn't load would look like code without problems.
 	expect(findings.filter(finding => finding.file === 'bad.ts')).toHaveLength(1)

@@ -1,7 +1,9 @@
 import { eq } from 'drizzle-orm'
 
-import type { Db } from '#src/db/db.ts'
+import type { Db } from '@/db/db.ts'
+
 import type { User } from '../index.ts'
+
 import { userTable } from './userTable.ts'
 
 /** Takes a whole User, so a row can't end up with fields that don't belong to its status. */

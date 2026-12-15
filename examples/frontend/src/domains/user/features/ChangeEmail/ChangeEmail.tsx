@@ -2,9 +2,9 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 
 import { useChangeEmail } from '../../hooks/useChangeEmail.ts'
-import type { User } from '../../index.ts'
 import { emailFormSchema } from '../../schemas/emailFormSchema.ts'
 import { describeChangeEmailError } from '../../utils/describeChangeEmailError.ts'
+import type { User } from '../../index.ts'
 
 type Props = { readonly user: User }
 

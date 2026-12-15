@@ -12,12 +12,16 @@ good names, the right unions, who may do what, and tests that mean something.
 
 1. **Look first.** Read `archkit.json` and the domain you are about to change. In a project without `archkit.json`, ask
    before applying this structure. For a new project:
-   `node <checkout of archkit>/packages/checks/dist/cli.js init backend` (`--runtime workers` for Cloudflare). Ask where the
-   checkout is if you don't know. Don't install `archkit` from npm: it isn't published, so a package there is somebody else's.
+   `node <checkout of archkit>/packages/checks/dist/cli.js init --backend`, with `--runtime cloudflare` or `vercel` and
+   `--database` when it stores data (ask if the request doesn't say). Ask where the
+   checkout is if you don't know. Once `@peax/archkit` is on
+   npm, `yarn dlx -p @peax/archkit archkit init --backend` works too. A package called just `archkit` is somebody else's.
 2. **Decide the shape before the code:** which domain owns it, which states its data has, which errors can happen, and who
    may do it. If the request doesn't say who may do it, ask: a wrong guess is a security hole.
-3. **New domain?** `yarn archkit new-domain <name>` creates one that works, with tests. Change that instead of starting
-   from nothing.
+3. **New domain?** Make `src/domains/<name>/` yourself, named in singular camelCase (`user`, `orderItem`). If another
+   domain exists, follow its shape. It needs at least a schema with a property test, an action, a route with its test,
+   `routes/index.ts` joining the routes into `<name>Routes`, and `index.ts` with the domain's types; with a database, also
+   its table and model. Mount `<name>Routes` in `src/app/mountRoutes.ts`.
 4. **Write it,** from the inside out: schema → model → action → route, with its tests.
 5. **Run `yarn archkit verify --fast`** after each piece, and **`yarn archkit verify`** before you say it's done. Fix the code,
    never the check.
@@ -28,7 +32,8 @@ good names, the right unions, who may do what, and tests that mean something.
 ```
 src/domains/user/
   index.ts      types of the domain, nothing else
-  routes/       one folder per endpoint, each with __tests__; index.ts joins them into userRoutes
+  routes/       one folder per endpoint, named after its export (getUserRoute/), each with __tests__;
+                index.ts joins them into userRoutes
   actions/      what the system can do: disableUser, changeEmail; index.ts exports what other domains use
   models/       tables and queries: userTable, findUser, saveUser
   schemas/      Zod schemas
@@ -42,7 +47,7 @@ Imports go one way: `routes → actions → models → schemas → constants`. M
 | Folder    | Knows about                                      | Doesn't know about     |
 | --------- | ------------------------------------------------ | ---------------------- |
 | `routes`  | HTTP: parse the request, call one action, answer | Rules, queries         |
-| `actions` | Rules, permissions, transactions                 | HTTP, SQL              |
+| `actions` | Rules, permission checks, transactions           | HTTP, SQL              |
 | `models`  | Drizzle: one query per function                  | Who is asking, and why |
 
 A route that has an `if` about the business is doing the work of an action.
@@ -52,8 +57,7 @@ A route that has an `if` about the business is doing the work of an action.
 Every action has the same shape:
 
 ```ts
-export async function changeEmail(actor: Actor, { db }: Services, { id, email }: Input): Promise<User> {
-	if (!mayManageUser(actor, id)) throw commonError('FORBIDDEN')
+export async function changeEmail({ db }: Services, { id, email }: Input): Promise<User> {
 	return db.transaction(async tx => {
 		const user = await lockUser(tx, id)
 		if (user === null) throw userError('USER_NOT_FOUND')
@@ -62,14 +66,29 @@ export async function changeEmail(actor: Actor, { db }: Services, { id, email }:
 }
 ```
 
-- **Permission comes first,** before anything is read. `actor` is a union of `user`, `admin` and `system` (jobs).
-  Middleware only finds out who is calling. This way jobs and other actions can't go around the check.
 - **Reading before changing?** Do both in one transaction and lock the row (`.for('update')`). Otherwise two requests at
   the same time undo each other's work.
 - **Return the domain's type,** not a database row: models parse rows with the domain's schema.
-- Calling another domain's action passes on the same `actor`, and `{ ...services, db: tx }` inside a transaction.
-  If that action is only for the system, and yours has already checked the person, call it as
-  `{ kind: 'system', job: 'sendInvoice' }` with a comment saying so.
+- Calling another domain's action inside a transaction passes `{ ...services, db: tx }`.
+
+## Permissions
+
+A new project has no sign-in and no permission code: one project uses an identity provider, another an auth library or a
+gateway, a third has no callers to tell apart. Whatever the tool, when there are permissions they go in these places:
+
+- **Who is calling** is found once, in a middleware in `createApp`, after `/health` and CORS and before `mountRoutes`.
+  It verifies the token, cookie or key itself. Nothing unverified from the request becomes the caller. An unknown caller is
+  `commonError('UNAUTHENTICATED')`, a 401. Add the caller to the request's logger by ID, never by email or name.
+- **What they may do** is decided in the action, first, before anything is read. The action takes the caller as its first
+  argument instead of reading it from the Hono context, so a job, a webhook or another action can't go around the check,
+  and a test can choose the caller. A refusal is `commonError('FORBIDDEN')`, a 403. A rule that several actions share is
+  a pure function in the domain's `utils/`, such as `mayManageUser(caller, userId)`.
+- **Another action** gets the same caller passed on. A job or a webhook calls actions as a caller of its own, named after
+  it, and proves itself its own way (a webhook by its signature).
+- **Not in a route, a model or a util that queries.** A check there is skipped by every other way in.
+- **A check outside the code,** such as a gateway or row-level security, is named in a comment where the action would
+  check, so the next person doesn't add a second one or think there is none.
+- **Each rule has a test** in which somebody who may not is refused.
 
 ## Read when you need it
 
@@ -82,17 +101,18 @@ export async function changeEmail(actor: Actor, { db }: Services, { id, email }:
 | What to test, which kind, where                         | `${CLAUDE_PLUGIN_ROOT}/rules/tests.md`                                  |
 | Commands, skipped checks, suppressions, generated files | `${CLAUDE_PLUGIN_ROOT}/rules/tooling.md`                                |
 | Tables, migrations, transactions, jobs, side effects    | `${CLAUDE_PLUGIN_ROOT}/skills/hono-architecture/references/database.md` |
-| Signing in, requests, logging, Node and Workers         | `${CLAUDE_PLUGIN_ROOT}/skills/hono-architecture/references/app.md`      |
+| Signing in, requests, logging, runtimes, no database    | `${CLAUDE_PLUGIN_ROOT}/skills/hono-architecture/references/app.md`      |
 
 A complete example that passes every check is in `${CLAUDE_PLUGIN_ROOT}/examples/backend/src/domains/`. `user` has three
-endpoints, permissions and states, `session` is used by `user`, and `job` is the outbox. Copy its style.
+endpoints and states, `session` is used by `user`, and `job` is the outbox. Copy its style.
 
 ## What no script will tell you
 
 Go through these before you finish:
 
 - Could any boolean or optional field you added be a union?
-- Does each action decide who may call it, and does a test prove that somebody else can't?
+- If the project has permissions: does each action that needs one check it first, and does a test prove that somebody
+  else can't?
 - Is an email or an outside call made inside a transaction? It can't be rolled back: see `database.md`.
 - Did a schema read all data from outside? The script finds the usual ways around it, not every one.
 - Does each error code say what happened, in the caller's words?

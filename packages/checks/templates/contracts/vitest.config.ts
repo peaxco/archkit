@@ -1,5 +1,9 @@
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
-	test: { projects: [{ test: { name: 'unit', include: ['src/**/__tests__/*.test.ts'] } }] },
+	test: {
+		projects: [
+			{ test: { name: 'unit', include: ['src/**/__tests__/*.test.ts'], clearMocks: true, restoreMocks: true } },
+		],
+	},
 })

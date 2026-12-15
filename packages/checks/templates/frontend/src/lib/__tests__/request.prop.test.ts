@@ -2,7 +2,9 @@ import { fc, test } from '@fast-check/vitest'
 import { HttpResponse, http } from 'msw'
 import { expect } from 'vitest'
 
-import { API_URL, server } from '#src/testing/server.ts'
+import { API_URL } from '@/testing/API_URL.ts'
+import { server } from '@/testing/server.ts'
+
 import { request } from '../http/request.ts'
 
 const status = fc.integer({ min: 400, max: 599 })

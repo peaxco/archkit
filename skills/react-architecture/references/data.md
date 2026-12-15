@@ -14,7 +14,8 @@ export function useUser(id: string) {
 }
 ```
 
-- `request()` in `src/lib/http` is the only use of axios, and nobody uses `fetch`: `archkit layers` reports it. It returns `unknown`, so you can't forget the schema.
+- `request()` in `src/lib/http` is the only use of axios. Nobody uses `fetch`: `archkit verify` reports it. `request()` returns
+  `unknown`, so you can't forget the schema.
 - A WebSocket, an `EventSource` and `sendBeacon` go around `request()`, so each gets one function in `src/lib/http` too. It takes the
   address from `env.ts` and passes messages on as `unknown`. The domain's `api/` reads them with a schema.
 - The schema has only the fields this app uses. In a monorepo it comes from `packages/contracts`.

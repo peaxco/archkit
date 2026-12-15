@@ -57,8 +57,12 @@ function withLocalBins(root: string): string {
 	const bins: string[] = []
 	for (let folder = root; ; folder = path.dirname(folder)) {
 		const bin = path.join(folder, 'node_modules/.bin')
-		if (existsSync(bin)) bins.push(bin)
-		if (folder === path.dirname(folder)) break
+		if (existsSync(bin)) {
+			bins.push(bin)
+		}
+		if (folder === path.dirname(folder)) {
+			break
+		}
 	}
 	return [...bins, process.env['PATH'] ?? ''].join(path.delimiter)
 }

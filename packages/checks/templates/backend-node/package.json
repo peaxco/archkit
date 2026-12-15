@@ -1,11 +1,10 @@
 {
 	"scripts": {
-		"dev": "node --watch --env-file-if-exists=.env src/main.ts | pino-pretty",
-		"start": "node src/main.ts"
+		"dev": "node --import ./src/resolveAliases.ts --watch --env-file-if-exists=.env src/server.ts | pino-pretty",
+		"start": "node --import ./src/resolveAliases.ts src/server.ts"
 	},
 	"dependencies": {
-		"@hono/node-server": "",
-		"postgres": ""
+		"@hono/node-server": ""
 	},
 	"devDependencies": {
 		"@types/node": "^24.0.0",

@@ -1,0 +1,6 @@
+{
+	"kind": "backend",
+	"runtime": "{{runtime}}",
+	"database": true,
+	"generators": [{ "command": "drizzle-kit generate", "paths": ["drizzle"] }]
+}

@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { BROKEN_BACKEND } from './support/backendCases.ts'
 import { BROKEN_FRONTEND } from './support/frontendCases.ts'
-import { addExample, failures, generate, removeGenerated, run } from './support/generate.ts'
+import { exampleProject, failures, removeGenerated, run } from './support/generate.ts'
 import type { BrokenCase } from './support/sharedCases.ts'
 
 describe.each([
@@ -15,8 +15,7 @@ describe.each([
 	let root = ''
 
 	beforeAll(() => {
-		root = generate(kind)
-		addExample(root, kind)
+		root = exampleProject(kind)
 	})
 
 	afterAll(removeGenerated)
@@ -27,7 +26,9 @@ describe.each([
 			writeFileSync(path.join(root, file), code)
 		}
 		const rules = new Set(failures(root, 'fast').map(line => line.split(' ')[0]))
-		for (const file of Object.keys(files)) rmSync(path.join(root, file))
+		for (const file of Object.keys(files)) {
+			rmSync(path.join(root, file))
+		}
 		run(root, 'git', ['checkout', '-q', '.'])
 		expect([...rules].sort()).toEqual([...expected].sort())
 	})

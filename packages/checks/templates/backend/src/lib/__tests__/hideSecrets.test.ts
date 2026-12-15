@@ -11,29 +11,31 @@ it('hides a secret at any depth, also in lists', () => {
 })
 
 it.each([
-	'newPassword', 'password_hash', 'passwd', 'access_token', 'refreshTokens', 'clientSecret', 'Set-Cookie', 'X-Api-Key', 'Authorization', 'jwt', 'otp', 'sessionId',
-])(
-	'knows that %s is a secret',
-	name => {
-		expect(hideSecrets({ [name]: 'a' })).toEqual({ [name]: '[Redacted]' })
-	},
-)
+	'newPassword',
+	'password_hash',
+	'passwd',
+	'access_token',
+	'refreshTokens',
+	'clientSecret',
+	'Set-Cookie',
+	'X-Api-Key',
+	'Authorization',
+	'jwt',
+	'otp',
+	'sessionId',
+])('knows that %s is a secret', name => {
+	expect(hideSecrets({ [name]: 'a' })).toEqual({ [name]: '[Redacted]' })
+})
 
 it.each(['tokens', 'passwordChangedAt', 'secretary', 'commitHash', 'code'])('shows %s', name => {
 	expect(hideSecrets({ [name]: 'a' })).toEqual({ [name]: 'a' })
 })
 
-it('leaves out the values of a failed query, whatever the field is called', () => {
-	const error = Object.assign(new Error('Failed query: select $1 params: my-secret'), {
-		query: 'select $1',
-		params: ['my-secret'],
-	})
+it('leaves out what an error carries besides its message, whatever the field is called', () => {
+	const error = Object.assign(new Error('request failed'), { body: { password: 'my-secret', note: 'my-note' } })
 	const shown = hideSecrets({ err: error, job: { reason: error } })
-	expect(shown).toMatchObject({
-		err: { message: 'Failed query: select $1' },
-		job: { reason: { message: 'Failed query: select $1' } },
-	})
-	expect(JSON.stringify(shown)).not.toContain('my-secret')
+	expect(shown).toMatchObject({ err: { message: 'request failed' }, job: { reason: { message: 'request failed' } } })
+	expect(JSON.stringify(shown)).not.toMatch(/my-secret|my-note/)
 })
 
 it('looks at what JSON would print of a date or another object', () => {

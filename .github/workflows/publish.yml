@@ -1,0 +1,75 @@
+# Publishes @peax/archkit when main has a version that npm doesn't have yet. To release, raise "version" in
+# packages/checks/package.json and merge. npm trusts this workflow through trusted publishing (OIDC), so there is no token:
+# the package's settings on npmjs.com name peaxco/archkit and publish.yml, with npm publish allowed.
+name: Publish
+
+on:
+    push:
+        branches: [main]
+        paths: [packages/checks/package.json]
+    workflow_dispatch:
+
+# Two releases at once would race for the same version and tag.
+concurrency:
+    group: publish
+    cancel-in-progress: false
+
+permissions:
+    contents: write # to push the version's tag
+    id-token: write # to prove to npm that this workflow is publishing
+
+jobs:
+    publish:
+        # A run started by hand on another branch would publish code that never reached main.
+        if: github.ref == 'refs/heads/main'
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+
+            - uses: actions/setup-node@v4
+              with:
+                  node-version-file: .nvmrc
+
+            - run: corepack enable
+
+            - run: yarn install --immutable
+
+            - name: Is this version on npm yet?
+              id: version
+              run: |
+                  version=$(node -p "require('./packages/checks/package.json').version")
+                  echo "version=$version" >> "$GITHUB_OUTPUT"
+                  if npm view "@peax/archkit@$version" version > /dev/null 2>&1; then
+                    echo "Version $version is on npm already. Nothing to publish."
+                    echo "new=false" >> "$GITHUB_OUTPUT"
+                  else
+                    echo "new=true" >> "$GITHUB_OUTPUT"
+                  fi
+
+            - name: Check
+              if: steps.version.outputs.new == 'true'
+              run: |
+                  yarn lint
+                  yarn typecheck
+                  yarn fallow --format compact --quiet --fail-on-issues
+                  yarn test
+
+            # npm, not Yarn: trusted publishing and provenance work with npm only. prepack builds dist/ first.
+            - name: Publish
+              if: steps.version.outputs.new == 'true'
+              working-directory: packages/checks
+              run: npm publish
+
+            # Also on a rerun, which is of the same commit: npm has the version by then, so only this step can make up for a
+            # tag push that failed the first time.
+            - name: Tag the version
+              if: steps.version.outputs.new == 'true' || github.run_attempt > 1
+              env:
+                  TAG: v${{ steps.version.outputs.version }}
+              run: |
+                  if git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null; then
+                    echo "$TAG is there already."
+                  else
+                    git tag "$TAG"
+                    git push origin "$TAG"
+                  fi

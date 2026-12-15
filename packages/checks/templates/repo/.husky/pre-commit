@@ -1,2 +1,10 @@
+#!/bin/sh
+
+# Cheap, and it refuses the commit, so it runs before the slow checks below.
+sh .husky/git-hooks/no-main-commit.sh
+
+echo "Running Biome and Prettier for staged files..."
 yarn lint-staged
+
+echo "Running archkit's fast checks..."
 yarn archkit verify --fast

@@ -14,7 +14,7 @@ One table per file, `models/<name>Table.ts`, so drizzle-kit finds it.
 
 ## Queries
 
-Only models query. Everywhere else, also in `src/db`, `db` is only passed on, because a query in a route or a util skips the permission check.
+Only models query. Everywhere else, also in `src/db`, `db` is only passed on, because a query in a route or a util skips the action, with its rules and any permission check.
 The same goes for the driver under Drizzle: don't export the `postgres` client from `src/db`.
 
 Every model function takes `db: Db` first. That can be a connection or a transaction, so the function works in both. One

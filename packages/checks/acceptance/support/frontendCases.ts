@@ -1,16 +1,11 @@
+import { readsEnvironment, ruleSwitchedOff, SHARED, STRAY_TEST, USER, unused } from './sharedCases.ts'
 import type { BrokenCase } from './sharedCases.ts'
-import { readsEnvironment, SHARED, STRAY_TEST, USER, unused } from './sharedCases.ts'
 
 export const BROKEN_FRONTEND: readonly BrokenCase[] = [
 	...SHARED,
+	ruleSwitchedOff(['frontend']),
 	readsEnvironment('import.meta.env'),
 	{ name: 'a test next to its source', files: STRAY_TEST, expected: ['structure/test-outside-tests-folder'] },
-	unused(
-		'axios outside src/lib/http',
-		`${USER}/api/ping.ts`,
-		"import axios from 'axios'\n\nexport const ping = () => axios.get('/ping')",
-		'fallow/policy-violation',
-	),
 	unused(
 		'fetch outside src/lib/http',
 		`${USER}/api/ping.ts`,
