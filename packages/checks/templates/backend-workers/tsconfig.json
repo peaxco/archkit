@@ -1,0 +1,4 @@
+{
+	"extends": "archkit/configs/tsconfig.workers.json",
+	"include": ["src", "*.config.ts"]
+}

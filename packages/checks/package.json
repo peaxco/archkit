@@ -1,0 +1,38 @@
+{
+	"name": "archkit",
+	"version": "0.1.0",
+	"description": "Checks, configs and templates for the archkit architecture",
+	"private": true,
+	"type": "module",
+	"engines": {
+		"node": ">=24.15.0"
+	},
+	"bin": "./dist/cli.js",
+	"exports": {
+		"./configs/*": "./configs/*",
+		"./package.json": "./package.json"
+	},
+	"files": [
+		"dist",
+		"configs",
+		"templates"
+	],
+	"scripts": {
+		"build": "rm -rf dist && tsc -p tsconfig.build.json && chmod +x dist/cli.js",
+		"prepack": "yarn build",
+		"typecheck": "tsc -p .",
+		"test": "vitest run --project unit",
+		"test:acceptance": "yarn build && vitest run --project acceptance"
+	},
+	"dependencies": {
+		"oxc-parser": "^0.162.0",
+		"oxc-resolver": "^11.25.0",
+		"typescript": "7.0.2",
+		"zod": "^4.6.7"
+	},
+	"devDependencies": {
+		"@types/node": "24",
+		"vite": "^8.4.2",
+		"vitest": "^5.1.2"
+	}
+}

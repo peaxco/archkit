@@ -1,0 +1,4 @@
+{
+	"extends": "archkit/configs/tsconfig.react.json",
+	"include": ["src", "*.config.ts"]
+}

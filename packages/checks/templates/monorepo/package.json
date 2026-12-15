@@ -1,0 +1,9 @@
+{
+	"workspaces": [
+		"apps/*",
+		"packages/*"
+	],
+	"devDependencies": {
+		"sherif": ""
+	}
+}

@@ -1,0 +1,4 @@
+yarn lint-staged --config package.json
+yarn typecheck
+yarn fallow --fail-on-issues --quiet
+yarn test

@@ -1,0 +1,6 @@
+{
+	"extends": "./tsconfig.json",
+	"compilerOptions": { "noEmit": false, "rewriteRelativeImportExtensions": true, "rootDir": "src", "outDir": "dist" },
+	"include": ["src"],
+	"exclude": ["**/__tests__", "src/testing"]
+}

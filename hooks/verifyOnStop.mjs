@@ -1,0 +1,107 @@
+/**
+ * Runs the fast checks when Claude wants to stop, and sends it back once if they fail. Only when files changed since the
+ * person's message: a question about unfinished work must not make Claude start fixing it.
+ * Says nothing in projects without archkit. Plain JavaScript, because it may be started by an older Node.
+ */
+import { spawnSync } from 'node:child_process'
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+
+const NEEDED_NODE = 24
+const BIN = 'node_modules/.bin/archkit'
+const TIME_LIMIT = 150_000
+
+const answer = handle(JSON.parse(readFileSync(0, 'utf8')))
+if (answer !== null) console.log(JSON.stringify(answer))
+
+function handle(input) {
+	const root = findRoot(input.cwd)
+	if (root === null) return null
+	const memory = path.join(os.tmpdir(), `archkit-${input.session_id}`)
+	if (input.hook_event_name === 'UserPromptSubmit') {
+		writeFileSync(memory, changes(root))
+		return null
+	}
+	// Claude was already sent back once. A second time could go on forever.
+	if (input.stop_hook_active) return null
+	const before = existsSync(memory) ? readFileSync(memory, 'utf8') : ''
+	return changes(root) === before ? null : verify(root)
+}
+
+function verify(root) {
+	const bin = findBin(root)
+	if (bin === null) return warn('its packages are not installed. Run yarn install')
+	const node = findNode()
+	if (node === null) return warn(`it needs Node ${NEEDED_NODE} or newer, and this is ${process.version}`)
+	return explain(
+		spawnSync(bin, ['verify', '--fast'], {
+			cwd: root,
+			encoding: 'utf8',
+			timeout: TIME_LIMIT,
+			env: { ...process.env, PATH: `${node}${path.delimiter}${process.env.PATH}` },
+		}),
+	)
+}
+
+function explain({ status, stdout, stderr, error }) {
+	if (status === 0) return null
+	if (status === 1 && stdout.includes('FAILED')) {
+		return { decision: 'block', reason: `archkit verify --fast failed. Fix the code, not the checks.\n\n${stdout}` }
+	}
+	if (error !== undefined) return warn(error.message)
+	return warn(stderr.trim().slice(-500) || `it ended with ${status}`)
+}
+
+/**
+ * The highest folder with archkit.json: in a monorepo, its root checks every workspace. It stays inside the git checkout,
+ * because a worktree in .claude/worktrees is inside another one, where this session changes nothing.
+ */
+function findRoot(start) {
+	const parent = path.dirname(start)
+	const isTop = parent === start || existsSync(path.join(start, '.git'))
+	const above = isTop ? null : findRoot(parent)
+	if (above !== null) return above
+	return existsSync(path.join(start, 'archkit.json')) ? start : null
+}
+
+/** A worktree without packages of its own finds those of the project around it, as Node does. */
+function findBin(folder) {
+	const bin = path.join(folder, BIN)
+	if (existsSync(bin)) return bin
+	const parent = path.dirname(folder)
+	return parent === folder ? null : findBin(parent)
+}
+
+/** Every file that isn't committed, with the time it was last written. Empty when there are none. */
+function changes(root) {
+	const git = (...args) => spawnSync('git', args, { cwd: root, encoding: 'utf8' }).stdout
+	// git names files from the top of the repository, which can be above the project.
+	const top = git('rev-parse', '--show-toplevel').trim()
+	return git('status', '--porcelain', '--untracked-files=all', '--no-renames', '-z', '--', '.')
+		.split('\0')
+		.filter(entry => entry !== '')
+		.map(entry => `${entry} ${statSync(path.join(top, entry.slice(3)), { throwIfNoEntry: false })?.mtimeMs}`)
+		.join('\n')
+}
+
+/** The folder of a Node that is new enough. Claude's own PATH may have an older one than the project. */
+function findNode() {
+	if (majorOf(process.version) >= NEEDED_NODE) return path.dirname(process.execPath)
+	const versions = path.join(process.env.NVM_DIR ?? path.join(os.homedir(), '.nvm'), 'versions/node')
+	if (!existsSync(versions)) return null
+	const newest = readdirSync(versions)
+		.filter(version => majorOf(version) >= NEEDED_NODE)
+		.sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
+		.at(-1)
+	return newest === undefined ? null : path.join(versions, newest, 'bin')
+}
+
+function majorOf(version) {
+	return Number(version.replace('v', '').split('.')[0])
+}
+
+/** The person sees this; Claude isn't stopped by it. */
+function warn(problem) {
+	return { systemMessage: `archkit could not check this project: ${problem}` }
+}

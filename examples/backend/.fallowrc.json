@@ -1,0 +1,24 @@
+{
+	"$schema": "./node_modules/fallow/schema.json",
+	"extends": ["npm:archkit/configs/fallow.base.json"],
+	"entry": ["src/main.ts"],
+	"boundaries": {
+		"zones": [
+			{
+				"name": "domains",
+				"patterns": ["src/domains/**"],
+				"autoDiscover": ["src/domains"],
+				"publicFiles": ["index.ts", "actions/index.ts", "routes/index.ts"]
+			},
+			{ "name": "app", "patterns": ["src/app/**", "src/main.ts"] },
+			{ "name": "testing", "patterns": ["src/testing/**"] },
+			{ "name": "shared", "patterns": ["src/*/**", "src/env.ts"] }
+		],
+		"rules": [
+			{ "from": "domains", "allow": ["shared", "testing"] },
+			{ "from": "shared", "allow": ["testing"] },
+			{ "from": "domains/user", "allow": ["shared", "testing", "domains/session", "domains/job"] }
+		],
+		"coverage": { "requireAllFiles": true, "allowUnmatched": ["*.config.*"] }
+	}
+}

@@ -1,0 +1,59 @@
+{
+	"imports": {
+		"#src/*": "./src/*"
+	},
+	"scripts": {
+		"dev": "vite",
+		"build": "vite build",
+		"preview": "vite preview",
+		"typecheck": "tsc -p .",
+		"test": "vitest run --project unit",
+		"test:e2e": "playwright test",
+		"test:visual": "archkit visual",
+		"test:visual:update": "archkit visual --update"
+	},
+	"dependencies": {
+		"@tanstack/react-query": "",
+		"axios": "",
+		"pino": "",
+		"react": "",
+		"react-dom": "",
+		"zod": ""
+	},
+	"devDependencies": {
+		"@axe-core/playwright": "",
+		"@fast-check/vitest": "",
+		"@playwright/test": "1.63.0",
+		"@size-limit/file": "",
+		"@testing-library/dom": "",
+		"@testing-library/react": "",
+		"@testing-library/user-event": "",
+		"@types/node": "^24.0.0",
+		"@types/react": "",
+		"@types/react-dom": "",
+		"@vitejs/plugin-react": "",
+		"@vitest/browser-playwright": "",
+		"jsdom": "",
+		"msw": "",
+		"playwright": "1.63.0",
+		"size-limit": "",
+		"typescript": "",
+		"vite": "",
+		"vitest": "",
+		"vitest-browser-react": ""
+	},
+	"size-limit": [
+		{
+			"path": "dist/assets/*.js",
+			"limit": "160 kB"
+		}
+	],
+	"dependenciesMeta": {
+		"esbuild": {
+			"built": true
+		},
+		"msw": {
+			"built": false
+		}
+	}
+}

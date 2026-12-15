@@ -1,0 +1,58 @@
+import { symlinkSync } from 'node:fs'
+import path from 'node:path'
+
+import { expect, it } from 'vitest'
+
+import { createProject, FRONTEND } from '../../../testing/createProject.ts'
+import { checkTypescript } from '../typescript.ts'
+
+const REPOSITORY = path.resolve(import.meta.dirname, '../../../../../..')
+const BASE = path.join(REPOSITORY, 'packages/checks/configs/tsconfig.node.json')
+
+const messages = (config: object, files: Readonly<Record<string, string>> = {}) => {
+	const tsconfig = JSON.stringify({ extends: BASE, include: ['src'], ...config })
+	const project = createProject(FRONTEND, { 'tsconfig.json': tsconfig, 'src/a.ts': '', 'src/b/c.ts': '', ...files })
+	// The real compiler: what it makes of a config is the point here.
+	symlinkSync(path.join(REPOSITORY, 'node_modules'), path.join(project.root, 'node_modules'))
+	return checkTypescript(project).map(({ file, message }) => `${file}: ${message}`)
+}
+
+it('accepts a project that only extends the shared config', () => {
+	expect(messages({}, { 'src/generated/d.ts': '// @ts-nocheck' })).toEqual([])
+})
+
+it.each([
+	['strict', { strict: false }, '"strict" is off.'],
+	['a part of strict', { strictNullChecks: false }, '"strictNullChecks" is off.'],
+	['the whole check', { noCheck: true }, '"noCheck" switches the type check off.'],
+])('refuses to switch off %s', (_name, compilerOptions, message) => {
+	expect(messages({ compilerOptions })).toEqual([`tsconfig.json: ${message}`])
+})
+
+it.each([{ include: ['src/a.ts'] }, { exclude: ['src/b'] }])('notices that %j leaves out a file', config => {
+	expect(messages(config)).toEqual(['tsconfig.json: The type check leaves out src/b/c.ts.'])
+})
+
+it.each(['// @ts-nocheck: later', '/// @ts-nocheck', '/* @ts-nocheck */'])('notices %s', comment => {
+	expect(messages({}, { 'src/a.ts': `\n${comment}\n` })).toEqual([
+		'src/a.ts: @ts-nocheck switches the type check off for this file.',
+	])
+})
+
+it.each([
+	'// @ts-expect-error',
+	'/// @ts-expect-error: later',
+	'/* @ts-expect-error */',
+	'/**\n * @ts-expect-error\n */',
+])('asks for the reason of %j', comment => {
+	expect(messages({}, { 'src/a.ts': `${comment}\nexport const a: number = 'x'` })).toEqual([
+		'src/a.ts: @ts-expect-error hides a type error, and nobody says why.',
+	])
+})
+
+it.each(['// @ts-expect-error: the types of this library are wrong', "export const a = '// @ts-expect-error'"])(
+	'accepts %s',
+	code => {
+		expect(messages({}, { 'src/a.ts': code })).toEqual([])
+	},
+)

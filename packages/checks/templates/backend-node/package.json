@@ -1,0 +1,14 @@
+{
+	"scripts": {
+		"dev": "node --watch --env-file-if-exists=.env src/main.ts | pino-pretty",
+		"start": "node src/main.ts"
+	},
+	"dependencies": {
+		"@hono/node-server": "",
+		"postgres": ""
+	},
+	"devDependencies": {
+		"@types/node": "^24.0.0",
+		"pino-pretty": ""
+	}
+}

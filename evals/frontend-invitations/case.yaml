@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: frontend-invitations
+expected_outcome: |
+    See the graders.
+context:
+    scaffold_script: create-project.sh

@@ -1,0 +1,8 @@
+engine biome(1.0)
+language js(typescript, jsx)
+
+// Looks at its own cases only: a switch inside it has to end in its own default.
+JsSwitchStatement(cases=$cases) as $switch where {
+	not $cases <: some JsDefaultClause(consequent=$body) where { $body <: contains `notReachable($_)` },
+	register_diagnostic(span=$switch, message="End this switch with: default: return notReachable(value)", severity="error")
+}

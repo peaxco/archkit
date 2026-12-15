@@ -1,0 +1,10 @@
+engine biome(1.0)
+language js(typescript, jsx)
+
+// A boolean that answers "which state is it in?" gets a third answer sooner or later.
+TsPropertySignatureTypeMember(name=$name, type_annotation=$type) as $member where {
+	// The field itself is a boolean, also in a union. A function that returns one is fine.
+	$type <: r":\s*(?:\|\s*)?(?:[\w\s'\".]+\|\s*)*(?:boolean|true|false)\s*(?:\|[\w\s'\".|]+)?",
+	$name <: r"(?:is|has|should|can|was|did|show|hide|enable|disable)[A-Z].*",
+	register_diagnostic(span=$member, message="This boolean field can grow a third value. Use a string union such as status: 'active' | 'disabled'. If it can truly never grow, suppress with a reason.", severity="error")
+}

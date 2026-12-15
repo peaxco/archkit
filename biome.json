@@ -1,0 +1,20 @@
+{
+	"$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+	"root": true,
+	"extends": ["archkit/configs/biome.base.json"],
+	"files": { "includes": ["!!packages/checks/templates", "!!evals"] },
+	"overrides": [
+		{
+			"includes": ["examples/**"],
+			"linter": { "rules": { "correctness": { "noUndeclaredDependencies": "off" } } }
+		},
+		{
+			"includes": ["packages/checks/configs/*.mjs"],
+			"linter": { "rules": { "style": { "noDefaultExport": "off" } } }
+		},
+		{
+			"includes": ["packages/checks/src/**", "hooks/*.mjs"],
+			"linter": { "rules": { "suspicious": { "noConsole": "off" }, "style": { "noProcessEnv": "off" } } }
+		}
+	]
+}
