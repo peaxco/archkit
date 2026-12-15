@@ -1,0 +1,22 @@
+engine biome(1.0)
+language js(typescript, jsx)
+
+or {
+	// Calling it matters: a handler of your own is often named handleSubmit too.
+	`<form $attributes>$_</form>` as $form where {
+		not $attributes <: contains `onSubmit={$submit}` where {
+			// handleSubmit(send), form.handleSubmit(send, fail), or event => void handleSubmit(send)(event)
+			$submit <: r"(?:[\w.]*handleSubmit\(\s*[^\s)][\s\S]*|[\s\S]*handleSubmit\([\s\S]+\)\([\s\S]*)"
+		},
+		register_diagnostic(span=$form, message="Submit this form through react-hook-form: onSubmit={handleSubmit(...)}", severity="error")
+	},
+	or {
+		`<input $attributes />`,
+		`<textarea $attributes />`,
+		`<select $attributes>$_</select>`
+	} as $field where {
+		$attributes <: contains `value={$_}`,
+		$attributes <: contains `onChange={$_}`,
+		register_diagnostic(span=$field, message="Use react-hook-form (register or Controller) instead of value and onChange, even for a single input.", severity="error")
+	}
+}

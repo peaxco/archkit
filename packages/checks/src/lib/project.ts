@@ -1,0 +1,80 @@
+import { lstatSync, readdirSync } from 'node:fs'
+import path from 'node:path'
+import type { Config } from './config.ts'
+import { CONFIG_FILE, loadConfig } from './config.ts'
+import { run } from './run.ts'
+
+export type Project = {
+	readonly root: string
+	readonly config: Config
+	/** Every file that git doesn't ignore, relative to the root, with forward slashes. */
+	readonly files: readonly string[]
+}
+
+export const IGNORED_FOLDERS = new Set([
+	'node_modules',
+	'dist',
+	'coverage',
+	'.git',
+	'.fallow',
+	'.yarn',
+	'.wrangler',
+	'test-results',
+	'playwright-report',
+])
+
+export function loadProject(root: string): Project {
+	return { root, config: loadConfig(root), files: projectFiles(root) }
+}
+
+/**
+ * Ignored files aren't part of the project, such as another checkout in .claude/worktrees. Without git, or in a folder
+ * that git ignores as a whole, everything on disk counts: an empty list would make every check pass.
+ */
+function projectFiles(root: string): string[] {
+	const args = ['ls-files', '--cached', '--others', '--exclude-standard', '-z']
+	// During a commit this names a temporary index, relative to another folder.
+	const result = run(root, 'git', args, { GIT_INDEX_FILE: undefined })
+	const listed = result.status === 'finished' && result.exitCode === 0 ? result.stdout.split('\0') : []
+	if (!listed.includes(CONFIG_FILE)) return listFiles(root)
+	const isOurs = (file: string) =>
+		!file.split('/').some(part => IGNORED_FOLDERS.has(part)) && isFile(path.join(root, file))
+	return [...new Set(listed)].filter(isOurs).sort()
+}
+
+/** git also lists deleted files, links and other repositories inside this one. */
+function isFile(file: string): boolean {
+	return lstatSync(file, { throwIfNoEntry: false })?.isFile() ?? false
+}
+
+/** Everything on disk. */
+export function listFiles(root: string): string[] {
+	const found: string[] = []
+	const walk = (folder: string) => {
+		for (const entry of readdirSync(path.join(root, folder), { withFileTypes: true })) {
+			if (IGNORED_FOLDERS.has(entry.name)) continue
+			const child = path.posix.join(folder, entry.name)
+			if (entry.isDirectory()) walk(child)
+			else if (entry.isFile()) found.push(child)
+		}
+	}
+	walk('')
+	return found.sort()
+}
+
+export function isGenerated(config: Config, file: string): boolean {
+	if (file.split('/').includes('generated') || /\.gen\.tsx?$/.test(file)) return true
+	if (config.kind === 'backend' && file.startsWith(`${config.migrations}/`)) return true
+	return config.extraGenerated.some(({ path: glob }) => path.matchesGlob(file, glob))
+}
+
+/** TypeScript the rules apply to: in src/, written by hand. */
+export function sourceFiles(project: Project): string[] {
+	return project.files.filter(
+		file => file.startsWith('src/') && /\.tsx?$/.test(file) && !isGenerated(project.config, file),
+	)
+}
+
+export function isTestFile(file: string): boolean {
+	return file.includes('/__tests__/')
+}

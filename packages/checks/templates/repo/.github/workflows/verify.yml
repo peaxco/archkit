@@ -1,0 +1,35 @@
+name: Verify
+
+on:
+    pull_request:
+    push:
+        branches: [main]
+
+permissions:
+    contents: read
+
+jobs:
+    verify:
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  fetch-depth: 0
+                  persist-credentials: false
+            - uses: actions/setup-node@v6
+              with:
+                  node-version-file: .nvmrc
+            - run: corepack enable && yarn install --immutable
+            - name: Install gitleaks
+              run: |
+                  curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz" | sudo tar -xz -C /usr/local/bin gitleaks
+              env:
+                  VERSION: 8.30.1
+            - name: Install Chrome for end-to-end tests
+              # In a monorepo the packages are at the top, but "yarn playwright" works only inside the app that asks for it.
+              run: if [ -f node_modules/playwright/cli.js ]; then node node_modules/playwright/cli.js install --with-deps chromium; fi
+            - run: yarn archkit verify --ci
+              env:
+                  # A push can hold several commits, so compare with what was on the main branch before it.
+                  ARCHKIT_BASE: ${{ github.event_name == 'push' && github.event.before || '' }}

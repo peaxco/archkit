@@ -1,0 +1,9 @@
+engine biome(1.0)
+language js(typescript, jsx)
+
+// The same rule as growable-boolean, for where most types start: Zod schemas and Drizzle columns.
+JsPropertyObjectMember(name=$name, value=$value) as $member where {
+	$value <: r"(?:z\.)?(?:coerce\.)?(?:boolean|stringbool)\([\s\S]*",
+	$name <: r"(?:is|has|should|can|was|did|show|hide|enable|disable)[A-Z].*",
+	register_diagnostic(span=$member, message="This boolean field can grow a third value. Use z.enum([...]) or text({ enum: [...] }), such as highlight: 'none' | 'red' | 'yellow'. If it can truly never grow, suppress with a reason.", severity="error")
+}

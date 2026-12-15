@@ -1,0 +1,179 @@
+{
+	"vcs": {
+		"enabled": true,
+		"clientKind": "git",
+		"useIgnoreFile": true
+	},
+	"files": {
+		"includes": [
+			"**",
+			"!!**/dist",
+			"!!**/coverage",
+			"!!**/generated",
+			"!!**/*.gen.ts",
+			"!!**/drizzle",
+			"!!**/.fallow",
+			"!**/*.md"
+		],
+		"ignoreUnknown": true
+	},
+	"formatter": {
+		"enabled": true,
+		"indentStyle": "tab",
+		"indentWidth": 4,
+		"lineWidth": 120
+	},
+	"javascript": {
+		"formatter": {
+			"arrowParentheses": "asNeeded",
+			"jsxQuoteStyle": "double",
+			"quoteStyle": "single",
+			"semicolons": "asNeeded",
+			"trailingCommas": "all"
+		}
+	},
+	"css": {
+		"parser": {
+			"tailwindDirectives": true
+		}
+	},
+	"assist": {
+		"enabled": true,
+		"actions": {
+			"source": {
+				"organizeImports": "on"
+			}
+		}
+	},
+	"plugins": [
+		"./node_modules/archkit/configs/grit/growable-boolean.grit",
+		"./node_modules/archkit/configs/grit/growable-boolean-schema.grit",
+		"./node_modules/archkit/configs/grit/switch-not-reachable.grit",
+		"./node_modules/archkit/configs/grit/form-uses-react-hook-form.grit"
+	],
+	"linter": {
+		"enabled": true,
+		"rules": {
+			"preset": "recommended",
+			"complexity": {
+				"useLiteralKeys": "off",
+				"noExcessiveLinesPerFunction": {
+					"level": "error",
+					"options": {
+						"maxLines": 80,
+						"skipBlankLines": true
+					}
+				}
+			},
+			"correctness": {
+				"noUndeclaredDependencies": "error",
+				"noUnusedImports": "error"
+			},
+			"nursery": {
+				"noFloatingPromises": "error",
+				"noMisusedPromises": "error",
+				"noUnsafeTypeAssertion": "error",
+				"useExhaustiveSwitchCases": "error"
+			},
+			"performance": {
+				"noReExportAll": "error"
+			},
+			"style": {
+				"noDefaultExport": "error",
+				"noEnum": "error",
+				"noExcessiveLinesPerFile": {
+					"level": "error",
+					"options": {
+						"maxLines": 300
+					}
+				},
+				"noNonNullAssertion": "error",
+				"noProcessEnv": "error",
+				"useErrorCause": "error",
+				"useFilenamingConvention": {
+					"level": "error",
+					"options": {
+						"filenameCases": ["camelCase", "export"]
+					}
+				},
+				"useImportType": {
+					"level": "error",
+					"options": {
+						"style": "separatedType"
+					}
+				}
+			},
+			"suspicious": {
+				"noConsole": "error",
+				"noExplicitAny": "error",
+				"noFocusedTests": "error",
+				"noSkippedTests": "error",
+				"noTsIgnore": "error"
+			}
+		}
+	},
+	"overrides": [
+		{
+			"includes": [
+				"**/src/domains/*/components/**",
+				"**/src/domains/*/features/**",
+				"**/src/domains/*/hooks/**",
+				"**/src/domains/*/actions/**",
+				"**/src/domains/*/api/**",
+				"!**/index.ts",
+				"!**/__tests__/**"
+			],
+			"linter": {
+				"rules": {
+					"style": {
+						"useFilenamingConvention": {
+							"level": "error",
+							"options": {
+								"filenameCases": ["export"]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["**/*.config.{ts,js,mjs}", "**/src/main.ts"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noDefaultExport": "off"
+					}
+				}
+			}
+		},
+		{
+			"includes": ["**/*.config.{ts,js,mjs}", "**/src/env.ts"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noProcessEnv": "off"
+					}
+				}
+			}
+		},
+		{
+			"includes": ["**/__tests__/**"],
+			"linter": {
+				"rules": {
+					"complexity": {
+						"useLiteralKeys": "off",
+						"noExcessiveLinesPerFunction": "off"
+					},
+					"style": {
+						"useFilenamingConvention": {
+							"level": "error",
+							"options": {
+								"filenameCases": ["camelCase", "PascalCase"]
+							}
+						}
+					}
+				}
+			}
+		}
+	]
+}

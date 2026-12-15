@@ -1,0 +1,5 @@
+{
+	"$schema": "{{modules}}/fallow/schema.json",
+	"extends": ["npm:archkit/configs/fallow.base.json"],
+	"entry": ["src/domains/*/{schemas,errors}/*.ts"]
+}

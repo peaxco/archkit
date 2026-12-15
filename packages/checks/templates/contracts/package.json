@@ -1,0 +1,25 @@
+{
+	"name": "@{{name}}/contracts",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		"./*": "./src/domains/*"
+	},
+	"scripts": {
+		"typecheck": "tsc -p .",
+		"test": "vitest run --project unit"
+	},
+	"dependencies": {
+		"zod": ""
+	},
+	"devDependencies": {
+		"@fast-check/vitest": "",
+		"@types/node": "^24.0.0",
+		"archkit": "{{archkit}}",
+		"fallow": "",
+		"typescript": "",
+		"vite": "",
+		"vitest": ""
+	}
+}

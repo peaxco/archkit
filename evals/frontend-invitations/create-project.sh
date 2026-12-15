@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Needs Node 24 and a built archkit (yarn build).
+set -eu
+node "$(dirname "$0")/../../packages/checks/dist/cli.js" init frontend --name demo
+git init -q -b main
+yarn install
+git add -A && git commit -qnm "chore: start"
+git switch -qc feat/new

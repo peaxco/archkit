@@ -1,0 +1,94 @@
+{
+	"minimumVersion": "3.57.0",
+	"ignorePatterns": ["**/generated/**", "**/*.gen.ts", "**/drizzle/**"],
+	"ignoreDependencies": [
+		"archkit",
+		"axios",
+		"squawk-cli",
+		"sherif",
+		"size-limit",
+		"@size-limit/file",
+		"vitest-browser-react"
+	],
+	"bannedDependencies": {
+		"axios": {
+			"files": ["src/**"],
+			"exclude": ["src/lib/http/**"],
+			"reason": "Call request() from src/lib/http. It returns unknown, so the response gets parsed."
+		},
+		"pino": {
+			"files": ["src/**"],
+			"exclude": ["src/lib/logger/**"],
+			"reason": "Use the shared logger from src/lib/logger."
+		},
+		"@supabase/supabase-js": {
+			"files": ["src/**"],
+			"exclude": ["src/lib/supabase/**"],
+			"reason": "Supabase's client is for auth and storage only, through src/lib/supabase. Use Drizzle for data."
+		},
+		"drizzle-orm": {
+			"files": ["src/**"],
+			"exclude": ["src/domains/*/models/**", "src/db/**", "src/testing/**"],
+			"reason": "Queries live in models. Call a model function."
+		},
+		"postgres": {
+			"files": ["src/**"],
+			"exclude": ["src/db/**", "src/testing/**"],
+			"reason": "Only src/db connects to the database. Pass services.db to a model function."
+		},
+		"pg": {
+			"files": ["src/**"],
+			"exclude": ["src/db/**", "src/testing/**"],
+			"reason": "Only src/db connects to the database. Pass services.db to a model function."
+		},
+		"@neondatabase/serverless": {
+			"files": ["src/**"],
+			"exclude": ["src/db/**", "src/testing/**"],
+			"reason": "Only src/db connects to the database. Pass services.db to a model function."
+		},
+		"@electric-sql/pglite": {
+			"files": ["src/**"],
+			"exclude": ["src/db/**", "src/testing/**"],
+			"reason": "Only src/db connects to the database. Pass services.db to a model function."
+		},
+		"hono": {
+			"files": ["src/domains/**"],
+			"exclude": ["src/domains/*/routes/**"],
+			"reason": "Only routes know about HTTP. Pass plain values to actions."
+		},
+		"@hono/*": {
+			"files": ["src/domains/**"],
+			"exclude": ["src/domains/*/routes/**"],
+			"reason": "Only routes know about HTTP. Pass plain values to actions."
+		}
+	},
+	"health": {
+		"maxUnitSize": 80,
+		"maxCyclomatic": 15,
+		"maxCognitive": 12
+	},
+	"duplicates": {
+		"minTokens": 70
+	},
+	"mutation": {
+		"minScore": 70,
+		"ignore": ["**/models/*Table.ts"]
+	},
+	"rules": {
+		"low-signal-tests": "error",
+		"weakened-tests": "error",
+		"test-only-branch": "error",
+		"added-suppression": "error",
+		"require-suppression-reason": "error",
+		"stale-suppressions": "error",
+		"policy-violation": "error",
+		"re-export-cycle": "error",
+		"package-cycle": "error",
+		"unused-dev-dependencies": "error",
+		"unused-optional-dependencies": "error",
+		"unused-component-props": "error",
+		"type-only-dependencies": "off",
+		"test-only-dependencies": "error",
+		"dev-dependencies-in-production": "error"
+	}
+}
