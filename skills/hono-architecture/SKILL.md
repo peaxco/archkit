@@ -11,11 +11,10 @@ good names, the right unions, who may do what, and tests that mean something.
 ## How to work
 
 1. **Look first.** Read `archkit.json` and the domain you are about to change. In a project without `archkit.json`, ask
-   before applying this structure. For a new project:
-   `node <checkout of archkit>/packages/checks/dist/cli.js init --backend`, with `--runtime cloudflare` or `vercel` and
-   `--database` when it stores data (ask if the request doesn't say). Ask where the
-   checkout is if you don't know. Once `@peax/archkit` is on
-   npm, `yarn dlx -p @peax/archkit archkit init --backend` works too. A package called just `archkit` is somebody else's.
+   before applying this structure. For a new project: `npx -y -p @peax/archkit archkit init --backend`, with
+   `--runtime cloudflare` or `vercel` and `--database` when it stores data (ask if the request doesn't say). Use npx,
+   not `yarn dlx`: Yarn refuses a release younger than a day, and older Yarn can't install TypeScript 7. A package
+   called just `archkit` is somebody else's.
 2. **Decide the shape before the code:** which domain owns it, which states its data has, which errors can happen, and who
    may do it. If the request doesn't say who may do it, ask: a wrong guess is a security hole.
 3. **New domain?** Make `src/domains/<name>/` yourself, named in singular camelCase (`user`, `orderItem`). If another

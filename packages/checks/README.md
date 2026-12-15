@@ -7,7 +7,7 @@ The `archkit` command: it starts Hono and React projects with the archkit archit
 In an empty folder:
 
 ```bash
-yarn dlx -p @peax/archkit archkit init --backend
+npx -y -p @peax/archkit archkit init --backend
 ```
 
 | Flags                                | You get                                                   |
