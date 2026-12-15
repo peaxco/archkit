@@ -51,6 +51,11 @@ function notFound(what: string): NoBase {
 	return { status: 'none', cause: 'nothingToCompareWith', reason }
 }
 
+/** Whether a commit has this file, relative to the folder. */
+export function hasFileAt(root: string, commit: string, file: string): boolean {
+	return outputOf(root, 'git', ['cat-file', '-e', `${commit}:./${file}`]) !== null
+}
+
 function revision(root: string, name: string): string | null {
 	return outputOf(root, 'git', ['rev-parse', '--verify', '--quiet', name])
 }

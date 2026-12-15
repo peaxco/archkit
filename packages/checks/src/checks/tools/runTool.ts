@@ -1,5 +1,6 @@
+import { CONFIG_FILE } from '../../lib/config.ts'
 import { skipped } from '../../lib/findings.ts'
-import { findBase } from '../../lib/git.ts'
+import { findBase, hasFileAt } from '../../lib/git.ts'
 import { run } from '../../lib/run.ts'
 import { isRepoRoot } from '../../lib/workspace.ts'
 import type { CheckResult, Finding } from '../../lib/findings.ts'
@@ -17,10 +18,17 @@ export function runTool(tool: Tool, project: Project): CheckResult {
 		return skipped(check, 'notApplicable', 'Nothing to check yet')
 	}
 	const args = [...tool.args]
-	if (tool.compares === 'base') {
+	if (tool.compares !== 'nothing') {
 		const base = findBase(project.root)
 		if (base.status === 'none') {
 			return skipped(check, base.cause, base.reason)
+		}
+		if (tool.compares === 'baseProject' && !hasFileAt(project.root, base.commit, CONFIG_FILE)) {
+			return skipped(
+				check,
+				'notApplicable',
+				'This change starts the project, so there is no earlier version of it',
+			)
 		}
 		args.push('--base', base.commit)
 	}

@@ -2,7 +2,11 @@ import { tmpdir } from 'node:os'
 
 import { expect, it } from 'vitest'
 
-import { runCommand } from '../runTool.ts'
+import { createRepository } from '../../../testing/createRepository.ts'
+import { TOOLS } from '../catalog.ts'
+import { runCommand, runTool } from '../runTool.ts'
+
+const CHANGES = TOOLS.find(tool => tool.check === 'changes') ?? expect.unreachable('the catalog has no changes check')
 
 const READING = {
 	parse: null,
@@ -39,5 +43,20 @@ it('skips, as for a missing tool, when the command says that something outside t
 		check: 'visual',
 		cause: 'toolMissing',
 		reason: 'Docker is not running. Start it.',
+	})
+})
+
+it('skips the review of a change that starts the project, where every line is new', () => {
+	const { git, write, commit, project } = createRepository({ kind: 'backend', runtime: 'node', database: false }, {})
+	git('rm', '-q', 'archkit.json')
+	commit()
+	git('switch', '-qc', 'chore/start')
+	write('archkit.json', JSON.stringify(project.config))
+	commit()
+	expect(runTool(CHANGES, project)).toEqual({
+		status: 'skipped',
+		check: 'changes',
+		cause: 'notApplicable',
+		reason: 'This change starts the project, so there is no earlier version of it',
 	})
 })
