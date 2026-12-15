@@ -11,7 +11,7 @@
 	"engines": {
 		"node": ">=24.15.0"
 	},
-	"bin": "./dist/cli.js",
+	"bin": "dist/cli.js",
 	"publishConfig": {
 		"access": "public"
 	},
@@ -27,6 +27,7 @@
 	"scripts": {
 		"build": "rm -rf dist && tsc -p tsconfig.build.json && chmod +x dist/cli.js",
 		"prepack": "yarn build",
+		"release": "sh scripts/release.sh",
 		"typecheck": "tsc -p .",
 		"test": "vitest run --project unit",
 		"test:acceptance": "yarn build && vitest run --project acceptance"

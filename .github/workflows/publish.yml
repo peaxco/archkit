@@ -29,6 +29,7 @@ jobs:
             - uses: actions/setup-node@v4
               with:
                   node-version-file: .nvmrc
+                  registry-url: https://registry.npmjs.org
 
             - run: corepack enable
 
@@ -54,11 +55,12 @@ jobs:
                   yarn fallow --format compact --quiet --fail-on-issues
                   yarn test
 
-            # npm, not Yarn: trusted publishing and provenance work with npm only. prepack builds dist/ first.
+            # With npm, not Yarn: trusted publishing and provenance work with npm only. scripts/release.sh says why it
+            # isn't a plain npm publish.
             - name: Publish
               if: steps.version.outputs.new == 'true'
               working-directory: packages/checks
-              run: npm publish
+              run: yarn release
 
             # Also on a rerun, which is of the same commit: npm has the version by then, so only this step can make up for a
             # tag push that failed the first time.
