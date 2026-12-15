@@ -13,8 +13,11 @@ export type Tool = {
 	readonly parse: Parser | null
 	/** Runs only when a matching file exists. */
 	readonly needs: RegExp | null
-	/** Compares with the main branch, so it needs one. */
-	readonly compares: 'base' | 'nothing'
+	/**
+	 * Compares with the main branch, so it needs one. "baseProject" compares with the project as it is there, so a change
+	 * that starts the project is skipped: no earlier version exists, and every line of it would count as new.
+	 */
+	readonly compares: 'base' | 'baseProject' | 'nothing'
 	/** Output of a run that passed without measuring anything. It is reported as skipped, not as passed. */
 	readonly emptyRun: RegExp | null
 	/** Output of a run that couldn't start because something outside the project is missing. Skipped, as a missing tool is. */
@@ -99,7 +102,7 @@ export const TOOLS: readonly Tool[] = [
 		command: 'fallow',
 		args: ['audit', '--format', 'compact', '--quiet'],
 		parse: parseFallow,
-		compares: 'base',
+		compares: 'baseProject',
 	},
 	{
 		...DEFAULTS,
