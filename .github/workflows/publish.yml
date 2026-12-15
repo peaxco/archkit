@@ -22,6 +22,8 @@ jobs:
     publish:
         # A run started by hand on another branch would publish code that never reached main.
         if: github.ref == 'refs/heads/main'
+        # npm's trusted publisher for @peax/archkit names this environment, and accepts no run from another.
+        environment: CI
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@v4
