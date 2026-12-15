@@ -1,4 +1,5 @@
-import { notReachable } from '#src/utils/notReachable.ts'
+import { notReachable } from '@/utils/notReachable.ts'
+
 import { OneFieldForm } from '../../components/OneFieldForm.tsx'
 import { useSignIn } from '../../hooks/useSignIn.ts'
 

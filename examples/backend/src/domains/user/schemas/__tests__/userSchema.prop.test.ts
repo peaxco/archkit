@@ -13,5 +13,7 @@ const row = fc.record({
 test.prop([row])('keeps a reason only for disabled users, and demands one there', row => {
 	const result = userSchema.safeParse(row)
 	expect(result.success).toBe(row.status !== 'disabled' || row.disabledReason !== null)
-	if (result.success) expect('disabledReason' in result.data).toBe(row.status === 'disabled')
+	if (result.success) {
+		expect('disabledReason' in result.data).toBe(row.status === 'disabled')
+	}
 })

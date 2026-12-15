@@ -1,7 +1,5 @@
 import path from 'node:path'
 
-import type { CheckResult } from '../../lib/findings.ts'
-import type { Project } from '../../lib/project.ts'
 import { loadProject } from '../../lib/project.ts'
 import { checkedWorkspaces } from '../../lib/workspace.ts'
 import { generated } from '../generated/generated.ts'
@@ -11,7 +9,8 @@ import { structure } from '../structure/structure.ts'
 import { TOOLS } from '../tools/catalog.ts'
 import { appliesTo, runTool } from '../tools/runTool.ts'
 import { unsafeMigrations } from '../tools/squawk.ts'
-import { visual } from '../visual/visual.ts'
+import type { CheckResult } from '../../lib/findings.ts'
+import type { Project } from '../../lib/project.ts'
 
 type Stage = 'fast' | 'full'
 
@@ -20,7 +19,7 @@ type ProjectReport = { readonly project: string; readonly results: readonly Chec
 type Check = (project: Project) => CheckResult
 
 const OWN_FAST: readonly Check[] = [setup, structure, layers]
-const OWN_FULL: readonly Check[] = [unsafeMigrations, generated, project => visual(project, 'compare')]
+const OWN_FULL: readonly Check[] = [unsafeMigrations, generated]
 
 /** Cheap checks run first. onResult is called as each one finishes. */
 export function verify(

@@ -1,7 +1,4 @@
 {
-	"imports": {
-		"#src/*": "./src/*"
-	},
 	"scripts": {
 		"dev": "vite",
 		"build": "vite build",
@@ -9,8 +6,8 @@
 		"typecheck": "tsc -p .",
 		"test": "vitest run --project unit",
 		"test:e2e": "playwright test",
-		"test:visual": "archkit visual",
-		"test:visual:update": "archkit visual --update"
+		"test:visual": "node scripts/visual.ts",
+		"test:visual:update": "node scripts/visual.ts --update"
 	},
 	"dependencies": {
 		"@tanstack/react-query": "",

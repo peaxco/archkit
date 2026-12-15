@@ -1,7 +1,39 @@
 {
 	"$schema": "./node_modules/fallow/schema.json",
-	"extends": ["npm:archkit/configs/fallow.base.json"],
-	"entry": ["src/main.ts"],
+	"minimumVersion": "3.57.0",
+	"ignorePatterns": ["**/generated/**", "**/*.gen.ts", "**/drizzle/**"],
+	"health": {
+		"maxUnitSize": 80,
+		"maxCyclomatic": 15,
+		"maxCognitive": 12,
+		"ignore": ["**/__tests__/**"]
+	},
+	"duplicates": {
+		"minTokens": 70,
+		"ignore": ["**/__tests__/**", "**/*.config.ts"]
+	},
+	"mutation": {
+		"minScore": 70,
+		"ignore": ["**/models/*Table.ts"]
+	},
+	"rules": {
+		"low-signal-tests": "error",
+		"weakened-tests": "error",
+		"test-only-branch": "error",
+		"added-suppression": "error",
+		"require-suppression-reason": "error",
+		"stale-suppressions": "error",
+		"policy-violation": "error",
+		"re-export-cycle": "error",
+		"package-cycle": "error",
+		"unused-dev-dependencies": "error",
+		"unused-optional-dependencies": "error",
+		"type-only-dependencies": "off",
+		"test-only-dependencies": "error",
+		"dev-dependencies-in-production": "error"
+	},
+	"ignoreDependencies": ["squawk-cli"],
+	"entry": ["src/server.ts"],
 	"boundaries": {
 		"zones": [
 			{
@@ -10,15 +42,36 @@
 				"autoDiscover": ["src/domains"],
 				"publicFiles": ["index.ts", "actions/index.ts", "routes/index.ts"]
 			},
-			{ "name": "app", "patterns": ["src/app/**", "src/main.ts"] },
-			{ "name": "testing", "patterns": ["src/testing/**"] },
-			{ "name": "shared", "patterns": ["src/*/**", "src/env.ts"] }
+			{
+				"name": "app",
+				"patterns": ["src/app/**", "src/server.ts", "src/resolveAliases.ts"]
+			},
+			{
+				"name": "testing",
+				"patterns": ["src/testing/**"]
+			},
+			{
+				"name": "shared",
+				"patterns": ["src/*/**", "src/env.ts"]
+			}
 		],
 		"rules": [
-			{ "from": "domains", "allow": ["shared", "testing"] },
-			{ "from": "shared", "allow": ["testing"] },
-			{ "from": "domains/user", "allow": ["shared", "testing", "domains/session", "domains/job"] }
+			{
+				"from": "domains",
+				"allow": ["shared", "testing"]
+			},
+			{
+				"from": "shared",
+				"allow": ["testing"]
+			},
+			{
+				"from": "domains/user",
+				"allow": ["shared", "testing", "domains/session", "domains/job"]
+			}
 		],
-		"coverage": { "requireAllFiles": true, "allowUnmatched": ["*.config.*"] }
+		"coverage": {
+			"requireAllFiles": true,
+			"allowUnmatched": ["*.config.*"]
+		}
 	}
 }

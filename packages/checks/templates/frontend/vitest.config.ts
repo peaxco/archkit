@@ -2,12 +2,15 @@ import react from '@vitejs/plugin-react'
 import { playwright } from '@vitest/browser-playwright'
 import { defineConfig } from 'vitest/config'
 
-// Set by "archkit visual", which runs Chrome in Docker so screenshots are equal on every machine.
-const wsEndpoint = process.env['ARCHKIT_BROWSER']
+// Set by scripts/visual.ts, which runs Chrome in Docker so screenshots are equal on every machine.
+const wsEndpoint = process.env['VISUAL_BROWSER']
 
 export default defineConfig({
 	plugins: [react()],
+	resolve: { tsconfigPaths: true },
 	test: {
+		clearMocks: true,
+		restoreMocks: true,
 		projects: [
 			{
 				extends: true,

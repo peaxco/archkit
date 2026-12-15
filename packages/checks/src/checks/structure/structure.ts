@@ -1,9 +1,10 @@
-import type { CheckResult, Finding } from '../../lib/findings.ts'
 import { skipped, toResult } from '../../lib/findings.ts'
+import { isGenerated, isTestFile, sourceFiles } from '../../lib/project.ts'
+import type { CheckResult, Finding } from '../../lib/findings.ts'
 import type { Project } from '../../lib/project.ts'
-import { isGenerated } from '../../lib/project.ts'
 
 import { checkDomains } from './domainRules.ts'
+import { checkExports } from './exportRules.ts'
 import { foldersFor } from './folders.ts'
 import { checkHiddenCode } from './hiddenCode.ts'
 import { checkTests } from './testRules.ts'
@@ -22,6 +23,10 @@ export function structure(project: Project): CheckResult {
 		...checkTests(files, kind, folders.units),
 		...checkLetterCase(project.files),
 		...checkHiddenCode(project),
+		...checkExports(
+			project.root,
+			sourceFiles(project).filter(file => !isTestFile(file)),
+		),
 	])
 }
 
@@ -32,7 +37,9 @@ function checkLetterCase(files: readonly string[]): Finding[] {
 		const key = file.toLowerCase()
 		const other = seen.get(key)
 		seen.set(key, file)
-		if (other === undefined) return []
+		if (other === undefined) {
+			return []
+		}
 		return [
 			{
 				rule: 'structure/letter-case',

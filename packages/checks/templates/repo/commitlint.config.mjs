@@ -1,1 +1,1 @@
-export { default } from 'archkit/configs/commitlint.mjs'
+export { default } from '@peax/archkit/configs/commitlint.mjs'

@@ -24,8 +24,14 @@ const shared = {
 const configSchema = z.discriminatedUnion('kind', [
 	z.strictObject({
 		kind: z.literal('backend'),
-		runtime: z.enum(['node', 'workers']),
-		migrations: z.string().default('drizzle'),
+		runtime: z.enum(['node', 'cloudflare', 'vercel']),
+		/**
+		 * Postgres through Drizzle, with migrations. A stateless service has none. No default: a backend made before this
+		 * setting always had a database, and would lose its migration checks without a word.
+		 */
+		database: z.boolean({ error: 'Say whether this backend has a database: "database": true or false.' }),
+		/** Written by older versions of init. The folder is always drizzle/ now, so the setting would only mislead. */
+		migrations: z.never({ error: 'Remove "migrations": migrations are always in drizzle/.' }).optional(),
 		...shared,
 	}),
 	z.strictObject({ kind: z.literal('frontend'), ...shared }),
@@ -43,6 +49,9 @@ export type ProjectKind = Config['kind']
 
 export const CONFIG_FILE = 'archkit.json'
 
+/** Where drizzle-kit writes migrations. drizzle.config.ts, the test setup and the shared configs name it too. */
+export const MIGRATIONS = 'drizzle'
+
 export class ConfigError extends Error {}
 
 export function hasConfig(root: string): boolean {
@@ -52,10 +61,12 @@ export function hasConfig(root: string): boolean {
 export function loadConfig(root: string): Config {
 	const file = path.join(root, CONFIG_FILE)
 	if (!existsSync(file)) {
-		throw new ConfigError(`No ${CONFIG_FILE} in ${root}. Run: archkit init <backend|frontend|monorepo>`)
+		throw new ConfigError(`No ${CONFIG_FILE} in ${root}. Run: archkit init --backend, --frontend or --monorepo`)
 	}
 	const parsed = configSchema.safeParse(readJson(file))
-	if (!parsed.success) throw new ConfigError(`${CONFIG_FILE} is not valid:\n${z.prettifyError(parsed.error)}`)
+	if (!parsed.success) {
+		throw new ConfigError(`${CONFIG_FILE} is not valid:\n${z.prettifyError(parsed.error)}`)
+	}
 	return parsed.data
 }
 

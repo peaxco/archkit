@@ -1,7 +1,6 @@
 import { realpathSync } from 'node:fs'
 import path from 'node:path'
 
-import type { Node, SourceFile } from 'typescript/unstable/ast'
 import { SyntaxKind } from 'typescript/unstable/ast'
 import {
 	isCallExpression,
@@ -11,8 +10,9 @@ import {
 	isPropertyAssignment,
 	isTypeNode,
 } from 'typescript/unstable/ast/is'
-import type { Checker, Type, Symbol as TypeSymbol } from 'typescript/unstable/sync'
 import { API } from 'typescript/unstable/sync'
+import type { Node, SourceFile } from 'typescript/unstable/ast'
+import type { Checker, Type, Symbol as TypeSymbol } from 'typescript/unstable/sync'
 
 export type { Checker, Node, Type }
 
@@ -42,7 +42,9 @@ export function withTypes<Result>(root: string, read: (types: Types | null) => R
 	try {
 		const config = path.join(realRoot, 'tsconfig.json')
 		const project = api.updateSnapshot({ openProjects: [config] }).getProject(config)
-		if (project === undefined) return read(null)
+		if (project === undefined) {
+			return read(null)
+		}
 		const { checker, program } = project
 		return read({
 			checker,
@@ -90,14 +92,20 @@ const ONLY_NAMES = new Set<SyntaxKind>([
 ])
 
 function isValue(node: Node): boolean {
-	if (isIdentifier(node)) return !isOnlyName(node)
+	if (isIdentifier(node)) {
+		return !isOnlyName(node)
+	}
 	return isPropertyAccessExpression(node) || isElementAccessExpression(node) || isCallExpression(node)
 }
 
 function isOnlyName(node: Node): boolean {
 	const { parent } = node
-	if (isPropertyAccessExpression(parent)) return parent.name === node
-	if (isPropertyAssignment(parent)) return parent.name === node
+	if (isPropertyAccessExpression(parent)) {
+		return parent.name === node
+	}
+	if (isPropertyAssignment(parent)) {
+		return parent.name === node
+	}
 	return ONLY_NAMES.has(parent.kind)
 }
 
@@ -105,7 +113,9 @@ function isOnlyName(node: Node): boolean {
 function valueNodes(root: Node): Node[] {
 	const found: Node[] = [root]
 	root.forEachChild(child => {
-		if (!isTypeNode(child)) found.push(...valueNodes(child))
+		if (!isTypeNode(child)) {
+			found.push(...valueNodes(child))
+		}
 	})
 	return found
 }

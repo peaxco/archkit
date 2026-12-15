@@ -1,7 +1,8 @@
 import { screen } from '@testing-library/react'
 import { expect, it } from 'vitest'
 
-import { renderWithQueries } from '#src/testing/renderWithQueries.tsx'
+import { renderWithQueries } from '@/testing/renderWithQueries.tsx'
+
 import { App } from '../App.tsx'
 
 it('keeps its heading while the backend is unreachable', () => {

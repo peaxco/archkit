@@ -9,7 +9,9 @@ export function checkTests(files: readonly string[], kind: ProjectKind, units: s
 	return files.flatMap(file => {
 		const parts = file.split('/')
 		const testsAt = parts.indexOf('__tests__')
-		if (testsAt === -1) return TEST_FILE.test(file) ? [testOutsideFolder(file)] : []
+		if (testsAt === -1) {
+			return TEST_FILE.test(file) ? [testOutsideFolder(file)] : []
+		}
 		return [...checkFolder(file, parts, testsAt, units), ...checkName(file, parts, testsAt, kind, units)]
 	})
 }
@@ -30,7 +32,9 @@ type Place = { readonly depths: readonly number[]; readonly fix: string }
 function checkFolder(file: string, parts: readonly string[], testsAt: number, units: string): Finding[] {
 	const parent = parts.slice(0, testsAt)
 	const { depths, fix } = placeFor(parent, units)
-	if (depths.includes(parent.length)) return []
+	if (depths.includes(parent.length)) {
+		return []
+	}
 	return [
 		{
 			rule: 'structure/tests-folder-place',
@@ -45,9 +49,12 @@ function checkFolder(file: string, parts: readonly string[], testsAt: number, un
 /** How deep the folder with the tests may be: src/<folder>, src/domains/<domain>/<folder> or one level more for a unit. */
 function placeFor(parent: readonly string[], units: string): Place {
 	const [, domains, , folder] = parent
-	if (domains !== 'domains') return { depths: [2], fix: `Use ${parent.slice(0, 2).join('/')}/__tests__.` }
-	if (folder === units)
+	if (domains !== 'domains') {
+		return { depths: [2], fix: `Use ${parent.slice(0, 2).join('/')}/__tests__.` }
+	}
+	if (folder === units) {
 		return { depths: [5], fix: `Each child of ${units}/ has its own __tests__, directly inside it.` }
+	}
 	const own = parent.slice(0, 4).join('/')
 	return { depths: [3, 4], fix: `Use ${own}/__tests__: one per top-level domain folder.` }
 }
@@ -67,9 +74,13 @@ function checkName(
 ): Finding[] {
 	const inside = parts.slice(testsAt + 1)
 	const [first = ''] = inside
-	if (first === 'support' || first === '__screenshots__') return []
+	if (first === 'support' || first === '__screenshots__') {
+		return []
+	}
 	const suffix = kind === 'frontend' ? FRONTEND_SUFFIX : BACKEND_SUFFIX
-	if (inside.length === 1 && suffix.test(first)) return checkEndToEnd(file, units)
+	if (inside.length === 1 && suffix.test(first)) {
+		return checkEndToEnd(file, units)
+	}
 	return [
 		{
 			rule: 'structure/test-name',
@@ -83,7 +94,9 @@ function checkName(
 
 function checkEndToEnd(file: string, units: string): Finding[] {
 	const isWholeDomainOrApp = /^src\/(app|domains\/[^/]+)\/__tests__\//.test(file)
-	if (!file.endsWith('.e2e.ts') || isWholeDomainOrApp) return []
+	if (!file.endsWith('.e2e.ts') || isWholeDomainOrApp) {
+		return []
+	}
 	return [
 		{
 			rule: 'structure/e2e-place',

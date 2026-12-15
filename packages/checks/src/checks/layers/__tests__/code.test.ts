@@ -46,7 +46,7 @@ it.each([
 })
 
 it('opens transactions only in actions', () => {
-	const code = `export const run = (actor: Actor, db: Db) => db.transaction(tx => save(tx))`
+	const code = `export const run = (db: Db) => db.transaction(tx => save(tx))`
 	expect(check(BACKEND, 'src/domains/user/actions/run.ts', code)).toEqual(['passed'])
 	for (const file of ['src/domains/user/models/run.ts', 'src/lib/tx/run.ts', 'src/app/run.ts', 'src/db/run.ts']) {
 		expect(check(BACKEND, file, code)).toEqual([`layers/transaction-outside-actions ${file}:1`])

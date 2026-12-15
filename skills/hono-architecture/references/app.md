@@ -2,23 +2,21 @@
 
 ## Files
 
-| File                     | Does                                                                                       |
-| ------------------------ | ------------------------------------------------------------------------------------------ |
-| `src/main.ts`            | Starts: reads `env`, connects, passes `services` and `authenticate`                        |
-| `src/app/createApp.ts`   | Middleware in order: request ID, log, CORS, errors, health, sign-in, domains               |
-| `src/app/mountRoutes.ts` | Joins each domain's `routes/index.ts`                                                      |
-| `src/app/handleError.ts` | The only place that turns an error into a response                                         |
-| `src/lib/validation`     | `validate('json', schema)`, also for forms, headers and cookies: 422 with the wrong fields |
+| File                        | Does                                                                                       |
+| --------------------------- | ------------------------------------------------------------------------------------------ |
+| `src/server.ts`             | Starts: reads `env`, makes `services` and passes them on                                   |
+| `src/app/createServices.ts` | Makes what actions get: the logger, and the database or an upstream client                 |
+| `src/app/createApp.ts`      | Middleware in order: request ID, log, CORS, errors, health, domains                        |
+| `src/app/mountRoutes.ts`    | Joins each domain's `routes/index.ts`                                                      |
+| `src/app/handleError.ts`    | The only place that turns an error into a response                                         |
+| `src/lib/validation`        | `validate('json', schema)`, also for forms, headers and cookies: 422 with the wrong fields |
 
-`createApp` gets everything it needs as arguments, so a test starts the real app with another database and another actor.
+`createApp` gets everything it needs as arguments, so a test starts the real app with another database.
 
 ## Who is calling
 
-`authenticate(request)` returns an `Actor` or null, and null is a 401. A new project signs nobody in until you connect an
-identity provider in `main.ts`. Verify the token there. Put nothing in the actor that came unverified from the request.
-
-A public endpoint, such as a webhook, goes above the sign-in middleware in `createApp`, and proves its sender in its own way
-(a signature). It calls actions as `{ kind: 'system', job: 'stripeWebhook' }`.
+A new project has no sign-in. Where it goes when you add one, with any tool, is in "Permissions" in `SKILL.md`. A public
+endpoint, such as a webhook, goes above the sign-in middleware and proves its sender in its own way (a signature).
 
 ## The web app
 
@@ -37,7 +35,7 @@ export const changeEmailRoute = new Hono<AppEnv>().put(
 	validate('json', body),
 	async c => {
 		const input = { ...c.req.valid('param'), ...c.req.valid('json') }
-		return c.json(await changeEmail(c.get('actor'), c.get('services'), input))
+		return c.json(await changeEmail(c.get('services'), input))
 	},
 )
 ```
@@ -46,7 +44,7 @@ Return only what the client needs. If the domain object has private fields, pars
 
 ## Logging
 
-pino, one JSON object per line. Use `services.log`: it already has the request ID and the actor.
+pino, one JSON object per line. Use `services.log`: it already has the request ID.
 
 - `log.info({ invoiceId }, 'invoice sent')`: data in fields, and a fixed text that can be searched for.
 - `info` for what happened, `warn` for a refused request, `error` for what a person must look at.
@@ -55,9 +53,26 @@ pino, one JSON object per line. Use `services.log`: it already has the request I
 - Secrets are removed by how their name ends (`password`, `access_token`, `clientSecret`, ...), at any depth, and from the
   addresses in a text. The list is in `isSecretName.ts`; add new endings there. Don't log whole bodies or users.
 
-## Node and Cloudflare Workers
+## Runtimes: Node, Cloudflare Workers, Vercel
 
-`archkit.json` says which one. Only `main.ts` and `env.ts` differ.
+`@/` means `src/`, from `paths` in `tsconfig.json`. Vite, Vitest and Wrangler read it; Node doesn't, so the Node scripts
+load `src/resolveAliases.ts` first with `node --import`.
 
-On Workers: nothing is shared between requests, so connect per request. Work after the answer goes in `ctx.waitUntil`, and is
-lost if it fails, so what matters is a job. There are no Node APIs unless `nodejs_compat` has them.
+`archkit.json` says which one. Only `server.ts` and `env.ts` differ, and with a database `src/db/connect.ts`; on Cloudflare
+with a database, `src/app/createServices.ts` too.
+
+On Vercel: functions run on Node.js with Fluid compute, which sends many requests to one instance. `server.ts` builds the
+app on the first request and keeps it. With a database, `connect.ts` passes the pool to `attachDatabasePool`, so Vercel
+closes idle connections before it suspends an instance. `yarn build` bundles the app into `dist/`, which `vercel.json`
+points to: Vercel's own TypeScript step can't follow `@/...ts` imports. There's no `dev` script: after `vercel login`
+and `vercel link`, serve it with `yarn build && yarn vercel dev`. Vercel's Edge runtime is deprecated, so don't use it.
+
+On Workers: nothing is shared between requests, so connect per request; `createServices` also returns `close`, which
+`server.ts` calls in `waitUntil` after the answer. Other work after the answer goes in `ctx.waitUntil` too, and is lost if
+it fails, so what matters is a job. There are no Node APIs unless `nodejs_compat` has them.
+
+## Without a database
+
+`"database": false` in `archkit.json`: the service keeps no state. Domains have no `models/`; an action gets its data from an
+upstream API, through a client that `createServices` makes and `Services` names. Parse every answer with a schema, as with any
+outside data. `archkit init --database` starts a backend with Postgres.

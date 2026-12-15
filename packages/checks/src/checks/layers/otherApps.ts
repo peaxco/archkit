@@ -1,9 +1,10 @@
 import { existsSync, realpathSync } from 'node:fs'
 import path from 'node:path'
 
-import type { ParsedFile } from '../../lib/ast.ts'
 import { hasConfig, loadConfig } from '../../lib/config.ts'
+import type { ParsedFile } from '../../lib/ast.ts'
 import type { Finding } from '../../lib/findings.ts'
+
 import { createFinder } from './resolve.ts'
 
 /**
@@ -14,7 +15,7 @@ export function createLeavingCheck(root: string): (parsed: ParsedFile) => Findin
 	const realRoot = realpathSync(root)
 	const find = createFinder(realRoot)
 	const isOtherApp = (file: string, specifier: string) => {
-		const found = specifier.startsWith('.') || specifier.startsWith('#') ? null : find(file, specifier)
+		const found = specifier.startsWith('.') || specifier.startsWith('@/') ? null : find(file, specifier)
 		const owner = found === null ? null : projectOf(path.dirname(found))
 		return owner !== null && owner !== realRoot && loadConfig(owner).kind !== 'contracts'
 	}
@@ -31,13 +32,17 @@ export function createLeavingCheck(root: string): (parsed: ParsedFile) => Findin
 }
 
 function leavesProject(file: string, specifier: string): boolean {
-	if (specifier.startsWith('#src/')) return path.posix.normalize(specifier.replace('#src/', 'src/')).startsWith('..')
+	if (specifier.startsWith('@/')) {
+		return path.posix.normalize(specifier.replace('@/', 'src/')).startsWith('..')
+	}
 	return specifier.startsWith('.') && path.posix.join(path.posix.dirname(file), specifier).startsWith('..')
 }
 
 /** The package a file belongs to, if archkit checks it. One with another stack has no archkit.json, and may be shared. */
 function projectOf(folder: string): string | null {
-	if (existsSync(path.join(folder, 'package.json'))) return hasConfig(folder) ? folder : null
+	if (existsSync(path.join(folder, 'package.json'))) {
+		return hasConfig(folder) ? folder : null
+	}
 	const parent = path.dirname(folder)
 	return parent === folder ? null : projectOf(parent)
 }

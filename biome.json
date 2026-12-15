@@ -1,8 +1,13 @@
 {
 	"$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
 	"root": true,
-	"extends": ["archkit/configs/biome.base.json"],
-	"files": { "includes": ["!!packages/checks/templates", "!!evals"] },
+	"extends": [
+		"@peax/archkit/configs/biome.base.json",
+		"@peax/archkit/configs/biome.backend.json",
+		"@peax/archkit/configs/biome.frontend.json",
+		"@peax/archkit/configs/biome.database.json"
+	],
+	"files": { "includes": ["!!packages/checks/templates", "!!packages/checks/acceptance/domains", "!!evals"] },
 	"overrides": [
 		{
 			"includes": ["examples/**"],

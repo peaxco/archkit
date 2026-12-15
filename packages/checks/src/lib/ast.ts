@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import type { Node, Program } from 'oxc-parser'
+
 import { parseSync } from 'oxc-parser'
+import type { Node, Program } from 'oxc-parser'
 
 export type { Node }
 
@@ -11,11 +12,25 @@ export type ImportedModule = {
 	readonly line: number
 }
 
+/** A name the file exports. Default exports are left out: Biome refuses them. */
+export type ExportedName = {
+	readonly name: string
+	readonly kind: 'type' | 'value'
+	/** Its name inside the file, or null when the file passes it on from another module. */
+	readonly local: string | null
+	/** The module it comes from, when the file passes it on. */
+	readonly from: string | null
+	readonly line: number
+}
+
 export type ParsedFile = {
 	readonly file: string
 	readonly program: Program
 	readonly source: string
 	readonly imports: readonly ImportedModule[]
+	readonly exports: readonly ExportedName[]
+	/** export * from: the module, for values that nobody named. export type * is left out. */
+	readonly exportsAll: readonly { readonly from: string; readonly line: number }[]
 	/** Without the slashes and stars around them. */
 	readonly comments: readonly { readonly text: string; readonly line: number }[]
 	readonly lineAt: (offset: number) => number
@@ -38,6 +53,8 @@ function parseSource(file: string, source: string): ParsedFile {
 		program,
 		source,
 		imports,
+		exports: exportedNames(module, lineAt),
+		exportsAll: allExported(module, lineAt),
 		comments: comments.map(({ value, start }) => ({ text: value, line: lineAt(start) })),
 		lineAt,
 	}
@@ -55,9 +72,40 @@ function staticImports(module: Module): Located[] {
 function reExports(module: Module): Located[] {
 	return module.staticExports.flatMap(({ entries, start }) => {
 		const from = entries.find(entry => entry.moduleRequest !== null)?.moduleRequest
-		if (from === undefined || from === null) return []
+		if (from === undefined || from === null) {
+			return []
+		}
 		return [{ specifier: from.value, kind: entries.every(entry => entry.isType) ? 'type' : 'value', start }]
 	})
+}
+
+function exportedNames(module: Module, lineAt: (offset: number) => number): ExportedName[] {
+	return module.staticExports.flatMap(({ entries }) =>
+		entries.flatMap(({ exportName, localName, moduleRequest, isType, start }) => {
+			if (exportName.kind !== 'Name' || exportName.name === null) {
+				return []
+			}
+			return [
+				{
+					name: exportName.name,
+					kind: isType ? 'type' : 'value',
+					local: localName.name,
+					from: moduleRequest?.value ?? null,
+					line: lineAt(exportName.start ?? start),
+				},
+			]
+		}),
+	)
+}
+
+function allExported(module: Module, lineAt: (offset: number) => number): ParsedFile['exportsAll'] {
+	return module.staticExports.flatMap(({ entries }) =>
+		entries.flatMap(({ exportName, moduleRequest, isType, start }) =>
+			exportName.kind === 'None' && moduleRequest !== null && !isType
+				? [{ from: moduleRequest.value, line: lineAt(start) }]
+				: [],
+		),
+	)
 }
 
 function dynamicImports(module: Module, source: string): Located[] {
@@ -70,9 +118,15 @@ function dynamicImports(module: Module, source: string): Located[] {
 /** Calls visit for every node under root, parents first. Goes into a node only when enters allows it. */
 export function walk(root: Node, visit: (node: Node) => void, enters: (node: Node) => boolean = () => true): void {
 	visit(root)
-	if (!enters(root)) return
+	if (!enters(root)) {
+		return
+	}
 	for (const value of Object.values(root)) {
-		for (const child of Array.isArray(value) ? value : [value]) if (isNode(child)) walk(child, visit, enters)
+		for (const child of Array.isArray(value) ? value : [value]) {
+			if (isNode(child)) {
+				walk(child, visit, enters)
+			}
+		}
 	}
 }
 

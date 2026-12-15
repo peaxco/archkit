@@ -6,7 +6,9 @@ import { App } from './app/App.tsx'
 import { createQueryClient } from './lib/query/createQueryClient.ts'
 
 const root = document.getElementById('root')
-if (root === null) throw new Error('index.html has no #root')
+if (root === null) {
+	throw new Error('index.html has no #root')
+}
 
 createRoot(root).render(
 	<StrictMode>

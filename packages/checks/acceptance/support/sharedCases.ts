@@ -1,3 +1,6 @@
+import { deepMerge, sharedBiome, sharedTsconfig, toJsonText } from '../../src/lib/sharedConfigs.ts'
+import type { Part } from '../../src/lib/sharedConfigs.ts'
+
 /** Files to add to the example project, and every rule that must fire. Anything more is noise for the reader. */
 export type BrokenCase = {
 	readonly name: string
@@ -13,6 +16,17 @@ export const unused = (name: string, file: string, code: string, ...rules: reado
 	name,
 	files: { [file]: `${code}\n` },
 	expected: [UNUSED, ...rules],
+})
+
+/** biome.json as init wrote it for a project with these parts, with one of archkit's rules off. */
+export const ruleSwitchedOff = (parts: readonly Part[]): BrokenCase => ({
+	name: 'a shared rule switched off',
+	files: {
+		'biome.json': toJsonText(
+			deepMerge({ root: true, ...sharedBiome(parts) }, { linter: { rules: { style: { noEnum: 'off' } } } }),
+		),
+	},
+	expected: ['setup/biome'],
 })
 
 export const STRAY_TEST = {
@@ -92,14 +106,34 @@ export const SHARED: readonly BrokenCase[] = [
 	unused(
 		'a file that is too long',
 		`${USER}/constants/numbers.ts`,
-		Array.from({ length: 301 }, (_, index) => `export const n${index} = ${index}`).join('\n'),
+		['export const NUMBERS = {', ...Array.from({ length: 301 }, (_, index) => `\tn${index}: ${index},`), '}'].join(
+			'\n',
+		),
 		'biome/style/noExcessiveLinesPerFile',
 	),
 	unused(
 		'a domain nobody declared as a dependency',
 		'src/domains/report/utils/count.ts',
-		"import type { User } from '#src/domains/user/index.ts'\n\nexport const count = (users: readonly User[]) => users.length",
+		"import type { User } from '@/domains/user/index.ts'\n\nexport const count = (users: readonly User[]) => users.length",
 		'fallow/boundary-violation',
+	),
+	unused(
+		'a file that exports two values',
+		`${USER}/utils/formatDate.ts`,
+		'export const formatDate = (at: Date) => at.toISOString()\nexport const formatTime = (at: Date) => at.toTimeString()',
+		'structure/more-than-one-export',
+	),
+	unused(
+		'a value not named after its file',
+		`${USER}/utils/format.ts`,
+		'export const formatDate = (at: Date) => at.toISOString()',
+		'structure/export-name',
+	),
+	unused(
+		'a file that only passes a value on',
+		`${USER}/utils/notReachable.ts`,
+		"export { notReachable } from '@/utils/notReachable.ts'",
+		'structure/export-from-elsewhere',
 	),
 	{
 		name: 'code in the types-only index.ts',
@@ -107,30 +141,14 @@ export const SHARED: readonly BrokenCase[] = [
 		expected: ['layers/index-is-types-only', UNUSED],
 	},
 	{
-		name: 'a shared rule switched off',
-		files: {
-			'biome.json': [
-				'{',
-				'	"root": true,',
-				'	"extends": ["archkit/configs/biome.base.json"],',
-				'	"linter": { "rules": { "style": { "noEnum": "off" } } }',
-				'}',
-				'',
-			].join('\n'),
-		},
-		expected: ['setup/biome'],
-	},
-	{
 		name: 'a part of strict switched off',
 		files: {
-			'tsconfig.json': [
-				'{',
-				'	"extends": "archkit/configs/tsconfig.react.json",',
-				'	"compilerOptions": { "noImplicitAny": false },',
-				'	"include": ["src", "*.config.ts"]',
-				'}',
-				'',
-			].join('\n'),
+			'tsconfig.json': toJsonText(
+				deepMerge(sharedTsconfig('configs/tsconfig.react.json'), {
+					compilerOptions: { paths: { '@/*': ['./src/*'] }, noImplicitAny: false },
+					include: ['src', '*.config.ts'],
+				}),
+			),
 		},
 		expected: ['setup/typescript'],
 	},
@@ -160,7 +178,7 @@ export const SHARED: readonly BrokenCase[] = [
 	),
 	{
 		name: 'a folder that tools skip',
-		files: { 'src/lib/drizzle/limit.ts': 'export const LIMIT = 10\n' },
+		files: { 'src/lib/dist/limit.ts': 'export const LIMIT = 10\n' },
 		expected: ['structure/skipped-folder'],
 	},
 	{

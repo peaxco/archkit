@@ -1,16 +1,17 @@
-import type { Node as AstNode, CallExpression } from 'typescript/unstable/ast'
 import {
 	isBindingElement,
 	isCallExpression,
 	isIdentifier,
 	isPropertyAccessExpression,
 } from 'typescript/unstable/ast/is'
-import type { Symbol as TypeSymbol } from 'typescript/unstable/sync'
 import { SymbolFlags, TypeFlags } from 'typescript/unstable/sync'
+import type { Node as AstNode, CallExpression } from 'typescript/unstable/ast'
+import type { Symbol as TypeSymbol } from 'typescript/unstable/sync'
 
+import { isDeclaredIn, memberType } from '../../lib/types.ts'
 import type { ProjectKind } from '../../lib/config.ts'
 import type { Checker, Node, Type, TypedFile } from '../../lib/types.ts'
-import { isDeclaredIn, memberType } from '../../lib/types.ts'
+
 import { isLoose } from './looseTypes.ts'
 import { requestPart } from './requestParts.ts'
 
@@ -76,7 +77,9 @@ function isHandedOn(node: AstNode): boolean {
 
 /** A call of a package that gives back any. The language does that without any data too, such as Array(3). */
 function isLooseCall(call: CallExpression, { checker, typeOf }: TypedFile): boolean {
-	if (!isLoose(typeOf(call), TypeFlags.Any, checker)) return false
+	if (!isLoose(typeOf(call), TypeFlags.Any, checker)) {
+		return false
+	}
 	const symbol = typeOf(call.expression)?.getSymbol()
 	return symbol !== undefined && isFromPackage(symbol)
 }
@@ -84,9 +87,12 @@ function isLooseCall(call: CallExpression, { checker, typeOf }: TypedFile): bool
 /** Cloudflare's response.json<T>(): T is what somebody asks for. */
 function promisesJson(call: CallExpression, { checker, typeOf }: TypedFile): boolean {
 	const { expression } = call
-	if (!isPropertyAccessExpression(expression) || expression.name.text !== 'json' || call.arguments.length > 0)
+	if (!isPropertyAccessExpression(expression) || expression.name.text !== 'json' || call.arguments.length > 0) {
 		return false
-	if (isLoose(typeOf(call), TypeFlags.AnyOrUnknown, checker)) return false
+	}
+	if (isLoose(typeOf(call), TypeFlags.AnyOrUnknown, checker)) {
+		return false
+	}
 	return (checker.getResolvedSignature(call)?.getTarget()?.getTypeParameters().length ?? 0) > 0
 }
 
@@ -115,7 +121,9 @@ function names({ checker, nodes, typeOf }: TypedFile): Node[] {
 
 /** Declared by the platform or a package, as any or as what somebody promised. */
 function isUnchecked(type: Type | undefined, symbol: TypeSymbol, owner: string | undefined, checker: Checker): boolean {
-	if (type === undefined || (type.flags & TypeFlags.Unknown) !== 0 || !isFromOutside(symbol)) return false
+	if (type === undefined || (type.flags & TypeFlags.Unknown) !== 0 || !isFromOutside(symbol)) {
+		return false
+	}
 	return PROMISING.has(owner ?? '') || isLoose(type, TypeFlags.Any, checker)
 }
 

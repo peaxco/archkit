@@ -1,9 +1,9 @@
-import type { CheckResult, Finding } from '../../lib/findings.ts'
 import { skipped } from '../../lib/findings.ts'
 import { findBase } from '../../lib/git.ts'
-import type { Project } from '../../lib/project.ts'
 import { run } from '../../lib/run.ts'
 import { isRepoRoot } from '../../lib/workspace.ts'
+import type { CheckResult, Finding } from '../../lib/findings.ts'
+import type { Project } from '../../lib/project.ts'
 
 import type { Tool } from './catalog.ts'
 
@@ -19,13 +19,15 @@ export function runTool(tool: Tool, project: Project): CheckResult {
 	const args = [...tool.args]
 	if (tool.compares === 'base') {
 		const base = findBase(project.root)
-		if (base.status === 'none') return skipped(check, base.cause, base.reason)
+		if (base.status === 'none') {
+			return skipped(check, base.cause, base.reason)
+		}
 		args.push('--base', base.commit)
 	}
 	return runCommand(check, project.root, tool.command, args, tool)
 }
 
-type Reading = Pick<Tool, 'parse' | 'install' | 'emptyRun'>
+type Reading = Pick<Tool, 'parse' | 'install' | 'emptyRun' | 'unavailable' | 'runAloneWith'>
 
 export function runCommand(
 	check: string,
@@ -44,21 +46,31 @@ export function runCommand(
 			? skipped(check, 'notApplicable', 'Nothing in this change can be measured')
 			: { status: 'passed', check }
 	}
+	const missing = reading.unavailable?.exec(result.output)?.[0]
+	if (missing !== undefined) {
+		return skipped(check, 'toolMissing', missing)
+	}
 	const parsed = reading.parse?.(result.output, root) ?? []
+	const alone = [reading.runAloneWith, command, ...args.map(quoted)].filter(part => part !== null).join(' ')
 	return {
 		status: 'failed',
 		check,
-		findings: parsed.length > 0 ? parsed : [unparsed(check, command, args, result.output)],
+		findings: parsed.length > 0 ? parsed : [unparsed(check, alone, result.output)],
 	}
 }
 
+/** Shells read *, {, & and spaces themselves, so such an argument is quoted. */
+function quoted(arg: string): string {
+	return /^[\w@%+=:,./-]+$/.test(arg) ? arg : `'${arg.replaceAll("'", `'\\''`)}'`
+}
+
 /** A tool can fail without a line we recognise, such as a crash. The failure must still show. */
-function unparsed(check: string, command: string, args: readonly string[], output: string): Finding {
+function unparsed(check: string, alone: string, output: string): Finding {
 	return {
 		rule: `${check}/failed`,
 		file: '.',
 		line: 1,
 		message: output.trim().slice(-3000),
-		fix: `Run it alone: yarn ${command} ${args.join(' ')}`,
+		fix: `Run it alone: ${alone}`,
 	}
 }

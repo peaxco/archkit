@@ -23,20 +23,20 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@biomejs/biome@npm:^2.6.10":
-  version: 2.6.10
-  resolution: "@biomejs/biome@npm:2.6.10"
+"@biomejs/biome@npm:^2.6.11":
+  version: 2.6.11
+  resolution: "@biomejs/biome@npm:2.6.11"
   dependencies:
-    "@biomejs/cli-android-arm64": "npm:2.6.10"
-    "@biomejs/cli-android-x64": "npm:2.6.10"
-    "@biomejs/cli-darwin-arm64": "npm:2.6.10"
-    "@biomejs/cli-darwin-x64": "npm:2.6.10"
-    "@biomejs/cli-linux-arm64": "npm:2.6.10"
-    "@biomejs/cli-linux-arm64-musl": "npm:2.6.10"
-    "@biomejs/cli-linux-x64": "npm:2.6.10"
-    "@biomejs/cli-linux-x64-musl": "npm:2.6.10"
-    "@biomejs/cli-win32-arm64": "npm:2.6.10"
-    "@biomejs/cli-win32-x64": "npm:2.6.10"
+    "@biomejs/cli-android-arm64": "npm:2.6.11"
+    "@biomejs/cli-android-x64": "npm:2.6.11"
+    "@biomejs/cli-darwin-arm64": "npm:2.6.11"
+    "@biomejs/cli-darwin-x64": "npm:2.6.11"
+    "@biomejs/cli-linux-arm64": "npm:2.6.11"
+    "@biomejs/cli-linux-arm64-musl": "npm:2.6.11"
+    "@biomejs/cli-linux-x64": "npm:2.6.11"
+    "@biomejs/cli-linux-x64-musl": "npm:2.6.11"
+    "@biomejs/cli-win32-arm64": "npm:2.6.11"
+    "@biomejs/cli-win32-x64": "npm:2.6.11"
   dependenciesMeta:
     "@biomejs/cli-android-arm64":
       optional: true
@@ -60,76 +60,76 @@ __metadata:
       optional: true
   bin:
     biome: bin/biome
-  checksum: 10c0/6094875df6d15893c6acab6d0c271e483400c85a8756a17712221f213d864a9c7e5b7024930d686e4ff2773bb011dfdde892d770aaabbbf548a937abc8798fcc
+  checksum: 10c0/46388f83afe07d91bfd4e5c83e21bc3c44bc2294d3e09b5b83d67877ed4a2f7ebb67220c8bacb17f56ec2dabdb1bd2baf5a141040b306dcc14486c6921d41168
   languageName: node
   linkType: hard
 
-"@biomejs/cli-android-arm64@npm:2.6.10":
-  version: 2.6.10
-  resolution: "@biomejs/cli-android-arm64@npm:2.6.10"
+"@biomejs/cli-android-arm64@npm:2.6.11":
+  version: 2.6.11
+  resolution: "@biomejs/cli-android-arm64@npm:2.6.11"
   conditions: os=android & cpu=arm64
   languageName: node
   linkType: hard
 
-"@biomejs/cli-android-x64@npm:2.6.10":
-  version: 2.6.10
-  resolution: "@biomejs/cli-android-x64@npm:2.6.10"
+"@biomejs/cli-android-x64@npm:2.6.11":
+  version: 2.6.11
+  resolution: "@biomejs/cli-android-x64@npm:2.6.11"
   conditions: os=android & cpu=x64
   languageName: node
   linkType: hard
 
-"@biomejs/cli-darwin-arm64@npm:2.6.10":
-  version: 2.6.10
-  resolution: "@biomejs/cli-darwin-arm64@npm:2.6.10"
+"@biomejs/cli-darwin-arm64@npm:2.6.11":
+  version: 2.6.11
+  resolution: "@biomejs/cli-darwin-arm64@npm:2.6.11"
   conditions: os=darwin & cpu=arm64
   languageName: node
   linkType: hard
 
-"@biomejs/cli-darwin-x64@npm:2.6.10":
-  version: 2.6.10
-  resolution: "@biomejs/cli-darwin-x64@npm:2.6.10"
+"@biomejs/cli-darwin-x64@npm:2.6.11":
+  version: 2.6.11
+  resolution: "@biomejs/cli-darwin-x64@npm:2.6.11"
   conditions: os=darwin & cpu=x64
   languageName: node
   linkType: hard
 
-"@biomejs/cli-linux-arm64-musl@npm:2.6.10":
-  version: 2.6.10
-  resolution: "@biomejs/cli-linux-arm64-musl@npm:2.6.10"
+"@biomejs/cli-linux-arm64-musl@npm:2.6.11":
+  version: 2.6.11
+  resolution: "@biomejs/cli-linux-arm64-musl@npm:2.6.11"
   conditions: os=linux & cpu=arm64 & libc=musl
   languageName: node
   linkType: hard
 
-"@biomejs/cli-linux-arm64@npm:2.6.10":
-  version: 2.6.10
-  resolution: "@biomejs/cli-linux-arm64@npm:2.6.10"
+"@biomejs/cli-linux-arm64@npm:2.6.11":
+  version: 2.6.11
+  resolution: "@biomejs/cli-linux-arm64@npm:2.6.11"
   conditions: os=linux & cpu=arm64 & libc=glibc
   languageName: node
   linkType: hard
 
-"@biomejs/cli-linux-x64-musl@npm:2.6.10":
-  version: 2.6.10
-  resolution: "@biomejs/cli-linux-x64-musl@npm:2.6.10"
+"@biomejs/cli-linux-x64-musl@npm:2.6.11":
+  version: 2.6.11
+  resolution: "@biomejs/cli-linux-x64-musl@npm:2.6.11"
   conditions: os=linux & cpu=x64 & libc=musl
   languageName: node
   linkType: hard
 
-"@biomejs/cli-linux-x64@npm:2.6.10":
-  version: 2.6.10
-  resolution: "@biomejs/cli-linux-x64@npm:2.6.10"
+"@biomejs/cli-linux-x64@npm:2.6.11":
+  version: 2.6.11
+  resolution: "@biomejs/cli-linux-x64@npm:2.6.11"
   conditions: os=linux & cpu=x64 & libc=glibc
   languageName: node
   linkType: hard
 
-"@biomejs/cli-win32-arm64@npm:2.6.10":
-  version: 2.6.10
-  resolution: "@biomejs/cli-win32-arm64@npm:2.6.10"
+"@biomejs/cli-win32-arm64@npm:2.6.11":
+  version: 2.6.11
+  resolution: "@biomejs/cli-win32-arm64@npm:2.6.11"
   conditions: os=win32 & cpu=arm64
   languageName: node
   linkType: hard
 
-"@biomejs/cli-win32-x64@npm:2.6.10":
-  version: 2.6.10
-  resolution: "@biomejs/cli-win32-x64@npm:2.6.10"
+"@biomejs/cli-win32-x64@npm:2.6.11":
+  version: 2.6.11
+  resolution: "@biomejs/cli-win32-x64@npm:2.6.11"
   conditions: os=win32 & cpu=x64
   languageName: node
   linkType: hard
@@ -749,6 +749,22 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@peax/archkit@workspace:^, @peax/archkit@workspace:packages/checks":
+  version: 0.0.0-use.local
+  resolution: "@peax/archkit@workspace:packages/checks"
+  dependencies:
+    "@types/node": "npm:24"
+    oxc-parser: "npm:^0.162.0"
+    oxc-resolver: "npm:^11.25.0"
+    typescript: "npm:7.0.2"
+    vite: "npm:^8.4.2"
+    vitest: "npm:^5.1.2"
+    zod: "npm:^4.6.7"
+  bin:
+    archkit: ./dist/cli.js
+  languageName: unknown
+  linkType: soft
+
 "@rolldown/binding-android-arm-eabi@npm:1.4.0":
   version: 1.4.0
   resolution: "@rolldown/binding-android-arm-eabi@npm:1.4.0"
@@ -1132,31 +1148,15 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "archkit-repo@workspace:."
   dependencies:
-    "@biomejs/biome": "npm:^2.6.10"
+    "@biomejs/biome": "npm:^2.6.11"
     "@commitlint/cli": "npm:^21.3.0"
     "@commitlint/config-conventional": "npm:^21.3.0"
-    archkit: "workspace:^"
+    "@peax/archkit": "workspace:^"
     fallow: "npm:^3.57.0"
     husky: "npm:^9.1.7"
     lint-staged: "npm:^17.7.0"
     prettier: "npm:^3.10.2"
     typescript: "npm:^7.0.2"
-  languageName: unknown
-  linkType: soft
-
-"archkit@workspace:^, archkit@workspace:packages/checks":
-  version: 0.0.0-use.local
-  resolution: "archkit@workspace:packages/checks"
-  dependencies:
-    "@types/node": "npm:24"
-    oxc-parser: "npm:^0.162.0"
-    oxc-resolver: "npm:^11.25.0"
-    typescript: "npm:7.0.2"
-    vite: "npm:^8.4.2"
-    vitest: "npm:^5.1.2"
-    zod: "npm:^4.6.7"
-  bin:
-    archkit: ./dist/cli.js
   languageName: unknown
   linkType: soft
 

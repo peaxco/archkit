@@ -9,6 +9,9 @@ it.each([
 	expect(webOriginSchema.parse(address)).toBe(origin)
 })
 
-it.each(['localhost:5173', 'app.example.com:443', 'app.example.com', 'file:///app', '*', 'null'])('refuses %s', address => {
-	expect(webOriginSchema.safeParse(address).success).toBe(false)
-})
+it.each(['localhost:5173', 'app.example.com:443', 'app.example.com', 'file:///app', '*', 'null'])(
+	'refuses %s',
+	address => {
+		expect(webOriginSchema.safeParse(address).success).toBe(false)
+	},
+)

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { CheckResult, Finding } from '../../lib/findings.ts'
 import { skipped, toResult } from '../../lib/findings.ts'
+import { MIGRATIONS } from '../../lib/config.ts'
 import { findBase } from '../../lib/git.ts'
 import type { Project } from '../../lib/project.ts'
 import { listFiles } from '../../lib/project.ts'
@@ -16,7 +17,7 @@ export function generated(project: Project): CheckResult {
 	if (config.generators.length === 0 && config.kind !== 'backend') {
 		return skipped(CHECK, 'notApplicable', 'No generators in archkit.json')
 	}
-	const migrations = config.kind === 'backend' ? checkMigrations(root, config.migrations) : toResult(CHECK, [])
+	const migrations = config.kind === 'backend' ? checkMigrations(root, MIGRATIONS) : toResult(CHECK, [])
 	const findings = [...(migrations.status === 'failed' ? migrations.findings : []), ...checkGenerators(project)]
 	return findings.length === 0 ? migrations : toResult(CHECK, findings)
 }

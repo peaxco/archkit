@@ -12,15 +12,16 @@ ones do, with evidence and not by taste.
 
 ## 1. Get the facts
 
-In a project with `archkit.json`, inside the app or package that holds the tests:
+In a project with `archkit.json`, inside the app or package that holds the tests. `-T` finds archkit at the top of a
+monorepo, where it is installed:
 
 ```bash
-yarn archkit test-facts --fast
+yarn run -T archkit test-facts --fast
 ```
 
 This takes seconds. It lists the tests with their lines, marks the files this branch changed, and names the suspicious ones.
 
-Then start `yarn archkit test-facts` without `--fast` in the background. It breaks the code in small ways and reruns the tests, which
+Then start `yarn run -T archkit test-facts` without `--fast` in the background. It breaks the code in small ways and reruns the tests, which
 can take ten minutes. Read the tests meanwhile, and wait for it before you write the review.
 
 | Fact                                           | Means                                              |
@@ -29,7 +30,6 @@ can take ten minutes. Read the tests meanwhile, and wait for it before you write
 | `tests/snapshot-only`                          | A failure would only say "something is different"  |
 | `tests/fakes-own-code`, `tests/many-fakes`     | It may be testing its own fakes                    |
 | `tests/tests-nothing-of-ours`                  | It imports none of our code                        |
-| `tests/no-refusal`                             | No test shows that this action refuses somebody    |
 | `tests/unnoticed-change`                       | We broke this line and every test still passed     |
 | `tests/never-run`                              | We broke this line and no test even runs it        |
 | `fallow/weakened-tests`                        | This change removed checks or skipped tests        |
@@ -77,7 +77,7 @@ A few traps:
 Then let the script add them up. Give it one line for each test you read, with the line number from the list:
 
 ```bash
-yarn archkit test-verdicts <<'EOF'
+yarn run -T archkit test-verdicts <<'EOF'
 keep src/domains/user/actions/__tests__/disableUser.test.ts:14
 fix src/domains/user/actions/__tests__/changeEmail.test.ts:9
 EOF
@@ -88,8 +88,8 @@ that isn't `keep` has one row under "Change these", so a verdict in the table an
 
 ## 4. Look for what is missing
 
-The worst gap is a behaviour that nobody tests. Look at the changed code and at `unnoticed-change`, `never-run` and `no-refusal`:
-who may do it, states in which it must not work, money, deleting, and failure of an outside service. List at most five, the most
+The worst gap is a behaviour that nobody tests. Look at the changed code and at `unnoticed-change` and `never-run`:
+who may do it (where the project checks permissions), states in which it must not work, money, deleting, and failure of an outside service. List at most five, the most
 harmful first. For each one, name the bug that could ship today.
 
 ## 5. Write the review

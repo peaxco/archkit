@@ -11,12 +11,12 @@
 	],
 	"scripts": {
 		"postinstall": "husky",
-		"build": "yarn workspace archkit build",
+		"build": "yarn workspace @peax/archkit build",
 		"lint": "biome check --error-on-warnings . && prettier --check '**/*.{md,yml,yaml}'",
 		"format": "biome check --write . && prettier --write '**/*.{md,yml,yaml}'",
 		"typecheck": "yarn workspaces foreach -Av run typecheck",
-		"test": "yarn workspace archkit test",
-		"test:acceptance": "yarn workspace archkit test:acceptance",
+		"test": "yarn workspace @peax/archkit test",
+		"test:acceptance": "yarn workspace @peax/archkit test:acceptance",
 		"fallow": "fallow"
 	},
 	"lint-staged": {
@@ -24,10 +24,10 @@
 		"*.{md,yml,yaml}": "prettier --write"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "^2.6.10",
+		"@biomejs/biome": "^2.6.11",
 		"@commitlint/cli": "^21.3.0",
 		"@commitlint/config-conventional": "^21.3.0",
-		"archkit": "workspace:^",
+		"@peax/archkit": "workspace:^",
 		"fallow": "^3.57.0",
 		"husky": "^9.1.7",
 		"lint-staged": "^17.7.0",

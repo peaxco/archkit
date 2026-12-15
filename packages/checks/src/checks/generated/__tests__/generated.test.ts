@@ -4,7 +4,7 @@ import { FRONTEND, summary } from '../../../testing/createProject.ts'
 import { createRepository } from '../../../testing/createRepository.ts'
 import { generated } from '../generated.ts'
 
-const BACKEND = { kind: 'backend', runtime: 'node' }
+const BACKEND = { kind: 'backend', runtime: 'node', database: true }
 const copies = (command: string) => ({ ...FRONTEND, generators: [{ command, paths: ['generated'] }] })
 
 it('allows a new migration but no change to a merged one', () => {

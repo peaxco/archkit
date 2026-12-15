@@ -37,7 +37,16 @@ such fields in types, Zod schemas and Drizzle tables. Locals and function result
 ## Handle every member
 
 - `switch` on the union, ending in `default: return notReachable(value)` from `src/utils/notReachable.ts`. A new member
-  is then a type error in every place that has to decide something about it.
+  is then a type error in every place that has to decide something about it. A new backend doesn't have the file yet;
+  the first switch adds it:
+
+    ```ts
+    /** Ends a switch over a union. A new member that isn't handled becomes a type error here. */
+    export function notReachable(value: never): never {
+    	throw new Error(`Should not be reached: ${JSON.stringify(value)}`)
+    }
+    ```
+
 - To map a member to a value, use an object with `satisfies Record<Union, Value>`.
 - Cases that do the same thing share a body. Never use `default` for a real case: it swallows the next member.
 

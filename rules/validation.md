@@ -22,7 +22,7 @@ localStorage, URL params, files, queue messages and `jsonb` columns.
 - `parse` when wrong data is a bug or an outage. `safeParse` when wrong data is normal and you have an answer for it,
   such as an old value in localStorage.
 - Use discriminated unions in schemas too (`z.discriminatedUnion('status', [...])`). See [types](types.md).
-- `archkit layers` finds the ways that people use every day. It doesn't see data that is cut out of a text, such as
+- `archkit verify` finds the ways that people use every day. It doesn't see data that is cut out of a text, such as
   `c.req.url.split('=')`, or that has an unusual name, such as `event.detail`. So a passing check is no proof, and a review
   still asks where data came from.
 - Zod 4 has top-level formats: `z.email()`, `z.uuid()`, `z.url()`, `z.iso.datetime()`, `z.int()`.
@@ -37,8 +37,8 @@ localStorage, URL params, files, queue messages and `jsonb` columns.
 ## Environment
 
 `src/env.ts` holds `envSchema` and is the only file that reads the environment. `.env.example` lists exactly the same
-variables (`archkit setup` compares them).
+variables (`archkit verify` compares them).
 
 - Node parses at startup, so a wrong variable stops the deploy and not the first customer.
-- Cloudflare Workers parse their bindings on first use.
+- Cloudflare Workers and Vercel parse on first use: they have no startup of their own.
 - In the frontend everything in `env.ts` is public. The build fails when a variable is missing.

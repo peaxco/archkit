@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Needs Node 24 and a built archkit (yarn build).
 set -eu
-node "$(dirname "$0")/../../packages/checks/dist/cli.js" init backend --name demo
+node "$(dirname "$0")/../../packages/checks/dist/cli.js" init --backend --database --name demo
 git init -q -b main
 yarn install
 git add -A && git commit -qnm "chore: start"

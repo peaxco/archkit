@@ -3,7 +3,7 @@
 set -eu
 case=$(cd "$(dirname "$0")" && pwd)
 repo=$case/../..
-node "$repo/packages/checks/dist/cli.js" init backend --name demo
+node "$repo/packages/checks/dist/cli.js" init --backend --database --name demo
 git init -q -b main
 yarn install
 git add -A && git commit -qnm "chore: start"

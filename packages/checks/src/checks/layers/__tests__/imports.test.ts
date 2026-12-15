@@ -14,7 +14,7 @@ const USER = {
 	'src/domains/user/index.ts': `export type User = { id: string }`,
 	'src/domains/user/models/users.ts': `export const users = 1`,
 	'src/domains/user/actions/index.ts': `export { getUser } from './getUser.ts'`,
-	'src/domains/user/actions/getUser.ts': `import { users } from '../models/users.ts'\nexport const getUser = (actor: Actor) => users`,
+	'src/domains/user/actions/getUser.ts': `import { users } from '../models/users.ts'\nexport const getUser = () => users`,
 	'src/domains/user/routes/index.ts': `export const routes = 1`,
 }
 
@@ -36,19 +36,19 @@ it('rejects a route that skips actions and a model that imports an action', () =
 })
 
 it('lets only actions use the code of another domain, and anyone its types', () => {
-	const imports = `import { getUser } from '#src/domains/user/actions/index.ts'`
+	const imports = `import { getUser } from '@/domains/user/actions/index.ts'`
 	const files = {
 		...USER,
 		'src/domains/billing/index.ts': '',
-		'src/domains/billing/actions/charge.ts': `${imports}\nexport const charge = (actor: Actor) => getUser(actor)`,
+		'src/domains/billing/actions/charge.ts': `${imports}\nexport const charge = () => getUser()`,
 		'src/domains/billing/models/a.ts': `${imports}\nexport const a = getUser`,
-		'src/domains/billing/models/b.ts': `import type { User } from '#src/domains/user/index.ts'\nexport const b = (u: User) => u`,
+		'src/domains/billing/models/b.ts': `import type { User } from '@/domains/user/index.ts'\nexport const b = (u: User) => u`,
 	}
 	expect(check(BACKEND, files)).toEqual(['layers/cross-domain-code src/domains/billing/models/a.ts:1'])
 })
 
 it('keeps routes/index.ts for the app', () => {
-	const mount = `import { routes } from '#src/domains/user/routes/index.ts'\nexport const a = (actor: Actor) => routes`
+	const mount = `import { routes } from '@/domains/user/routes/index.ts'\nexport const a = () => routes`
 	const files = { ...USER, 'src/app.ts': mount, 'src/domains/billing/actions/a.ts': mount }
 	expect(check(BACKEND, files)).toEqual(['layers/routes-are-for-the-app src/domains/billing/actions/a.ts:1'])
 })
@@ -77,7 +77,7 @@ it('rejects a domain type that comes from types/', () => {
 	expect(check(BACKEND, files)).toEqual(['layers/domain-type-in-types-folder src/domains/user/index.ts:1'])
 })
 
-it.each([`'../../../api/src/utils/a.ts'`, `'#src/../../api/src/utils/a.ts'`])('keeps %s of another app out', target => {
+it.each([`'../../../api/src/utils/a.ts'`, `'@/../../api/src/utils/a.ts'`])('keeps %s of another app out', target => {
 	const code = `import type { A } from ${target}\nexport { a } from ${target}\nexport const b = () => import(${target})`
 	expect(check(FRONTEND, { 'src/utils/b.ts': code })).toEqual(
 		[1, 2, 3].map(line => `layers/outside-project src/utils/b.ts:${line}`),

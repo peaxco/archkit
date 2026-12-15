@@ -1,9 +1,6 @@
 import path from 'node:path'
 
-import { z } from 'zod'
-
 import type { Finding } from '../../lib/findings.ts'
-import { readOwnJson } from '../../lib/ownFiles.ts'
 
 export type Parser = (output: string, root: string) => Finding[]
 
@@ -60,26 +57,18 @@ export const parseFallow: Parser = output =>
 					file,
 					line: Number(line ?? 1),
 					message: detail === '' ? rule.replaceAll('-', ' ') : detail,
-					fix: adviceFor(detail) ?? `Run "yarn fallow explain ${rule}" for how to fix it.`,
+					fix: `Run "yarn fallow explain ${rule}" for how to fix it.`,
 				},
 	)
-
-const bansSchema = z.object({ bannedDependencies: z.record(z.string(), z.object({ reason: z.string() })) })
-
-/** This format names the banned package, but leaves out what we say about it in the shared config. */
-function adviceFor(detail: string): string | null {
-	const name = / banned by banned-dependencies\/(.+)$/.exec(detail)?.[1]
-	if (name === undefined) return null
-	const { bannedDependencies } = bansSchema.parse(readOwnJson('configs/fallow.base.json'))
-	return bannedDependencies[name]?.reason ?? null
-}
 
 /** One block for each secret. The secret itself is hidden by --redact. Only one in the history names a commit. */
 export const parseGitleaks: Parser = output =>
 	output.split(/^Finding:/m).flatMap(block => {
 		const read = (name: string) => new RegExp(`^${name}:\\s+(.+)$`, 'm').exec(block)?.[1] ?? ''
 		const [rule, file, commit, fingerprint] = [read('RuleID'), read('File'), read('Commit'), read('Fingerprint')]
-		if (rule === '' || file === '') return []
+		if (rule === '' || file === '') {
+			return []
+		}
 		const todo =
 			commit === ''
 				? 'Take it out, and read it from the environment through src/env.ts.'

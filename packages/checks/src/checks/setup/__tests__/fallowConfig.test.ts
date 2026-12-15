@@ -4,10 +4,14 @@ import path from 'node:path'
 import { expect, it } from 'vitest'
 import { z } from 'zod'
 
+import { inlineConfigs } from '../../../commands/inlineConfigs.ts'
+import { partsOf } from '../../../lib/sharedConfigs.ts'
 import { checkFallowConfig } from '../fallowConfig.ts'
+import type { Part } from '../../../lib/sharedConfigs.ts'
 
 const templateSchema = z.looseObject({
-	rules: z.record(z.string(), z.string()).optional(),
+	rules: z.record(z.string(), z.string()),
+	ignorePatterns: z.array(z.string()),
 	boundaries: z.looseObject({
 		zones: z.array(z.looseObject({ name: z.string() })),
 		rules: z.array(z.looseObject({ from: z.string(), allow: z.array(z.string()) })),
@@ -15,22 +19,36 @@ const templateSchema = z.looseObject({
 })
 type Template = z.infer<typeof templateSchema>
 
-const read = (kind: string): unknown =>
-	JSON.parse(readFileSync(path.resolve(import.meta.dirname, `../../../../templates/${kind}/.fallowrc.json`), 'utf8'))
+/** The template, as init writes it into a project. */
+const read = (kind: string, parts: readonly Part[] = partsOf({ kind })): unknown => {
+	const text = readFileSync(path.resolve(import.meta.dirname, `../../../../templates/${kind}/.fallowrc.json`), 'utf8')
+	const plan = inlineConfigs(new Map([['.fallowrc.json', text]]), () => parts)
+	return JSON.parse(plan.get('.fallowrc.json') ?? '')
+}
 const template = (kind: 'backend' | 'frontend'): Template => templateSchema.parse(read(kind))
 const messages = (config: unknown) =>
-	checkFallowConfig(config, 'backend', ['src/vendor/**']).map(({ message }) => message)
+	checkFallowConfig(config, 'backend', ['src/vendor/**'], ['backend']).map(({ message }) => message)
 const withRules = (rules: Template['boundaries']['rules']) => {
 	const config = template('backend')
 	return { ...config, boundaries: { ...config.boundaries, rules } }
 }
 
 it.each(['backend', 'frontend'] as const)('accepts the %s template', kind => {
-	expect(checkFallowConfig(template(kind), kind, [])).toEqual([])
+	expect(checkFallowConfig(template(kind), kind, [], partsOf({ kind }))).toEqual([])
+})
+
+const DATABASE = ['backend', 'database'] as const
+
+it("wants the database's settings exactly in a backend with a database", () => {
+	expect(checkFallowConfig(read('backend', DATABASE), 'backend', [], DATABASE)).toEqual([])
+	const without = checkFallowConfig(read('backend'), 'backend', [], DATABASE).map(({ message }) => message)
+	expect(without).toContain('"mutation" changes a shared setting.')
+	const extra = checkFallowConfig(read('backend', DATABASE), 'backend', [], ['backend']).map(({ message }) => message)
+	expect(extra).toContain('"mutation" changes a shared setting.')
 })
 
 it('accepts the template for contracts, which has no domains to protect', () => {
-	expect(checkFallowConfig(read('contracts'), 'contracts', [])).toEqual([])
+	expect(checkFallowConfig(read('contracts'), 'contracts', [], [])).toEqual([])
 })
 
 it('accepts a declared dependency between two domains', () => {
@@ -55,7 +73,8 @@ it('refuses a domain that may import everything', () => {
 })
 
 it('refuses a rule that was turned down', () => {
-	expect(messages({ ...template('backend'), rules: { 'unused-files': 'warn' } })).toEqual([
+	const config = template('backend')
+	expect(messages({ ...config, rules: { ...config.rules, 'unused-files': 'warn' } })).toEqual([
 		'The rule "unused-files" is lowered to "warn".',
 	])
 })
@@ -64,25 +83,36 @@ it.each([
 	['a lower mutation score', { mutation: { minScore: 0 } }, '"mutation" changes a shared setting.'],
 	[
 		'a pattern as entry',
-		{ entry: ['src/main.ts', 'src/**/*.ts'] },
+		{ entry: ['src/server.ts', 'src/**/*.ts'] },
 		'The entry "src/**/*.ts" makes unused code look used.',
 	],
-	['excluded files', { ignorePatterns: ['src/domains/**'] }, 'It leaves out "src/domains/**".'],
 	[
-		'a second parent',
-		{ extends: ['npm:archkit/configs/fallow.base.json', './x.json'] },
-		'It does not extend only the shared config.',
+		'excluded files',
+		{ ignorePatterns: [...template('backend').ignorePatterns, 'src/domains/**'] },
+		'It leaves out "src/domains/**".',
+	],
+	['settings from another config', { extends: ['./x.json'] }, 'It takes settings from another config.'],
+	[
+		'a shared rule turned off',
+		{ rules: { ...template('backend').rules, 'policy-violation': 'off' } },
+		'"rules.policy-violation" is not archkit\'s setting.',
 	],
 ])('refuses %s', (_name, change, message) => {
 	expect(messages({ ...template('backend'), ...change })).toEqual([message])
 })
 
 it('accepts a second program, named as a file', () => {
-	expect(messages({ ...template('backend'), entry: ['src/main.ts', 'src/worker.ts'] })).toEqual([])
+	expect(messages({ ...template('backend'), entry: ['src/server.ts', 'src/worker.ts'] })).toEqual([])
 })
 
 it('accepts generated code that archkit.json declares', () => {
-	expect(messages({ ...template('backend'), ignorePatterns: ['src/vendor/**'] })).toEqual([])
+	const ignorePatterns = [...template('backend').ignorePatterns, 'src/vendor/**']
+	expect(messages({ ...template('backend'), ignorePatterns })).toEqual([])
+})
+
+it('names a shared setting that is missing', () => {
+	const { health: _health, ...config } = template('backend')
+	expect(messages(config)).toEqual(['"health" is missing.'])
 })
 
 it('reads every rule for the same zone', () => {

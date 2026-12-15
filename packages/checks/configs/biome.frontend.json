@@ -1,0 +1,37 @@
+{
+	"javascript": {
+		"formatter": {
+			"jsxQuoteStyle": "double"
+		}
+	},
+	"css": {
+		"parser": {
+			"tailwindDirectives": true
+		}
+	},
+	"plugins": ["./node_modules/@peax/archkit/configs/grit/form-uses-react-hook-form.grit"],
+	"overrides": [
+		{
+			"includes": [
+				"**/src/domains/*/components/**",
+				"**/src/domains/*/features/**",
+				"**/src/domains/*/hooks/**",
+				"**/src/domains/*/api/**",
+				"!**/index.ts",
+				"!**/__tests__/**"
+			],
+			"linter": {
+				"rules": {
+					"style": {
+						"useFilenamingConvention": {
+							"level": "error",
+							"options": {
+								"filenameCases": ["export"]
+							}
+						}
+					}
+				}
+			}
+		}
+	]
+}

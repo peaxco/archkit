@@ -1,8 +1,9 @@
 import { parseFile } from '../../lib/ast.ts'
-import type { CheckResult } from '../../lib/findings.ts'
 import { skipped, toResult } from '../../lib/findings.ts'
-import type { Project } from '../../lib/project.ts'
 import { isTestFile, sourceFiles } from '../../lib/project.ts'
+import type { CheckResult } from '../../lib/findings.ts'
+import type { Project } from '../../lib/project.ts'
+
 import { checkCode } from './codeRules.ts'
 import { checkImport } from './importRules.ts'
 import { createLeavingCheck } from './otherApps.ts'

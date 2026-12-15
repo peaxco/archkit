@@ -1,4 +1,5 @@
 import type { CheckResult } from '../../lib/findings.ts'
+
 import type { TestFile } from './testFacts.ts'
 
 /** In a bigger project, only tests that a review has to read are printed by name: in changed and in flagged files. */

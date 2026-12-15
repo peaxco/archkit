@@ -1,7 +1,8 @@
+import { locate } from '../../lib/location.ts'
 import type { Node, ParsedFile } from '../../lib/ast.ts'
 import type { ProjectKind } from '../../lib/config.ts'
 import type { Finding } from '../../lib/findings.ts'
-import { locate } from '../../lib/location.ts'
+
 import { ENVIRONMENT } from './globalRules.ts'
 import { PUBLIC_CODE } from './matrix.ts'
 
@@ -13,15 +14,23 @@ type Kind = Exclude<ProjectKind, 'monorepo'>
 export function checkCode(parsed: ParsedFile, kind: Kind): Finding[] {
 	const location = locate(parsed.file)
 	const findings = checkEnvironmentImports(parsed)
-	if (location.kind === 'domainRoot' && location.name === 'index.ts') findings.push(...checkTypesOnly(parsed))
-	if (location.kind !== 'domainFolder') return findings
+	if (location.kind === 'domainRoot' && location.name === 'index.ts') {
+		findings.push(...checkTypesOnly(parsed))
+	}
+	if (location.kind !== 'domainFolder') {
+		return findings
+	}
 	const isIndex = location.rest.join('/') === 'index.ts'
-	if (isIndex && location.folder === PUBLIC_CODE[kind]) findings.push(...checkNoPublicTypes(parsed))
+	if (isIndex && location.folder === PUBLIC_CODE[kind]) {
+		findings.push(...checkNoPublicTypes(parsed))
+	}
 	return findings
 }
 
 function checkEnvironmentImports({ file, imports }: ParsedFile): Finding[] {
-	if (file === ENVIRONMENT.home) return []
+	if (file === ENVIRONMENT.home) {
+		return []
+	}
 	return imports
 		.filter(({ specifier }) => specifier === ENV_MODULE)
 		.map(({ line }) => ({ ...ENVIRONMENT.text, file, line }))
@@ -40,9 +49,15 @@ function checkTypesOnly(parsed: ParsedFile): Finding[] {
 }
 
 function isTypeStatement(node: Node): boolean {
-	if (node.type === 'TSTypeAliasDeclaration' || node.type === 'TSInterfaceDeclaration') return true
-	if (node.type === 'ImportDeclaration') return node.importKind === 'type'
-	if (node.type !== 'ExportNamedDeclaration' || node.declaration === null) return false
+	if (node.type === 'TSTypeAliasDeclaration' || node.type === 'TSInterfaceDeclaration') {
+		return true
+	}
+	if (node.type === 'ImportDeclaration') {
+		return node.importKind === 'type'
+	}
+	if (node.type !== 'ExportNamedDeclaration' || node.declaration === null) {
+		return false
+	}
 	return isTypeStatement(node.declaration)
 }
 

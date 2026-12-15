@@ -9,7 +9,9 @@ const SHORTEST_REASON = 10
 export function checkSuppressions({ file, comments }: ParsedFile): Finding[] {
 	return comments.flatMap(({ text, line }) => {
 		const [, name, reason = ''] = SUPPRESSION.exec(text) ?? []
-		if (name === undefined || (name === 'ts-expect-error' && reason.trim().length >= SHORTEST_REASON)) return []
+		if (name === undefined || (name === 'ts-expect-error' && reason.trim().length >= SHORTEST_REASON)) {
+			return []
+		}
 		return [{ rule: 'setup/typescript', file, line, ...TEXTS[name === 'ts-nocheck' ? 'file' : 'line'] }]
 	})
 }

@@ -25,8 +25,8 @@ const screen = await render(<UserCard user={USER} />)
 await expect(screen.getByRole('article')).toMatchScreenshot('active')
 ```
 
-Run them only with `yarn archkit visual`. It uses Chrome in Docker, so the pictures are the same on every machine. When a
-change is meant, run `yarn archkit visual --update` and look at the new picture before committing it.
+Run them only with `yarn test:visual`. Its `scripts/visual.ts` uses Chrome in Docker, so the pictures are the same on every
+machine. When a change is meant, run `yarn test:visual:update` and look at the new picture before committing it.
 
 ## End-to-end
 

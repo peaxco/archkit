@@ -5,13 +5,12 @@ import { ConfigError, loadConfig } from '../config.ts'
 
 const load = (content: string) => () => loadConfig(createFolder({ 'archkit.json': content }))
 
-it('puts migrations in drizzle/ unless told otherwise', () => {
-	expect(load('{ "kind": "backend", "runtime": "node" }')()).toMatchObject({ migrations: 'drizzle' })
-})
-
 it.each([
 	['{', 'not valid JSON'],
 	['{ "kind": "desktop" }', 'not valid'],
+	['{ "kind": "backend", "runtime": "node" }', 'Say whether this backend has a database'],
+	['{ "kind": "backend", "runtime": "deno", "database": true }', '"node"'],
+	['{ "kind": "backend", "runtime": "node", "database": true, "migrations": "drizzle" }', 'Remove "migrations"'],
 	['{ "kind": "frontend", "typo": 1 }', 'typo'],
 	['{ "kind": "frontend", "extraGenerated": [{ "path": "src/x/**", "reason": "because" }] }', 'why this path'],
 ])('refuses %s', (content, message) => {

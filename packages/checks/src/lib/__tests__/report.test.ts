@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 
-import type { CheckResult, SkipCause } from '../findings.ts'
 import { isFailure } from '../report.ts'
+import type { CheckResult, SkipCause } from '../findings.ts'
 
 const skipped = (cause: SkipCause): CheckResult => ({ status: 'skipped', check: 'x', cause, reason: 'r' })
 

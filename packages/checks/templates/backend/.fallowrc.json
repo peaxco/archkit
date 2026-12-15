@@ -1,7 +1,7 @@
 {
 	"$schema": "{{modules}}/fallow/schema.json",
-	"extends": ["npm:archkit/configs/fallow.base.json"],
-	"entry": ["src/main.ts"],
+	"extends": ["npm:@peax/archkit/configs/fallow.base.json"],
+	"entry": ["src/server.ts"],
 	"boundaries": {
 		"zones": [
 			{
@@ -10,7 +10,7 @@
 				"autoDiscover": ["src/domains"],
 				"publicFiles": ["index.ts", "actions/index.ts", "routes/index.ts"]
 			},
-			{ "name": "app", "patterns": ["src/app/**", "src/main.ts"] },
+			{ "name": "app", "patterns": ["src/app/**", "src/server.ts", "src/resolveAliases.ts"] },
 			{ "name": "testing", "patterns": ["src/testing/**"] },
 			{ "name": "shared", "patterns": ["src/*/**", "src/env.ts"] }
 		],

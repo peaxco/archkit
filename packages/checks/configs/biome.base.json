@@ -11,8 +11,8 @@
 			"!!**/coverage",
 			"!!**/generated",
 			"!!**/*.gen.ts",
-			"!!**/drizzle",
 			"!!**/.fallow",
+			"!!**/.yarn",
 			"!**/*.md"
 		],
 		"ignoreUnknown": true
@@ -26,30 +26,91 @@
 	"javascript": {
 		"formatter": {
 			"arrowParentheses": "asNeeded",
-			"jsxQuoteStyle": "double",
 			"quoteStyle": "single",
 			"semicolons": "asNeeded",
 			"trailingCommas": "all"
-		}
-	},
-	"css": {
-		"parser": {
-			"tailwindDirectives": true
 		}
 	},
 	"assist": {
 		"enabled": true,
 		"actions": {
 			"source": {
-				"organizeImports": "on"
+				"organizeImports": {
+					"level": "on",
+					"options": {
+						"groups": [
+							{
+								"type": false,
+								"source": ":URL:"
+							},
+							{
+								"type": true,
+								"source": ":URL:"
+							},
+							":BLANK_LINE:",
+							{
+								"type": false,
+								"source": [":BUN:", ":NODE:"]
+							},
+							{
+								"type": true,
+								"source": [":BUN:", ":NODE:"]
+							},
+							":BLANK_LINE:",
+							{
+								"type": false,
+								"source": [":PACKAGE_WITH_PROTOCOL:", ":PACKAGE:"]
+							},
+							{
+								"type": true,
+								"source": [":PACKAGE_WITH_PROTOCOL:", ":PACKAGE:"]
+							},
+							":BLANK_LINE:",
+							{
+								"type": false,
+								"source": ":ALIAS:"
+							},
+							{
+								"type": true,
+								"source": ":ALIAS:"
+							},
+							":BLANK_LINE:",
+							{
+								"type": false,
+								"source": ["..", "../**"]
+							},
+							{
+								"type": true,
+								"source": ["..", "../**"]
+							},
+							":BLANK_LINE:",
+							{
+								"type": false,
+								"source": [".", "./**"]
+							},
+							{
+								"type": true,
+								"source": [".", "./**"]
+							},
+							":BLANK_LINE:",
+							{
+								"type": false,
+								"source": ":PATH:"
+							},
+							{
+								"type": true,
+								"source": ":PATH:"
+							}
+						]
+					}
+				}
 			}
 		}
 	},
 	"plugins": [
-		"./node_modules/archkit/configs/grit/growable-boolean.grit",
-		"./node_modules/archkit/configs/grit/growable-boolean-schema.grit",
-		"./node_modules/archkit/configs/grit/switch-not-reachable.grit",
-		"./node_modules/archkit/configs/grit/form-uses-react-hook-form.grit"
+		"./node_modules/@peax/archkit/configs/grit/growable-boolean.grit",
+		"./node_modules/@peax/archkit/configs/grit/growable-boolean-schema.grit",
+		"./node_modules/@peax/archkit/configs/grit/switch-not-reachable.grit"
 	],
 	"linter": {
 		"enabled": true,
@@ -80,6 +141,10 @@
 			},
 			"style": {
 				"noDefaultExport": "error",
+				"useBlockStatements": {
+					"level": "error",
+					"fix": "safe"
+				},
 				"noEnum": "error",
 				"noExcessiveLinesPerFile": {
 					"level": "error",
@@ -114,30 +179,7 @@
 	},
 	"overrides": [
 		{
-			"includes": [
-				"**/src/domains/*/components/**",
-				"**/src/domains/*/features/**",
-				"**/src/domains/*/hooks/**",
-				"**/src/domains/*/actions/**",
-				"**/src/domains/*/api/**",
-				"!**/index.ts",
-				"!**/__tests__/**"
-			],
-			"linter": {
-				"rules": {
-					"style": {
-						"useFilenamingConvention": {
-							"level": "error",
-							"options": {
-								"filenameCases": ["export"]
-							}
-						}
-					}
-				}
-			}
-		},
-		{
-			"includes": ["**/*.config.{ts,js,mjs}", "**/src/main.ts"],
+			"includes": ["**/*.config.{ts,js,mjs}"],
 			"linter": {
 				"rules": {
 					"style": {

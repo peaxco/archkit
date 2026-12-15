@@ -1,15 +1,14 @@
 import { parseFile } from '../../lib/ast.ts'
-import type { CheckResult, Finding } from '../../lib/findings.ts'
 import { toResult } from '../../lib/findings.ts'
 import { findBase } from '../../lib/git.ts'
-import type { Project } from '../../lib/project.ts'
 import { isTestFile, sourceFiles } from '../../lib/project.ts'
 import { outputOf, run } from '../../lib/run.ts'
-import { createResolver } from '../layers/resolve.ts'
 import { parseFallow } from '../tools/parsers.ts'
+import type { CheckResult, Finding } from '../../lib/findings.ts'
+import type { Project } from '../../lib/project.ts'
+
 import { fileFacts } from './fileFacts.ts'
 import { readTests } from './readTests.ts'
-import { refusalFacts } from './refusalFacts.ts'
 
 const NOT_RUN = 'tests/fallow-failed'
 const TEST_RULES = new Set(['fallow/low-signal-test', 'fallow/weakened-tests', NOT_RUN])
@@ -38,16 +37,12 @@ export function listTests(project: Project): TestFile[] {
  * reason. That is why this isn't part of verify.
  */
 export function testFacts(project: Project): CheckResult {
-	const { config, root } = project
+	const { root } = project
 	const parsed = sourceFiles(project).map(file => parseFile(root, file))
 	const tests = new Set(testFiles(project))
 	const ours = parsed.filter(({ file }) => tests.has(file)).flatMap(fileFacts)
 	const isKnown = ({ file, line }: Finding) => ours.some(fact => fact.file === file && fact.line === line)
-	return toResult('testFacts', [
-		...ours,
-		...(config.kind === 'backend' ? refusalFacts(parsed, createResolver(root)) : []),
-		...fallowFacts(root).filter(finding => !isKnown(finding)),
-	])
+	return toResult('testFacts', [...ours, ...fallowFacts(root).filter(finding => !isKnown(finding))])
 }
 
 function testFiles(project: Project): string[] {
@@ -57,7 +52,9 @@ function testFiles(project: Project): string[] {
 /** Changed since the branch started, with files that aren't committed yet. */
 function changedFiles(root: string): ReadonlySet<string> {
 	const base = findBase(root)
-	if (base.status === 'none') return new Set()
+	if (base.status === 'none') {
+		return new Set()
+	}
 	const tracked = outputOf(root, 'git', ['diff', '--relative', '--name-only', base.commit]) ?? ''
 	const untracked = outputOf(root, 'git', ['ls-files', '--others', '--exclude-standard']) ?? ''
 	return new Set([...tracked.split('\n'), ...untracked.split('\n')])
@@ -75,7 +72,9 @@ function fallowFacts(root: string): Finding[] {
 /** fallow also fails when it finds something. Failing without a finding means that it checked nothing. */
 function runFallow(root: string, args: readonly string[]): Finding[] {
 	const result = run(root, 'fallow', args)
-	if (result.status === 'missing') return [notRun('it is not installed')]
+	if (result.status === 'missing') {
+		return [notRun('it is not installed')]
+	}
 	const found = parseFallow(result.output, root)
 	return result.exitCode !== 0 && found.length === 0 ? [notRun(result.output.trim().slice(-300))] : found
 }

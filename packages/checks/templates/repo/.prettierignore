@@ -1,4 +1,4 @@
 .yarn
 dist
-drizzle
+# {{drizzle}}
 **/generated

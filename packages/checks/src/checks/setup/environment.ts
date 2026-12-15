@@ -1,6 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+
 import type { Finding } from '../../lib/findings.ts'
+
 import { envVariables } from './envVariables.ts'
 
 const SCHEMA_FILE = 'src/env.ts'

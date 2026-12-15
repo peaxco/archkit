@@ -1,5 +1,7 @@
-import type { Db } from '#src/db/db.ts'
+import type { Db } from '@/db/db.ts'
+
 import type { Job } from '../index.ts'
+
 import { jobTable } from './jobTable.ts'
 
 export async function insertJob(db: Db, job: Job): Promise<void> {

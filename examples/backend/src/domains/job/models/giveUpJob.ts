@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm'
 
-import type { Db } from '#src/db/db.ts'
+import type { Db } from '@/db/db.ts'
+
 import { jobTable } from './jobTable.ts'
 
 /** The job stays in the table, because what it had to do hasn't happened. */

@@ -12,7 +12,9 @@ const FILES = { '.gitignore': 'out/\n.claude/worktrees/\n', 'src/a.ts': '', 'src
 
 it('leaves out what git ignores, and takes in what is not committed yet', () => {
 	const { project, write } = createRepository(FRONTEND, FILES)
-	for (const folder of ['out', `${COPY}/src`]) mkdirSync(path.join(project.root, folder), { recursive: true })
+	for (const folder of ['out', `${COPY}/src`]) {
+		mkdirSync(path.join(project.root, folder), { recursive: true })
+	}
 	write('out/b.ts', '')
 	write(`${COPY}/biome.json`, '{}')
 	write(`${COPY}/archkit.json`, '{}')

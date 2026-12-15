@@ -12,12 +12,15 @@ good names, the right unions, what each state looks like to a person, and tests 
 
 1. **Look first.** Read `archkit.json` and the domain you are about to change. In a project without `archkit.json`, ask
    before applying this structure. For a new project:
-   `node <checkout of archkit>/packages/checks/dist/cli.js init frontend`. Ask where the
-   checkout is if you don't know. Don't install `archkit` from npm: it isn't published, so a package there is somebody else's.
+   `node <checkout of archkit>/packages/checks/dist/cli.js init --frontend`. Ask where the
+   checkout is if you don't know. Once `@peax/archkit` is on
+   npm, `yarn dlx -p @peax/archkit archkit init --frontend` works too. A package called just `archkit` is somebody else's.
 2. **Decide the shape before the code:** which domain owns it, which states it can be in, and what a person sees in each one:
    loading, empty, refused, unreachable.
-3. **New domain?** `yarn archkit new-domain <name>` creates one that works, with tests. Change that instead of starting
-   from nothing.
+3. **New domain?** Make `src/domains/<name>/` yourself, named in singular camelCase (`user`, `orderItem`). If another
+   domain exists, follow its shape. It needs at least a schema with a property test, one `api/` function through
+   `request()`, a hook, a feature with its test exported from `features/index.ts`, and `index.ts` with the domain's types.
+   Show the feature where the app needs it, from `src/app`.
 4. **Write it,** from the inside out: schema → api → hook → component → feature, with its tests.
 5. **Run `yarn archkit verify --fast`** after each piece, and **`yarn archkit verify`** before you say it's done. Fix the code,
    never the check.
@@ -48,6 +51,9 @@ Make only the folders you need.
 | `api`        | `src/lib/http` and the ones above        | One place knows the address and checks the answer    |
 
 A feature uses another feature of its domain through that feature's `index.ts`.
+
+Each file exports one component, hook or value, named after the file. A component's parts hang on it (`MyList.Item`)
+instead of being exported beside it; its props type may be exported too. See names in `rules/boundaries.md`.
 
 ## Where does this state go?
 

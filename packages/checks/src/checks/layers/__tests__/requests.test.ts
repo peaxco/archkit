@@ -16,7 +16,7 @@ it.each([
 	`new window.WebSocket('/a')`,
 	`navigator.sendBeacon('/a')`,
 ])('keeps %s in src/lib/http of a frontend', call => {
-	const code = `export const load = (actor: Actor) => ${call}`
+	const code = `export const load = () => ${call}`
 	expect(check(FRONTEND, 'src/domains/user/api/load.ts', code)).toEqual([
 		'layers/request-outside-http src/domains/user/api/load.ts:1',
 	])

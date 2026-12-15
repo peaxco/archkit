@@ -1,6 +1,7 @@
 import path from 'node:path'
 
 import type { Project } from '../lib/project.ts'
+
 import { createProject } from './createProject.ts'
 
 const NODE_TYPES = path.resolve(import.meta.dirname, '../../../../node_modules/@types')
@@ -8,14 +9,18 @@ const NODE_TYPES = path.resolve(import.meta.dirname, '../../../../node_modules/@
 export const TSCONFIG = JSON.stringify({
 	compilerOptions: {
 		...{ lib: ['ES2024', 'DOM'], module: 'ESNext', moduleResolution: 'Bundler', noEmit: true, strict: true },
-		...{ types: ['node'], typeRoots: [NODE_TYPES], allowImportingTsExtensions: true },
+		...{
+			types: ['node'],
+			typeRoots: [NODE_TYPES],
+			allowImportingTsExtensions: true,
+			paths: { '@/*': ['./src/*'] },
+		},
 	},
 	include: ['src', 'names.d.ts'],
 })
 
 /** Just enough of the real packages for the rules that ask for types, and some names that the tests use. */
 const STAND_INS = {
-	'package.json': '{"imports":{"#src/*":"./src/*"}}',
 	'tsconfig.json': TSCONFIG,
 	'node_modules/drizzle-orm/package.json': '{"name":"drizzle-orm","types":"./pg-core/db.d.ts"}',
 	'node_modules/drizzle-orm/pg-core/db.d.ts': `export declare class PgDatabase {
@@ -59,13 +64,9 @@ const STAND_INS = {
 		interface ImportMetaEnv { readonly VITE_FOO: string }
 		interface ImportMeta { readonly env: ImportMetaEnv }
 	`,
-	'src/types/actor.ts': `export type Actor =
-		| { readonly kind: 'user'; readonly userId: string }
-		| { readonly kind: 'system'; readonly job: string }`,
 	'names.d.ts': `/// <reference path="./node_modules/vite/client.d.ts" />
 		type Db = import('drizzle-orm').PgDatabase
 		type Services = { readonly db: Db }
-		type Actor = import('./src/types/actor').Actor
 		type User = { readonly role: string }
 		type Schema = { parse(value: unknown): User; safeParse(value: unknown): User }
 		declare const services: Services

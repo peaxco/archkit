@@ -1,4 +1,5 @@
-import { notReachable } from '#src/utils/notReachable.ts'
+import { notReachable } from '@/utils/notReachable.ts'
+
 import type { User } from '../index.ts'
 
 type Props = { readonly user: User }

@@ -1,5 +1,5 @@
-import type { SkipCause } from './findings.ts'
 import { outputOf } from './run.ts'
+import type { SkipCause } from './findings.ts'
 
 type NoBase = { readonly status: 'none'; readonly cause: SkipCause; readonly reason: string }
 type Base = { readonly status: 'found'; readonly commit: string } | NoBase
@@ -15,11 +15,15 @@ const NO_COMMIT = /^0*$/
  */
 export function findBase(root: string): Base {
 	const head = revision(root, 'HEAD')
-	if (head === null) return { status: 'none', cause: 'notApplicable', reason: 'There are no commits yet' }
+	if (head === null) {
+		return { status: 'none', cause: 'notApplicable', reason: 'There are no commits yet' }
+	}
 	const named = process.env['ARCHKIT_BASE'] ?? ''
 	for (const branch of NO_COMMIT.test(named) ? BRANCHES : [named]) {
 		const commit = outputOf(root, 'git', ['merge-base', 'HEAD', branch])
-		if (commit === null) continue
+		if (commit === null) {
+			continue
+		}
 		const isCompared = commit !== head || hasUncommittedWork(root)
 		return isCompared ? { status: 'found', commit } : previousCommit(root)
 	}
@@ -32,7 +36,9 @@ function hasUncommittedWork(root: string): boolean {
 
 function previousCommit(root: string): Base {
 	const commit = revision(root, 'HEAD~1')
-	if (commit !== null) return { status: 'found', commit }
+	if (commit !== null) {
+		return { status: 'found', commit }
+	}
 	// A clone without its history looks like a first commit.
 	const isShallow = outputOf(root, 'git', ['rev-parse', '--is-shallow-repository']) === 'true'
 	return isShallow

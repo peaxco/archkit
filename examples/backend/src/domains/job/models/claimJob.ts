@@ -1,6 +1,7 @@
 import { and, asc, eq, lte, sql } from 'drizzle-orm'
 
-import type { Db } from '#src/db/db.ts'
+import type { Db } from '@/db/db.ts'
+
 import { jobTable } from './jobTable.ts'
 
 type Claimed = { readonly id: string; readonly attempts: number; readonly payload: unknown }

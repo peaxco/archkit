@@ -1,0 +1,7 @@
+{
+	"ignorePatterns": ["**/drizzle/**"],
+	"ignoreDependencies": ["squawk-cli"],
+	"mutation": {
+		"ignore": ["**/models/*Table.ts"]
+	}
+}

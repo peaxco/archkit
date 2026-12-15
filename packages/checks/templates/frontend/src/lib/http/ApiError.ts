@@ -1,9 +1,8 @@
-import { notReachable } from '#src/utils/notReachable.ts'
+import { notReachable } from '@/utils/notReachable.ts'
 
 /** What went wrong with a request: the backend said no, or it never answered. */
-export type Failure =
-	| { readonly kind: 'rejected'; readonly status: number; readonly code: string }
-	| { readonly kind: 'unreachable' }
+type Failure =
+	{ readonly kind: 'rejected'; readonly status: number; readonly code: string } | { readonly kind: 'unreachable' }
 
 export class ApiError extends Error {
 	readonly failure: Failure

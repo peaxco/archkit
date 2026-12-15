@@ -1,0 +1,6 @@
+#!/bin/sh
+
+sh .husky/git-hooks/no-main-push.sh
+
+echo "Building before the push. A frontend needs its .env for this: copy .env.example."
+yarn workspaces foreach --all --topological-dev run build
