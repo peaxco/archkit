@@ -761,7 +761,7 @@ __metadata:
     vitest: "npm:^5.1.2"
     zod: "npm:^4.6.7"
   bin:
-    archkit: ./dist/cli.js
+    archkit: dist/cli.js
   languageName: unknown
   linkType: soft
 
