@@ -31,3 +31,7 @@ The project gets this package as a dev dependency, its configs written out in fu
 
 You need Node 24.15 or newer and Yarn 4. The skills that teach an AI this architecture come as the Claude plugin
 `archkit-skills`, from the archkit repository.
+
+## License
+
+[Apache 2.0](LICENSE)

@@ -167,7 +167,11 @@ The package is `@peax/archkit` in `packages/checks`. To release it:
 
 `.github/workflows/publish.yml` then checks the code, publishes the version if npm doesn't have it yet, with
 provenance, and tags it `v<version>`. It needs no token: on npmjs.com, the package's trusted publisher is GitHub Actions,
-`peaxco/archkit`, `publish.yml`, with `npm publish` allowed.
+`peaxco/archkit`, `publish.yml`, environment `CI`, with `npm publish` allowed.
 
 A project made from a checkout depends on it through `portal:`. One made with `yarn dlx` depends on the published
 version.
+
+## License
+
+[Apache 2.0](LICENSE)
