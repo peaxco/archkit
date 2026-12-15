@@ -2,6 +2,7 @@
 	"name": "@peax/archkit",
 	"version": "0.1.1",
 	"description": "Checks, configs and templates for the archkit architecture",
+	"license": "Apache-2.0",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/peaxco/archkit.git",
