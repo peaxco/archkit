@@ -11,10 +11,9 @@ good names, the right unions, what each state looks like to a person, and tests 
 ## How to work
 
 1. **Look first.** Read `archkit.json` and the domain you are about to change. In a project without `archkit.json`, ask
-   before applying this structure. For a new project:
-   `node <checkout of archkit>/packages/checks/dist/cli.js init --frontend`. Ask where the
-   checkout is if you don't know. Once `@peax/archkit` is on
-   npm, `yarn dlx -p @peax/archkit archkit init --frontend` works too. A package called just `archkit` is somebody else's.
+   before applying this structure. For a new project: `npx -y -p @peax/archkit archkit init --frontend`. Use npx, not
+   `yarn dlx`: Yarn refuses a release younger than a day, and older Yarn can't install TypeScript 7. A package called
+   just `archkit` is somebody else's.
 2. **Decide the shape before the code:** which domain owns it, which states it can be in, and what a person sees in each one:
    loading, empty, refused, unreachable.
 3. **New domain?** Make `src/domains/<name>/` yourself, named in singular camelCase (`user`, `orderItem`). If another

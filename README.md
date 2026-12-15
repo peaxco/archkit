@@ -66,12 +66,15 @@ Without `--database`, a backend keeps no state and nothing in the project mentio
 Then, in an empty folder (`init` never replaces a file):
 
 ```bash
-yarn dlx -p @peax/archkit archkit init --backend    # from a checkout: node <path>/packages/checks/dist/cli.js init
+npx -y -p @peax/archkit archkit init --backend    # from a checkout: node <path>/packages/checks/dist/cli.js init
 git init -b main && yarn install
 git add -A && git commit --no-verify -m "chore(repo): start"
 git switch -c feat/first-feature
 yarn archkit verify
 ```
+
+Use npx, not `yarn dlx`: Yarn refuses a release younger than a day, and Yarn 4.14, which Corepack runs outside a
+project, can't install TypeScript 7.
 
 After that:
 
@@ -136,7 +139,7 @@ no commit to compare with counts as a failure.
 ## Deploying a backend to Vercel
 
 ```bash
-yarn dlx -p @peax/archkit archkit init --backend --runtime vercel --name my-api
+npx -y -p @peax/archkit archkit init --backend --runtime vercel --name my-api
 ```
 
 - `yarn build` bundles `src/server.ts` into `dist/`, and `vercel.json` serves it as a Hono app. Vercel compiles no
@@ -169,8 +172,7 @@ The package is `@peax/archkit` in `packages/checks`. To release it:
 provenance, and tags it `v<version>`. It needs no token: on npmjs.com, the package's trusted publisher is GitHub Actions,
 `peaxco/archkit`, `publish.yml`, environment `CI`, with `npm publish` allowed.
 
-A project made from a checkout depends on it through `portal:`. One made with `yarn dlx` depends on the published
-version.
+A project made from a checkout depends on it through `portal:`. One made with `npx` depends on the published version.
 
 ## License
 
