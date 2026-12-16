@@ -92,7 +92,7 @@
 		],
 		"coverage": {
 			"requireAllFiles": true,
-			"allowUnmatched": ["*.config.*"]
+			"allowUnmatched": ["*.config.*", "scripts/*"]
 		}
 	}
 }

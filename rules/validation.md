@@ -36,9 +36,12 @@ localStorage, URL params, files, queue messages and `jsonb` columns.
 
 ## Environment
 
-`src/env.ts` holds `envSchema` and is the only file that reads the environment. `.env.example` lists exactly the same
-variables (`archkit verify` compares them).
+`src/env.ts` holds `envSchema` and is the only file of the app that reads the environment. `.env.example` lists
+exactly the same variables (`archkit verify` compares them).
 
 - Node parses at startup, so a wrong variable stops the deploy and not the first customer.
 - Cloudflare Workers and Vercel parse on first use: they have no startup of their own.
 - In the frontend everything in `env.ts` is public. The build fails when a variable is missing.
+- A script in `scripts/` that a person runs by hand, such as a smoke test of a deployment, is not the app: it reads its
+  own variables from `process.env` and checks them with a schema. It is outside the boundary zones, and no test has to
+  import it.
