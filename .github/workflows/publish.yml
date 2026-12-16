@@ -1,6 +1,7 @@
 # Publishes @peax/archkit when main has a version that npm doesn't have yet. To release, raise "version" in
-# packages/checks/package.json and merge. npm trusts this workflow through trusted publishing (OIDC), so there is no token:
-# the package's settings on npmjs.com name peaxco/archkit and publish.yml, with npm publish allowed.
+# packages/checks/package.json and merge. It publishes only after the acceptance tests pass. npm trusts this workflow
+# through trusted publishing (OIDC), so there is no token: the package's settings on npmjs.com name peaxco/archkit and
+# publish.yml, with npm publish allowed.
 name: Publish
 
 on:
@@ -25,6 +26,8 @@ jobs:
         # npm's trusted publisher for @peax/archkit names this environment, and accepts no run from another.
         environment: CI
         runs-on: ubuntu-latest
+        # The acceptance tests install and verify a dozen projects, mutation testing included.
+        timeout-minutes: 150
         steps:
             - uses: actions/checkout@v4
 
@@ -56,6 +59,22 @@ jobs:
                   yarn typecheck
                   yarn fallow --format compact --quiet --fail-on-issues
                   yarn test
+
+            # Generated projects' end-to-end tests run Chromium here; visual tests bring their own in Docker. The version
+            # is the one that init writes into a new frontend.
+            - name: Install Chromium for the acceptance tests
+              if: steps.version.outputs.new == 'true'
+              run: |
+                  version=$(node -p "require('./packages/checks/templates/frontend/package.json').devDependencies.playwright")
+                  npx --yes "playwright@$version" install --with-deps chromium
+
+            # The last check before publishing: real projects, made by init, must pass the full verify, and known mistakes
+            # must be caught. Without CI, as on a laptop: in CI verify fails on every skip, and gitleaks isn't installed here.
+            - name: Acceptance
+              if: steps.version.outputs.new == 'true'
+              env:
+                  COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+              run: env -u CI -u GITHUB_ACTIONS yarn test:acceptance
 
             # With npm, not Yarn: trusted publishing and provenance work with npm only. scripts/release.sh says why it
             # isn't a plain npm publish.
