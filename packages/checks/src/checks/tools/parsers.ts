@@ -59,9 +59,16 @@ export const parseSquawk: Parser = output =>
 		fix: `See https://squawkhq.com/docs/${rule}. Edit the new migration file, or split it in two.`,
 	}))
 
+/**
+ * archkit sets added-suppression to warn: a reviewer reads it in the audit, and it never fails the check. Other warnings
+ * can: --fail-on-weakening fails a removed test, which fallow reports at warn.
+ */
+const isForReviewers = (rule: string, detail: string) =>
+	rule === 'added-suppression' && /(?:^|,)severity=warn(?:,|$)/.test(detail)
+
 export const parseFallow: Parser = output =>
 	matchLines(output, FALLOW_LINE, ([, rule = '', file = '', line, detail = '']) => {
-		if (FALLOW_INFO.has(rule)) {
+		if (FALLOW_INFO.has(rule) || isForReviewers(rule, detail)) {
 			return null
 		}
 		const untested = UNTESTED[rule]

@@ -32,6 +32,18 @@ it('reads fallow findings with and without a line, and leaves out its measuremen
 	])
 })
 
+it('leaves out an added suppression at warn, which a reviewer reads, and keeps other warnings', () => {
+	const output = [
+		'added-suppression:scripts/smoke.ts:41:fallow-ignore,severity=warn',
+		'added-suppression:src/a.ts:3:fallow-ignore,severity=error',
+		'weakened-tests:src/a.test.ts:4:test removed,severity=warn,kind=test-removed',
+	].join('\n')
+	expect(places(parseFallow(output, '/app'))).toEqual([
+		'fallow/added-suppression src/a.ts:3',
+		'fallow/weakened-tests src/a.test.ts:4',
+	])
+})
+
 it('says what an untested file or export is, and leaves out the summary of coverage gaps', () => {
 	const output = [
 		'coverage-gap-summary:runtime_files=12,covered_files=11,file_coverage_pct=91.7',
