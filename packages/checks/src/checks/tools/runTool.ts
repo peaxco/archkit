@@ -36,7 +36,7 @@ export function runTool(tool: Tool, project: Project): CheckResult {
 }
 
 type Reading = Pick<Tool, 'parse' | 'install' | 'emptyRun' | 'unavailable' | 'runAloneWith'> &
-	Partial<Pick<Tool, 'runWith'>>
+	Partial<Pick<Tool, 'runWith' | 'guardedElsewhere'>>
 
 export function runCommand(
 	check: string,
@@ -60,11 +60,15 @@ export function runCommand(
 		return skipped(check, 'toolMissing', missing)
 	}
 	const parsed = reading.parse?.(result.output, root) ?? []
+	const findings = parsed.filter(finding => !(reading.guardedElsewhere?.(finding) ?? false))
+	if (parsed.length > 0 && findings.length === 0) {
+		return { status: 'passed', check }
+	}
 	const alone = [reading.runAloneWith, command, ...args.map(quoted)].filter(part => part !== null).join(' ')
 	return {
 		status: 'failed',
 		check,
-		findings: parsed.length > 0 ? parsed : [unparsed(check, alone, result.output)],
+		findings: findings.length > 0 ? findings : [unparsed(check, alone, result.output)],
 	}
 }
 

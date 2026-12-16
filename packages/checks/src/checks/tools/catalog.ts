@@ -1,4 +1,5 @@
 import type { ProjectKind } from '../../lib/config.ts'
+import type { Finding } from '../../lib/findings.ts'
 import type { RunResult } from '../../lib/run.ts'
 
 import { parseBiome, parseFallow, parseFallowSecurity, parseGitleaks, parseTsc } from './parsers.ts'
@@ -29,6 +30,8 @@ export type Tool = {
 	readonly runAloneWith: 'yarn' | 'yarn exec' | null
 	/** Runs the command its own way, in place of a plain run. */
 	readonly runWith: ((root: string, args: readonly string[]) => RunResult) | null
+	/** Findings that another check already decides. They don't fail this one, and a run with only those passes. */
+	readonly guardedElsewhere: ((finding: Finding) => boolean) | null
 }
 
 const CODE: readonly ProjectKind[] = ['backend', 'frontend', 'contracts']
@@ -42,6 +45,7 @@ const DEFAULTS = {
 	install: 'yarn install',
 	runAloneWith: 'yarn',
 	runWith: null,
+	guardedElsewhere: null,
 } as const
 
 /** fallow 3.57 can't read back its own mutation cache: every second run would fail. */
@@ -116,6 +120,9 @@ export const TOOLS: readonly Tool[] = [
 		args: ['audit', '--format', 'compact', '--quiet', ...AUDIT_GATES],
 		parse: parseFallow,
 		compares: 'baseProject',
+		// fallow counts a lowered rule, a new override or entry in its config as weakened tests. The setup check already
+		// refuses a config that differs from archkit's, and an archkit upgrade that lowers a rule must pass.
+		guardedElsewhere: ({ rule, file }) => rule === 'fallow/weakened-tests' && file === '.fallowrc.json',
 	},
 	{
 		...DEFAULTS,
