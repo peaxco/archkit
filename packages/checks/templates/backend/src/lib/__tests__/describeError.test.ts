@@ -25,7 +25,7 @@ it('takes secrets out of the stack, also of a cause', () => {
 	const error = Object.assign(new Error('outer', { cause }), { stack: `Error: outer\n${frame}` })
 	const described = JSON.stringify(describeError(error))
 	expect(described).not.toContain('x1')
-	expect(described).toContain('at fetch (https://a.b/?token=[Redacted]')
+	expect(described).toContain('at fetch (https://a.b/?token=[Redacted]:1:2)')
 })
 
 it('does not repeat something that is not an error', () => {
