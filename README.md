@@ -7,16 +7,17 @@ the AI is judgement: names, unions, permissions, and whether a test is worth hav
 
 ## What's in it
 
-| Part                        | What it is                                                                 |
-| --------------------------- | -------------------------------------------------------------------------- |
-| `skills/hono-architecture`  | How to build a backend: domains, routes, actions, models, transactions     |
-| `skills/react-architecture` | How to build a frontend: features, data, forms, state                      |
-| `skills/test-reviewer`      | Gives each test a verdict: keep, fix, split or delete                      |
-| `rules/`                    | What the skills share: types, errors, validation, tests, boundaries, tools |
-| `hooks/`                    | Runs the fast checks when Claude stops, if files changed                   |
-| `packages/checks`           | The `archkit` command, its configs and the project templates               |
-| `examples/`                 | A backend and a frontend that pass every check, for the skills to point at |
-| `evals/`                    | Test cases for the skills                                                  |
+| Part                                | What it is                                                                 |
+| ----------------------------------- | -------------------------------------------------------------------------- |
+| `skills/archkit-hono-architecture`  | How to build a backend: domains, routes, actions, models, transactions     |
+| `skills/archkit-react-architecture` | How to build a frontend: features, data, forms, state                      |
+| `skills/archkit-test-reviewer`      | Gives each test a verdict: keep, fix, split or delete                      |
+| `skills/archkit-code-review`        | Reviews a change: checks and fallow first, then what no script sees        |
+| `rules/`                            | What the skills share: types, errors, validation, tests, boundaries, tools |
+| `hooks/`                            | Runs the fast checks when Claude stops, if files changed                   |
+| `packages/checks`                   | The `archkit` command, its configs and the project templates               |
+| `examples/`                         | A backend and a frontend that pass every check, for the skills to point at |
+| `evals/`                            | Test cases for the skills                                                  |
 
 You install two things:
 
@@ -45,6 +46,19 @@ Then add the skills and the hook to Claude Code:
 ```bash
 claude plugin marketplace add <path to this folder>
 claude plugin install archkit-skills@archkit
+```
+
+Agents that don't load plugins, such as dotsso's, read a project's own `.claude/skills`. From the project's
+folder, copy the skills it needs (a frontend takes `archkit-react-architecture` in place of the Hono one) with the rules
+they link to, point the links at the copies, and format them. Run it again after an upgrade: it starts from a clean copy.
+Copies with the old names, without `archkit-` (`hono-architecture`, `test-reviewer`), are left: delete those once.
+
+```bash
+rm -rf .claude/skills/archkit-* .claude/archkit && mkdir -p .claude/skills .claude/archkit
+for skill in archkit-hono-architecture archkit-test-reviewer archkit-code-review; do cp -R <archkit>/skills/$skill .claude/skills/; done
+cp -R <archkit>/rules .claude/archkit/rules
+perl -pi -e 's#\$\{CLAUDE_PLUGIN_ROOT\}/rules/#.claude/archkit/rules/#g; s#\$\{CLAUDE_PLUGIN_ROOT\}/skills/#.claude/skills/#g; s#\$\{CLAUDE_PLUGIN_ROOT\}/examples/#https://github.com/peaxco/archkit/tree/main/examples/#g' .claude/skills/archkit-*/SKILL.md
+yarn prettier --write .claude
 ```
 
 ## Start a project
@@ -124,14 +138,19 @@ archkit is installed at the root.
 
 ## What `verify` checks
 
-| Area      | `--fast`                                                                  | The full run adds                                                              |
-| --------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Setup     | Node, Yarn, configs, gates, `.env.example`, workspaces                    |                                                                                |
-| Structure | Folders, file names, where tests live, code without tests                 |                                                                                |
-| Layers    | Who imports whom, queries outside models, requests outside `src/lib/http` |                                                                                |
-| Tools     | TypeScript, Biome, Prettier, fallow, sherif in a monorepo, staged secrets | Unit tests, mutation testing, fallow's audit of the branch, secrets in history |
-| Backend   |                                                                           | Migrations (drizzle-kit and squawk), regenerated files                         |
-| Frontend  |                                                                           | End-to-end tests, screenshots, bundle size                                     |
+| Area      | `--fast`                                                                                              | The full run adds                                                                                                                             |
+| --------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Setup     | Node, Yarn, configs, gates, `.env.example`, workspaces                                                |                                                                                                                                               |
+| Structure | Folders, file names, where tests live, code without tests                                             |                                                                                                                                               |
+| Layers    | Who imports whom, queries outside models, requests outside `src/lib/http`                             |                                                                                                                                               |
+| Tools     | TypeScript, Biome, Prettier, fallow (with code no test imports), sherif in a monorepo, staged secrets | Unit tests, mutation testing, fallow's audit of the branch, new security candidates, complexity against measured coverage, secrets in history |
+| Backend   |                                                                                                       | Migrations (drizzle-kit and squawk), regenerated files                                                                                        |
+| Frontend  |                                                                                                       | End-to-end tests, screenshots, bundle size                                                                                                    |
+
+fallow's audit fails a change that removes, skips or empties a test, or that makes code over a complexity limit more
+complex still; the setup check already refuses a rule or a threshold turned down. A suppression of one line with a reason
+is allowed, a security candidate found safe included, but not `fallow-ignore-file`: it would also hide what the file gains
+later. Any fallow run fails on a file it can't parse.
 
 A check that can't run is reported as **skipped**, never as passed. In CI, a skip because a tool is missing or git has
 no commit to compare with counts as a failure.

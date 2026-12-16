@@ -1,6 +1,8 @@
 import type { ProjectKind } from '../../lib/config.ts'
+import type { RunResult } from '../../lib/run.ts'
 
-import { parseBiome, parseFallow, parseGitleaks, parseTsc } from './parsers.ts'
+import { parseBiome, parseFallow, parseFallowSecurity, parseGitleaks, parseTsc } from './parsers.ts'
+import { runUnitTests } from './unitTests.ts'
 import type { Parser } from './parsers.ts'
 
 export type Tool = {
@@ -25,6 +27,8 @@ export type Tool = {
 	readonly install: string
 	/** What runs the command in a terminal: yarn for a package's binary, nothing for a program of its own. */
 	readonly runAloneWith: 'yarn' | 'yarn exec' | null
+	/** Runs the command its own way, in place of a plain run. */
+	readonly runWith: ((root: string, args: readonly string[]) => RunResult) | null
 }
 
 const CODE: readonly ProjectKind[] = ['backend', 'frontend', 'contracts']
@@ -37,10 +41,19 @@ const DEFAULTS = {
 	unavailable: null,
 	install: 'yarn install',
 	runAloneWith: 'yarn',
+	runWith: null,
 } as const
 
 /** fallow 3.57 can't read back its own mutation cache: every second run would fail. */
 export const MUTATION = ['mutation', '--allow-dirty', '--no-cache', '--time-budget', '10m', '--quiet'] as const
+
+/**
+ * On the command line, so a project can't turn them down in its own config. A change fails that removes, skips or empties a
+ * test, and so does one that makes code over a complexity limit more complex still. Not a lowered rule or threshold: the
+ * setup check refuses any that differs from archkit's, and archkit's own upgrades lower some. Not a suppression: one with a
+ * reason is allowed. Not a moved security sink: moving code would fail, and the security check covers new ones.
+ */
+const AUDIT_GATES = ['--fail-on-weakening=test-weakened', '--worsened', 'error', '--fail-on-parse-error'] as const
 
 const GITLEAKS = {
 	scope: 'repo',
@@ -83,8 +96,8 @@ export const TOOLS: readonly Tool[] = [
 		stage: 'fast',
 		scope: CODE,
 		command: 'fallow',
-		// Without --fail-on-issues, duplicated code is reported but passes.
-		args: ['--format', 'compact', '--quiet', '--fail-on-issues'],
+		// Without --fail-on-issues, duplicated code is reported but passes. A file fallow can't parse is checked by nothing.
+		args: ['--format', 'compact', '--quiet', '--fail-on-issues', '--fail-on-parse-error'],
 		parse: parseFallow,
 	},
 	{
@@ -100,9 +113,19 @@ export const TOOLS: readonly Tool[] = [
 		check: 'changes',
 		scope: CODE,
 		command: 'fallow',
-		args: ['audit', '--format', 'compact', '--quiet'],
+		args: ['audit', '--format', 'compact', '--quiet', ...AUDIT_GATES],
 		parse: parseFallow,
 		compares: 'baseProject',
+	},
+	{
+		...DEFAULTS,
+		check: 'security',
+		scope: CODE,
+		command: 'fallow',
+		// Fails when the change adds a place where outside data may reach SQL, HTML, a shell, a URL or a file path.
+		args: ['security', '--gate', 'new', '--format', 'json', '--quiet'],
+		parse: parseFallowSecurity,
+		compares: 'base',
 	},
 	{
 		...DEFAULTS,
@@ -111,6 +134,8 @@ export const TOOLS: readonly Tool[] = [
 		command: 'vitest',
 		args: ['run', '--project', 'unit'],
 		needs: /\.test\.tsx?$/,
+		// With Node's coverage on, so that the coverage check needn't run them again.
+		runWith: runUnitTests,
 	},
 	{
 		...DEFAULTS,

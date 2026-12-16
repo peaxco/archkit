@@ -1,0 +1,10 @@
+{
+	"overrides": [
+		{
+			"files": ["src/server.ts", "src/env.ts", "src/resolveAliases.ts", "src/app/createServices.ts"],
+			"rules": {
+				"coverage-gaps": "off"
+			}
+		}
+	]
+}

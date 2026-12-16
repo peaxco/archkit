@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-import { parseBiome, parseFallow, parseGitleaks, parseSquawk, parseTsc } from '../parsers.ts'
+import { parseBiome, parseFallow, parseFallowSecurity, parseGitleaks, parseSquawk, parseTsc } from '../parsers.ts'
 
 const places = (findings: readonly { rule: string; file: string; line: number }[]) =>
 	findings.map(({ rule, file, line }) => `${rule} ${file}:${line}`)
@@ -30,6 +30,56 @@ it('reads fallow findings with and without a line, and leaves out its measuremen
 		'fallow/unused-export src/b.ts:7',
 		'fallow/code-duplication src/c.ts:10',
 	])
+})
+
+it('says what an untested file or export is, and leaves out the summary of coverage gaps', () => {
+	const output = [
+		'coverage-gap-summary:runtime_files=12,covered_files=11,file_coverage_pct=91.7',
+		'untested-file:src/lib/a.ts:value_exports=1',
+		'untested-export:src/lib/a.ts:3:parseAmount',
+	].join('\n')
+	expect(parseFallow(output, '/app')).toMatchObject([
+		{
+			rule: 'fallow/untested-file',
+			file: 'src/lib/a.ts',
+			line: 1,
+			message: 'No test imports this file, so nothing checks it.',
+		},
+		{
+			rule: 'fallow/untested-export',
+			file: 'src/lib/a.ts',
+			line: 3,
+			message: 'No test imports this export, so nothing checks it.',
+		},
+	])
+})
+
+it('reads the places where outside data may reach something dangerous', () => {
+	const report = {
+		gate: { mode: 'new', verdict: 'fail', new_count: 1 },
+		security_findings: [
+			{
+				category: 'command-injection',
+				path: 'src/app/run.ts',
+				line: 43,
+				evidence: 'Untrusted source reaches this sink.',
+			},
+		],
+	}
+	expect(parseFallowSecurity(`warning: slow\n${JSON.stringify(report)}\n`, '/app')).toMatchObject([
+		{
+			rule: 'security/command-injection',
+			file: 'src/app/run.ts',
+			line: 43,
+			message: 'Untrusted source reaches this sink.',
+			fix: expect.stringContaining('fallow-ignore-next-line security-sink'),
+		},
+	])
+})
+
+it('finds nothing in a security answer that is not its report', () => {
+	expect(parseFallowSecurity('{"error":true,"message":"no diff"}', '/app')).toEqual([])
+	expect(parseFallowSecurity('Error: { not json', '/app')).toEqual([])
 })
 
 it('reads squawk warnings, which count lines from 0', () => {

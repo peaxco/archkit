@@ -3,5 +3,13 @@
 	"ignoreDependencies": ["squawk-cli"],
 	"mutation": {
 		"ignore": ["**/models/*Table.ts"]
-	}
+	},
+	"overrides": [
+		{
+			"files": ["src/db/connect.ts"],
+			"rules": {
+				"coverage-gaps": "off"
+			}
+		}
+	]
 }

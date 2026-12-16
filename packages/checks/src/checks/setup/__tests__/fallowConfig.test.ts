@@ -12,6 +12,7 @@ import type { Part } from '../../../lib/sharedConfigs.ts'
 const templateSchema = z.looseObject({
 	rules: z.record(z.string(), z.string()),
 	ignorePatterns: z.array(z.string()),
+	overrides: z.array(z.looseObject({})),
 	boundaries: z.looseObject({
 		zones: z.array(z.looseObject({ name: z.string() })),
 		rules: z.array(z.looseObject({ from: z.string(), allow: z.array(z.string()) })),
@@ -103,6 +104,32 @@ it.each([
 
 it('accepts a second program, named as a file', () => {
 	expect(messages({ ...template('backend'), entry: ['src/server.ts', 'src/worker.ts'] })).toEqual([])
+})
+
+const startupOverride = (files: string[], rules: object = { 'coverage-gaps': 'off' }) => {
+	const config = template('backend')
+	return { ...config, entry: ['src/server.ts', 'src/worker.ts'], overrides: [...config.overrides, { files, rules }] }
+}
+
+it('accepts a second program left out of the coverage gaps', () => {
+	expect(messages(startupOverride(['src/worker.ts']))).toEqual([])
+})
+
+it.each([
+	['a file that nothing outside starts', ['src/lib/a.ts'], { 'coverage-gaps': 'off' }],
+	['another rule', ['src/worker.ts'], { 'coverage-gaps': 'off', 'unused-exports': 'off' }],
+	['a pattern', ['src/**'], { 'coverage-gaps': 'off' }],
+])('refuses an own override of %s', (_name, files, rules) => {
+	expect(messages(startupOverride(files, rules))).toEqual([
+		`The override for ${JSON.stringify(files)} changes more than archkit allows.`,
+	])
+})
+
+it("names an override of archkit's that is missing", () => {
+	expect(messages({ ...template('backend'), overrides: [] })).toEqual([
+		expect.stringMatching(/^"overrides" lacks an item of archkit's settings/),
+		expect.stringMatching(/^"overrides" lacks an item of archkit's settings/),
+	])
 })
 
 it('accepts generated code that archkit.json declares', () => {

@@ -1,5 +1,8 @@
 import path from 'node:path'
 
+import { z } from 'zod'
+
+import { parseJson } from '../../lib/parseJson.ts'
 import type { Finding } from '../../lib/findings.ts'
 
 export type Parser = (output: string, root: string) => Finding[]
@@ -18,7 +21,15 @@ const FALLOW_INFO = new Set([
 	'hotspot',
 	'health-score',
 	'refactoring-target',
+	'coverage-gap-summary',
 ])
+
+/** What no test imports. fallow names the rule coverage-gaps, but writes these two kinds of line. */
+const UNTESTED: Readonly<Record<string, string>> = {
+	'untested-file': 'No test imports this file, so nothing checks it.',
+	'untested-export': 'No test imports this export, so nothing checks it.',
+}
+const UNTESTED_FIX = 'Test the behaviour it is there for, through the public way in. If nothing needs it, delete it.'
 
 export const parseTsc: Parser = output =>
 	matchLines(output, TSC_LINE, ([, file = '', line, code = '', message = '']) => ({
@@ -49,17 +60,52 @@ export const parseSquawk: Parser = output =>
 	}))
 
 export const parseFallow: Parser = output =>
-	matchLines(output, FALLOW_LINE, ([, rule = '', file = '', line, detail = '']) =>
-		FALLOW_INFO.has(rule)
-			? null
-			: {
-					rule: `fallow/${rule}`,
-					file,
-					line: Number(line ?? 1),
-					message: detail === '' ? rule.replaceAll('-', ' ') : detail,
-					fix: `Run "yarn fallow explain ${rule}" for how to fix it.`,
-				},
+	matchLines(output, FALLOW_LINE, ([, rule = '', file = '', line, detail = '']) => {
+		if (FALLOW_INFO.has(rule)) {
+			return null
+		}
+		const untested = UNTESTED[rule]
+		if (untested !== undefined) {
+			return { rule: `fallow/${rule}`, file, line: Number(line ?? 1), message: untested, fix: UNTESTED_FIX }
+		}
+		return {
+			rule: `fallow/${rule}`,
+			file,
+			line: Number(line ?? 1),
+			message: detail === '' ? rule.replaceAll('-', ' ') : detail,
+			fix: `Run "yarn fallow explain ${rule}" for how to fix it.`,
+		}
+	})
+
+const securityReport = z.object({
+	security_findings: z.array(
+		z.object({ path: z.string(), line: z.number(), category: z.string(), evidence: z.string() }),
+	),
+})
+
+/**
+ * fallow security answers in JSON, warnings around it. Each item is a place the change adds where outside data may reach
+ * something dangerous: a candidate, so the fix says how to tell and what to do when it is safe.
+ */
+export const parseFallowSecurity: Parser = output => {
+	const start = output.indexOf('{')
+	const end = output.lastIndexOf('}')
+	const parsed = securityReport.safeParse(
+		start === -1 || end < start ? null : parseJson(output.slice(start, end + 1)),
 	)
+	return parsed.success
+		? parsed.data.security_findings.map(({ path: file, line, category, evidence }) => ({
+				rule: `security/${category}`,
+				file,
+				line,
+				message: evidence,
+				fix:
+					"If outside data can reach it, check it with a schema or escape it first. If it can't, put " +
+					'"// fallow-ignore-next-line security-sink -- <why it is safe>" above it, with the real reason. ' +
+					'Not fallow-ignore-file: verify refuses that.',
+			}))
+		: []
+}
 
 /** One block for each secret. The secret itself is hidden by --redact. Only one in the history names a commit. */
 export const parseGitleaks: Parser = output =>
