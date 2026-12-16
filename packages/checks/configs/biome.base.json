@@ -189,7 +189,7 @@
 			}
 		},
 		{
-			"includes": ["**/*.config.{ts,js,mjs}", "**/src/env.ts"],
+			"includes": ["**/*.config.{ts,js,mjs}", "**/src/env.ts", "**/scripts/**"],
 			"linter": {
 				"rules": {
 					"style": {
