@@ -46,6 +46,32 @@ it('skips, as for a missing tool, when the command says that something outside t
 	})
 })
 
+it('passes a change whose only weakening is in the fallow config, which the setup check guards', () => {
+	const line = 'weakened-tests:.fallowrc.json:0:added-suppression error -> warn,severity=error,kind=rule-severity'
+	expect(runCommand('changes', tmpdir(), 'sh', ['-c', `echo '${line}'; exit 1`], CHANGES)).toEqual({
+		status: 'passed',
+		check: 'changes',
+	})
+})
+
+it('still fails on weakened tests', () => {
+	const lines = [
+		'weakened-tests:.fallowrc.json:0:added-suppression error -> warn,severity=error,kind=rule-severity',
+		'weakened-tests:src/__tests__/a.test.ts:4:it.skip added,severity=error,kind=skip-only',
+	]
+	const result = runCommand(
+		'changes',
+		tmpdir(),
+		'sh',
+		['-c', `printf '%s\\n' ${lines.map(l => `'${l}'`).join(' ')}; exit 1`],
+		CHANGES,
+	)
+	expect(result).toMatchObject({
+		status: 'failed',
+		findings: [{ rule: 'fallow/weakened-tests', file: 'src/__tests__/a.test.ts' }],
+	})
+})
+
 it('skips the review of a change that starts the project, where every line is new', () => {
 	const { git, write, commit, project } = createRepository({ kind: 'backend', runtime: 'node', database: false }, {})
 	git('rm', '-q', 'archkit.json')
