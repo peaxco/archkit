@@ -26,7 +26,7 @@ export function describeError(error: unknown, depth = 0): Described {
 	return {
 		type: error.name,
 		message: messageOf(error, code),
-		stack: framesOf(error),
+		stack: hideInText(framesOf(error)),
 		...(code === null ? {} : { code }),
 		...(error.cause === undefined || depth === DEEPEST_CAUSE
 			? {}
@@ -42,7 +42,7 @@ function messageOf(error: Error, code: string | null): string {
 	return code !== null && REPEATS_VALUE.test(code) ? 'A value does not fit its column' : hideInText(error.message)
 }
 
-/** The first lines of a stack are the message again. */
+/** The first lines of a stack are the message again. A frame can name an address, with its secrets. */
 function framesOf({ stack = '' }: Error): string {
 	return stack
 		.split('\n')

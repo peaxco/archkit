@@ -19,6 +19,15 @@ it('survives an error that is its own cause', () => {
 	expect(JSON.stringify(describeError(error)).match(/loop/g)).toHaveLength(6)
 })
 
+it('takes secrets out of the stack, also of a cause', () => {
+	const frame = '    at fetch (https://a.b/?token=x1:1:2)'
+	const cause = Object.assign(new Error('inner'), { stack: `Error: inner\n${frame}` })
+	const error = Object.assign(new Error('outer', { cause }), { stack: `Error: outer\n${frame}` })
+	const described = JSON.stringify(describeError(error))
+	expect(described).not.toContain('x1')
+	expect(described).toContain('at fetch (https://a.b/?token=[Redacted]')
+})
+
 it('does not repeat something that is not an error', () => {
 	expect(JSON.stringify(describeError('my-secret'))).not.toContain('my-secret')
 })
