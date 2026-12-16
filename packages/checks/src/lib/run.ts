@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 
-type RunResult =
+export type RunResult =
 	| {
 			readonly status: 'finished'
 			readonly exitCode: number

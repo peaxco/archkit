@@ -7,6 +7,7 @@ import { layers } from '../layers/layers.ts'
 import { setup } from '../setup/setup.ts'
 import { structure } from '../structure/structure.ts'
 import { TOOLS } from '../tools/catalog.ts'
+import { coverage } from '../tools/coverage.ts'
 import { appliesTo, runTool } from '../tools/runTool.ts'
 import { unsafeMigrations } from '../tools/squawk.ts'
 import type { CheckResult } from '../../lib/findings.ts'
@@ -19,7 +20,7 @@ type ProjectReport = { readonly project: string; readonly results: readonly Chec
 type Check = (project: Project) => CheckResult
 
 const OWN_FAST: readonly Check[] = [setup, structure, layers]
-const OWN_FULL: readonly Check[] = [unsafeMigrations, generated]
+const OWN_FULL: readonly Check[] = [coverage, unsafeMigrations, generated]
 
 /** Cheap checks run first. onResult is called as each one finishes. */
 export function verify(

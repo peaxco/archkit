@@ -1,5 +1,5 @@
 ---
-name: test-reviewer
+name: archkit-test-reviewer
 description: Reviews automated tests and gives each one a verdict - keep, fix, split or delete - with evidence, and names behaviour that no test protects. Use it whenever somebody asks to review, audit, clean up, judge or improve tests, asks whether tests are any good, useful, bloated, flaky or worth keeping, wonders why a bug got past the tests, or asks for a second look at tests that an AI wrote. Works best in projects with archkit, and in other TypeScript projects without the script's facts. It reviews tests and doesn't write new features.
 ---
 
@@ -24,15 +24,18 @@ This takes seconds. It lists the tests with their lines, marks the files this br
 Then start `yarn run -T archkit test-facts` without `--fast` in the background. It breaks the code in small ways and reruns the tests, which
 can take ten minutes. Read the tests meanwhile, and wait for it before you write the review.
 
-| Fact                                           | Means                                              |
-| ---------------------------------------------- | -------------------------------------------------- |
-| `tests/no-assertion`, `fallow/low-signal-test` | It runs code, but checks nothing or nearly nothing |
-| `tests/snapshot-only`                          | A failure would only say "something is different"  |
-| `tests/fakes-own-code`, `tests/many-fakes`     | It may be testing its own fakes                    |
-| `tests/tests-nothing-of-ours`                  | It imports none of our code                        |
-| `tests/unnoticed-change`                       | We broke this line and every test still passed     |
-| `tests/never-run`                              | We broke this line and no test even runs it        |
-| `fallow/weakened-tests`                        | This change removed checks or skipped tests        |
+Also run `yarn fallow health --coverage-gaps`. It takes seconds and names files and exports that no test imports at all.
+
+| Fact                                             | Means                                                                   |
+| ------------------------------------------------ | ----------------------------------------------------------------------- |
+| `tests/no-assertion`, `fallow/low-signal-test`   | It runs code, but checks nothing or nearly nothing                      |
+| `tests/snapshot-only`                            | A failure would only say "something is different"                       |
+| `tests/fakes-own-code`, `tests/many-fakes`       | It may be testing its own fakes                                         |
+| `tests/tests-nothing-of-ours`                    | It imports none of our code                                             |
+| `tests/unnoticed-change`                         | We broke this line and every test still passed                          |
+| `tests/never-run`                                | We broke this line and no test even runs it                             |
+| `fallow/weakened-tests`                          | This change removed checks or skipped tests                             |
+| `fallow/untested-file`, `fallow/untested-export` | No test even imports this file or export (no prefix in `fallow health`) |
 
 If `survivors` is skipped, the code was never broken on purpose: say so in the review.
 
@@ -88,7 +91,7 @@ that isn't `keep` has one row under "Change these", so a verdict in the table an
 
 ## 4. Look for what is missing
 
-The worst gap is a behaviour that nobody tests. Look at the changed code and at `unnoticed-change` and `never-run`:
+The worst gap is a behaviour that nobody tests. Look at the changed code, at `unnoticed-change` and `never-run`, and at the coverage gaps:
 who may do it (where the project checks permissions), states in which it must not work, money, deleting, and failure of an outside service. List at most five, the most
 harmful first. For each one, name the bug that could ship today.
 
@@ -120,6 +123,8 @@ Put the most useful change first. Give a reason that can be checked ("passes whe
 
 ## If they ask you to make the changes
 
-Change one test at a time. A fixed test must fail when you break the code and pass when you put it back: show both. Before
+Change one test at a time. A fixed test must fail when you break the code and pass when you put it back: show both.
+`yarn fallow mutation --plan --base <base>` lists the changed lines that mutation testing will break, in seconds and
+without running anything (`<base>` is the branch this one starts from, usually `main`): a new test should notice those. Before
 deleting, name the test that covers the same bug, or say that nothing needs covering. The rules for writing tests are in
 `${CLAUDE_PLUGIN_ROOT}/rules/tests.md`. End with `yarn archkit verify`.

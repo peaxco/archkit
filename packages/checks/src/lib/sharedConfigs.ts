@@ -71,7 +71,7 @@ function withParts(tool: 'biome' | 'fallow', parts: readonly Part[]): JsonObject
 	)
 }
 
-/** A part has a file only where it adds something: a backend adds nothing to fallow's settings. */
+/** A part has a file only where it adds something. */
 function partFile(tool: 'biome' | 'fallow', part: Part): string {
 	return `configs/${tool}.${part}.json`
 }

@@ -10,6 +10,32 @@
 | `yarn format`                | Formatting and simple fixes                           |
 | `yarn fallow explain <rule>` | A fallow finding isn't clear                          |
 
+## Ask fallow before you guess
+
+fallow knows the import graph, so it can answer questions about the code that reading only guesses at. These commands change
+nothing. In a monorepo, run them inside the app. `<base>` is the branch this one starts from: `main`, or in a stack of
+branches the one below.
+
+| Before you                                   | Run                                                     | It tells you                                                  |
+| -------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------- |
+| Edit a file                                  | `yarn fallow guard <files>`                             | Its zone and which zones it may import                        |
+| Change an export or a file others use        | `yarn fallow inspect --symbol <file>:<export>`          | Who uses it and what it uses. `--file <path>` for a file      |
+| Work out how one module reaches another      | `yarn fallow trace --path <from> <to>`                  | The shortest import path, for a boundary or cycle finding     |
+| Delete an export that fallow calls unused    | `yarn fallow dead-code --trace <file>:<export>`         | Why it counts as unused                                       |
+| Remove a dependency that fallow calls unused | `yarn fallow dead-code --trace-dependency <name>`       | Why it counts as unused                                       |
+| Replace or upgrade a library                 | `yarn fallow trace --dependency <name> --sites`         | Every place that uses it                                      |
+| Fix a duplication finding                    | `yarn fallow dupes --trace <file>:<line>`               | Every copy, so you merge all of them and not one              |
+| Look for a bug from a stack trace            | `yarn fallow trace-error <file>`, or the trace on stdin | Which frames are our code, and where they are defined         |
+| Write the tests of a change                  | `yarn fallow mutation --plan --base <base>`             | Which changed lines mutation testing will break. Runs nothing |
+| Look for code that no test reaches           | `yarn fallow health --coverage-gaps`                    | Files and exports that no test imports                        |
+
+Never run `yarn fallow fix`: it deletes code that looks unused, and deleting is a decision for a person or a review.
+
+## Reviewing a change
+
+Use the `archkit-code-review` skill. It starts with `yarn fallow review --base <base> --brief`,
+`yarn fallow decision-surface --base <base>` and `yarn fallow security --base <base>`, and says how to read them.
+
 ## Reading the result
 
 Each finding has a rule, a place and a fix. `ok` means that it ran and passed. `skipped` means that it did **not** run: tell
@@ -26,6 +52,20 @@ Sometimes a rule is wrong for one line. Then suppress that line, with the reason
 `// biome-ignore lint/suspicious/noConsole: Workers has no stdout`. A suppression without a reason fails, also
 `// @ts-expect-error`. For a finding of fallow, write
 `// fallow-ignore-next-line <rule> -- <reason>`. If the same one is needed twice, tell the person that the rule itself may be wrong.
+
+## Security, coverage and weakened guards
+
+- `security/<category>` is a place where outside data may reach SQL, HTML, a shell, a URL or a file path. If it can, check
+  the data with a schema or escape it first. If it can't, suppress it as above, with the reason it is safe:
+  `// fallow-ignore-next-line security-sink -- <reason>`.
+- `fallow/untested-file` and `fallow/untested-export`: no test imports this code. Test the behaviour it is there for, or
+  delete it. Startup files such as `src/server.ts` and `src/main.tsx`, `scripts/` and domains' error codes are exempt. A
+  program of your own, such as a worker, goes in `entry`, and an override in `.fallowrc.json` sets `coverage-gaps` to
+  `off` for that file only.
+- `coverage/crap`: a complex function that the tests barely run. Test its branches, or split it.
+- fallow's audit fails a change that removes or skips a test, or makes code over a complexity limit more complex. Undo
+  that part of the change: these guard the next person too. A new suppression is only a warning, so that a review reads
+  its reason. Never `fallow-ignore-file`: verify refuses it, because it also hides what the file gains later.
 
 ## Generated files
 

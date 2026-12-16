@@ -39,6 +39,20 @@ it.each(['// @ts-nocheck: later', '/// @ts-nocheck', '/* @ts-nocheck */'])('noti
 	])
 })
 
+it.each(['// fallow-ignore-file security-sink -- only our scripts call it', '/* fallow-ignore-file */'])(
+	'refuses %j, which hides what the file gains later too',
+	comment => {
+		expect(messages({}, { 'src/a.ts': `${comment}\nexport const a = 1` })).toEqual([
+			'src/a.ts: fallow-ignore-file switches a fallow rule off for this whole file, also for what is added to it later.',
+		])
+	},
+)
+
+it('accepts a suppression of one line with its reason', () => {
+	const code = '// fallow-ignore-next-line security-sink -- the path is our own constant\nexport const a = 1'
+	expect(messages({}, { 'src/a.ts': code })).toEqual([])
+})
+
 it.each([
 	'// @ts-expect-error',
 	'/// @ts-expect-error: later',

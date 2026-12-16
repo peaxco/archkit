@@ -1,5 +1,5 @@
 ---
-name: react-architecture
+name: archkit-react-architecture
 description: How frontend code is structured in React projects that use archkit. Covers domains, features, components, hooks, API calls with TanStack Query and axios, forms with react-hook-form, client state with Valtio, state machines with XState, and tests. Use it before writing, moving, planning or reviewing any frontend code in a project that has an archkit.json with kind "frontend" (or a monorepo with one), even for a small change such as one component, one form field or one bug fix. Also use it to start a new React app with this architecture. It is about structure, not about React performance or visual design.
 ---
 
@@ -10,7 +10,8 @@ good names, the right unions, what each state looks like to a person, and tests 
 
 ## How to work
 
-1. **Look first.** Read `archkit.json` and the domain you are about to change. In a project without `archkit.json`, ask
+1. **Look first.** Read `archkit.json` and the domain you are about to change. `yarn fallow guard <files>` says
+   which zones the files you will touch may import. In a project without `archkit.json`, ask
    before applying this structure. For a new project: `npx -y -p @peax/archkit archkit init --frontend`. Use npx, not
    `yarn dlx`: Yarn refuses a release younger than a day, and older Yarn can't install TypeScript 7. A package called
    just `archkit` is somebody else's.
@@ -86,20 +87,25 @@ switch (query.status) {
 
 ## Read when you need it
 
-| Question                                                | File                                                                    |
-| ------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Unions, booleans, `notReachable`, where a type goes     | `${CLAUDE_PLUGIN_ROOT}/rules/types.md`                                  |
-| Using another domain, new domain or not, names          | `${CLAUDE_PLUGIN_ROOT}/rules/boundaries.md`                             |
-| Error codes from the backend                            | `${CLAUDE_PLUGIN_ROOT}/rules/errors.md`                                 |
-| Outside data, shared contracts, environment             | `${CLAUDE_PLUGIN_ROOT}/rules/validation.md`                             |
-| What to test, which kind, where                         | `${CLAUDE_PLUGIN_ROOT}/rules/tests.md`                                  |
-| Commands, skipped checks, suppressions, generated files | `${CLAUDE_PLUGIN_ROOT}/rules/tooling.md`                                |
-| Requests, queries, changing data, showing errors        | `${CLAUDE_PLUGIN_ROOT}/skills/react-architecture/references/data.md`    |
-| Forms, Valtio, XState                                   | `${CLAUDE_PLUGIN_ROOT}/skills/react-architecture/references/state.md`   |
-| Testing features, screenshots, end-to-end               | `${CLAUDE_PLUGIN_ROOT}/skills/react-architecture/references/testing.md` |
+| Question                                                                                   | File                                                                            |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| Unions, booleans, `notReachable`, where a type goes                                        | `${CLAUDE_PLUGIN_ROOT}/rules/types.md`                                          |
+| Using another domain, new domain or not, names                                             | `${CLAUDE_PLUGIN_ROOT}/rules/boundaries.md`                                     |
+| Error codes from the backend                                                               | `${CLAUDE_PLUGIN_ROOT}/rules/errors.md`                                         |
+| Outside data, shared contracts, environment                                                | `${CLAUDE_PLUGIN_ROOT}/rules/validation.md`                                     |
+| What to test, which kind, where                                                            | `${CLAUDE_PLUGIN_ROOT}/rules/tests.md`                                          |
+| Commands, asking fallow, reviewing a change, skipped checks, suppressions, generated files | `${CLAUDE_PLUGIN_ROOT}/rules/tooling.md`                                        |
+| Requests, queries, changing data, showing errors                                           | `${CLAUDE_PLUGIN_ROOT}/skills/archkit-react-architecture/references/data.md`    |
+| Forms, Valtio, XState                                                                      | `${CLAUDE_PLUGIN_ROOT}/skills/archkit-react-architecture/references/state.md`   |
+| Testing features, screenshots, end-to-end                                                  | `${CLAUDE_PLUGIN_ROOT}/skills/archkit-react-architecture/references/testing.md` |
 
 A complete example that passes every check is in `${CLAUDE_PLUGIN_ROOT}/examples/frontend/src/domains/`. `user` loads and
 changes data with a form, `signIn` is a state machine, and `appearance` is Valtio state kept in storage. Copy its style.
+
+## Reviewing a change
+
+Use the `archkit-code-review` skill. It runs the checks and fallow's review commands first, then reads the diff with this
+skill and the list below.
 
 ## What no script will tell you
 

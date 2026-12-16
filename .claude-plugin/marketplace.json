@@ -3,6 +3,10 @@
 	"owner": { "name": "archkit" },
 	"description": "Architecture skills with the scripts that check them",
 	"plugins": [
-		{ "name": "archkit-skills", "source": "./", "description": "Hono and React architecture, and a test reviewer" }
+		{
+			"name": "archkit-skills",
+			"source": "./",
+			"description": "Hono and React architecture, a test reviewer and a code reviewer"
+		}
 	]
 }

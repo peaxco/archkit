@@ -46,3 +46,8 @@ test passes when the real thing is broken.
 Coverage says what ran, not what was checked. `archkit verify` changes your code in small ways and reruns the tests
 (mutation testing). A change that no test notices is listed as a survivor. Read survivors in code with decisions in it:
 each one is a bug you could ship today. Don't chase them in texts and configuration.
+
+That run takes minutes. While you write the tests, `yarn fallow mutation --plan --base <base>` lists in seconds the changed
+lines it will break, without running anything (`<base>` is the branch this one starts from, usually `main`). Each line there
+needs a test that fails when it changes. `yarn fallow health --coverage-gaps` names files and exports that no test reaches
+at all.

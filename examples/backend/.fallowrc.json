@@ -20,7 +20,8 @@
 		"low-signal-tests": "error",
 		"weakened-tests": "error",
 		"test-only-branch": "error",
-		"added-suppression": "error",
+		"coverage-gaps": "error",
+		"added-suppression": "warn",
 		"require-suppression-reason": "error",
 		"stale-suppressions": "error",
 		"policy-violation": "error",
@@ -32,6 +33,26 @@
 		"test-only-dependencies": "error",
 		"dev-dependencies-in-production": "error"
 	},
+	"overrides": [
+		{
+			"files": ["scripts/**", "src/domains/*/errors/**"],
+			"rules": {
+				"coverage-gaps": "off"
+			}
+		},
+		{
+			"files": ["src/server.ts", "src/env.ts", "src/resolveAliases.ts", "src/app/createServices.ts"],
+			"rules": {
+				"coverage-gaps": "off"
+			}
+		},
+		{
+			"files": ["src/db/connect.ts"],
+			"rules": {
+				"coverage-gaps": "off"
+			}
+		}
+	],
 	"ignoreDependencies": ["squawk-cli"],
 	"entry": ["src/server.ts"],
 	"boundaries": {

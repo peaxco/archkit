@@ -35,7 +35,8 @@ export function runTool(tool: Tool, project: Project): CheckResult {
 	return runCommand(check, project.root, tool.command, args, tool)
 }
 
-type Reading = Pick<Tool, 'parse' | 'install' | 'emptyRun' | 'unavailable' | 'runAloneWith'>
+type Reading = Pick<Tool, 'parse' | 'install' | 'emptyRun' | 'unavailable' | 'runAloneWith'> &
+	Partial<Pick<Tool, 'runWith'>>
 
 export function runCommand(
 	check: string,
@@ -44,7 +45,7 @@ export function runCommand(
 	args: readonly string[],
 	reading: Reading,
 ): CheckResult {
-	const result = run(root, command, args)
+	const result = reading.runWith?.(root, args) ?? run(root, command, args)
 	if (result.status === 'missing') {
 		return skipped(check, 'toolMissing', `${command} is not installed. Run: ${reading.install}`)
 	}

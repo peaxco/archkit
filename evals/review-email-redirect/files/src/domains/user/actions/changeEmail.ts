@@ -1,0 +1,31 @@
+import { notReachable } from '@/utils/notReachable.ts'
+import type { Services } from '@/types/services.ts'
+
+import { userError } from '../constants/userError.ts'
+import { findUser } from '../models/findUser.ts'
+import { saveUser } from '../models/saveUser.ts'
+import type { User } from '../index.ts'
+
+type Input = { readonly id: string; readonly email: string }
+
+/** A new address has to be confirmed again. */
+export async function changeEmail({ db }: Services, { id, email }: Input): Promise<User> {
+	return db.transaction(async tx => {
+		const user = await findUser(tx, id)
+		if (user === null) {
+			throw userError('USER_NOT_FOUND')
+		}
+		switch (user.status) {
+			case 'disabled':
+				throw userError('UNABLE_TO_UPDATE_DISABLED_USER')
+			case 'active':
+			case 'pendingConfirmation': {
+				const changed: User = { status: 'pendingConfirmation', id, email }
+				await saveUser(tx, changed)
+				return changed
+			}
+			default:
+				return notReachable(user)
+		}
+	})
+}

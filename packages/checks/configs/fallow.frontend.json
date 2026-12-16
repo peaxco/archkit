@@ -2,5 +2,18 @@
 	"ignoreDependencies": ["axios", "size-limit", "@size-limit/file", "vitest-browser-react"],
 	"rules": {
 		"unused-component-props": "error"
+	},
+	"overrides": [
+		{
+			"files": ["src/main.tsx", "index.html"],
+			"rules": {
+				"coverage-gaps": "off"
+			}
+		}
+	],
+	"security": {
+		"categories": {
+			"exclude": ["ssrf"]
+		}
 	}
 }

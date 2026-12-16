@@ -11,6 +11,14 @@ const fallowSchema = z.looseObject({
 	entry: z.array(z.string()).default([]),
 	ignorePatterns: z.array(z.string()).default([]),
 	rules: z.record(z.string(), z.string()).default({}),
+	overrides: z
+		.array(
+			z.looseObject({
+				files: z.array(z.string()).default([]),
+				rules: z.record(z.string(), z.string()).default({}),
+			}),
+		)
+		.default([]),
 	boundaries: z
 		.looseObject({
 			zones: z
@@ -39,7 +47,15 @@ type Boundaries = NonNullable<FallowConfig['boundaries']>
 const FILE = '.fallowrc.json'
 
 /** Everything else must be archkit's, exactly: a mutation score of 0 or a higher complexity would hide problems quietly. */
-const OWN_SETTINGS = new Set(['$schema', 'boundaries', 'entry', 'ignoreDependencies', 'ignorePatterns', 'rules'])
+const OWN_SETTINGS = new Set([
+	'$schema',
+	'boundaries',
+	'entry',
+	'ignoreDependencies',
+	'ignorePatterns',
+	'overrides',
+	'rules',
+])
 /** Tooling around the app: configs, the page Vite starts from, and scripts such as the one for screenshots. */
 const OUTSIDE_ZONES = new Set(['*.config.*', 'index.html', 'scripts/*'])
 
@@ -85,6 +101,7 @@ export function checkFallowConfig(
 		...checkShared(config, shared),
 		...checkSettings(config, shared),
 		...checkEntries(config),
+		...checkOverrides(config, shared),
 		...checkIgnored(config, exempt, shared),
 		...checkLevels(config, shared),
 		...(kind === 'backend' || kind === 'frontend' ? checkBoundaries(config.boundaries, PUBLIC_FILES[kind]) : []),
@@ -120,6 +137,29 @@ function checkEntries({ entry }: FallowConfig): Finding[] {
 		.filter(one => !ONE_FILE.test(one) && !ENTRY_PATTERNS.has(one))
 		.map(one =>
 			problem(`The entry "${one}" makes unused code look used.`, 'Name each file that something outside starts.'),
+		)
+}
+
+/**
+ * archkit's overrides are all there (checkShared). A project may add its own only to leave a file that something outside
+ * starts, one it lists in entry, out of the coverage gaps: no test should start a server or a worker.
+ */
+function checkOverrides({ overrides, entry }: FallowConfig, shared: FallowConfig): Finding[] {
+	const isStartup = (file: string) => entry.includes(file)
+	return overrides
+		.filter(one => !shared.overrides.some(own => isDeepStrictEqual(own, one)))
+		.filter(
+			({ files, rules, ...rest }) =>
+				Object.keys(rest).length > 0 ||
+				!isDeepStrictEqual(rules, { 'coverage-gaps': 'off' }) ||
+				files.length === 0 ||
+				!files.every(isStartup),
+		)
+		.map(({ files }) =>
+			problem(
+				`The override for ${JSON.stringify(files)} changes more than archkit allows.`,
+				'Your own overrides may only set "coverage-gaps" to "off" for files that are also in "entry".',
+			),
 		)
 }
 

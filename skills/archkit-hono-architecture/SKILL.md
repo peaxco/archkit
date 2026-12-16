@@ -1,5 +1,5 @@
 ---
-name: hono-architecture
+name: archkit-hono-architecture
 description: How backend code is structured in projects with Hono, Drizzle and Zod that use archkit. Covers domains, routes, actions, models, permissions, transactions, errors, logging and tests. Use it before writing, moving, planning or reviewing any backend code in a project that has an archkit.json with kind "backend" (or a monorepo with one), even for a small change such as one endpoint, one query or one bug fix. Also use it to start a new Hono API, backend or server with this architecture.
 ---
 
@@ -10,7 +10,8 @@ good names, the right unions, who may do what, and tests that mean something.
 
 ## How to work
 
-1. **Look first.** Read `archkit.json` and the domain you are about to change. In a project without `archkit.json`, ask
+1. **Look first.** Read `archkit.json` and the domain you are about to change. `yarn fallow guard <files>` says
+   which zones the files you will touch may import. In a project without `archkit.json`, ask
    before applying this structure. For a new project: `npx -y -p @peax/archkit archkit init --backend`, with
    `--runtime cloudflare` or `vercel` and `--database` when it stores data (ask if the request doesn't say). Use npx,
    not `yarn dlx`: Yarn refuses a release younger than a day, and older Yarn can't install TypeScript 7. A package
@@ -91,19 +92,24 @@ gateway, a third has no callers to tell apart. Whatever the tool, when there are
 
 ## Read when you need it
 
-| Question                                                | File                                                                    |
-| ------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Unions, booleans, `notReachable`, where a type goes     | `${CLAUDE_PLUGIN_ROOT}/rules/types.md`                                  |
-| Using another domain, new domain or not, names          | `${CLAUDE_PLUGIN_ROOT}/rules/boundaries.md`                             |
-| Error codes and HTTP statuses                           | `${CLAUDE_PLUGIN_ROOT}/rules/errors.md`                                 |
-| Outside data, shared contracts, environment             | `${CLAUDE_PLUGIN_ROOT}/rules/validation.md`                             |
-| What to test, which kind, where                         | `${CLAUDE_PLUGIN_ROOT}/rules/tests.md`                                  |
-| Commands, skipped checks, suppressions, generated files | `${CLAUDE_PLUGIN_ROOT}/rules/tooling.md`                                |
-| Tables, migrations, transactions, jobs, side effects    | `${CLAUDE_PLUGIN_ROOT}/skills/hono-architecture/references/database.md` |
-| Signing in, requests, logging, runtimes, no database    | `${CLAUDE_PLUGIN_ROOT}/skills/hono-architecture/references/app.md`      |
+| Question                                                                                   | File                                                                            |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| Unions, booleans, `notReachable`, where a type goes                                        | `${CLAUDE_PLUGIN_ROOT}/rules/types.md`                                          |
+| Using another domain, new domain or not, names                                             | `${CLAUDE_PLUGIN_ROOT}/rules/boundaries.md`                                     |
+| Error codes and HTTP statuses                                                              | `${CLAUDE_PLUGIN_ROOT}/rules/errors.md`                                         |
+| Outside data, shared contracts, environment                                                | `${CLAUDE_PLUGIN_ROOT}/rules/validation.md`                                     |
+| What to test, which kind, where                                                            | `${CLAUDE_PLUGIN_ROOT}/rules/tests.md`                                          |
+| Commands, asking fallow, reviewing a change, skipped checks, suppressions, generated files | `${CLAUDE_PLUGIN_ROOT}/rules/tooling.md`                                        |
+| Tables, migrations, transactions, jobs, side effects                                       | `${CLAUDE_PLUGIN_ROOT}/skills/archkit-hono-architecture/references/database.md` |
+| Signing in, requests, logging, runtimes, no database                                       | `${CLAUDE_PLUGIN_ROOT}/skills/archkit-hono-architecture/references/app.md`      |
 
 A complete example that passes every check is in `${CLAUDE_PLUGIN_ROOT}/examples/backend/src/domains/`. `user` has three
 endpoints and states, `session` is used by `user`, and `job` is the outbox. Copy its style.
+
+## Reviewing a change
+
+Use the `archkit-code-review` skill. It runs the checks and fallow's review commands first, then reads the diff with this
+skill and the list below.
 
 ## What no script will tell you
 
