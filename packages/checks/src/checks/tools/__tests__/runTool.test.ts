@@ -54,6 +54,21 @@ it('passes a change whose only weakening is in the fallow config, which the setu
 	})
 })
 
+it('passes when what is left after the fallow config is a warning, such as an added suppression', () => {
+	const lines = [
+		'weakened-tests:.fallowrc.json:83:boundaries.coverage.allowUnmatched + scripts/*,severity=error,kind=ignore-pattern',
+		'added-suppression:scripts/smoke.ts:41:fallow-ignore,severity=warn',
+	]
+	const result = runCommand(
+		'changes',
+		tmpdir(),
+		'sh',
+		['-c', `printf '%s\\n' ${lines.map(l => `'${l}'`).join(' ')}; exit 1`],
+		CHANGES,
+	)
+	expect(result).toEqual({ status: 'passed', check: 'changes' })
+})
+
 it('still fails on weakened tests', () => {
 	const lines = [
 		'weakened-tests:.fallowrc.json:0:added-suppression error -> warn,severity=error,kind=rule-severity',
