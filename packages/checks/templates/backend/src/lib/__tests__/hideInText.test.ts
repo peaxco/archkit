@@ -12,7 +12,20 @@ it.each([
 	['amqp://app:x1@x2/x3@queue:5672/app', 'amqp://app:[Redacted]@queue:5672/app'],
 	['https://a.b/c?X-Amz-Signature=x1', 'https://a.b/c?X-Amz-Signature=[Redacted]'],
 	['sent Bearer x1 twice', 'sent Bearer [Redacted] twice'],
+	['sent Basic dTpw', 'sent Basic [Redacted]'],
+	['sent bearer ab+cd', 'sent bearer [Redacted]'],
+	['sent Bearer ab.cd', 'sent Bearer [Redacted]'],
+	['sent Bearer abcdefghijklmnopqrst', 'sent Bearer [Redacted]'],
+	['Authorization: Bearer abcdef', 'Authorization: Bearer [Redacted]'],
+	['{"authorization":"Basic abc"}', '{"authorization":"Basic [Redacted]"}'],
+	['authorization=abc; next', 'authorization=[Redacted]; next'],
 	['got eyJhbGciOi.eyJzdWIi.x-1_', 'got [Redacted]'],
+	['https://a.b/?%74oken=x1', 'https://a.b/?%74oken=[Redacted]'],
+	['https://a.b/?%E0%A4%A=x1&token=x2', 'https://a.b/?%E0%A4%A=x1&token=[Redacted]'],
+	[
+		'https://app:x1@a.b/c?contact=ada@example.com#to=bo@example.com',
+		'https://app:[Redacted]@a.b/c?contact=ada@example.com#to=bo@example.com',
+	],
 ])('takes the secret out of %s', (text, shown) => {
 	expect(hideInText(text)).toBe(shown)
 })
@@ -23,6 +36,9 @@ it.each([
 	'what? a=b & c',
 	'mail ada@example.com at 10:30',
 	'Bearer authentication failed',
+	'it uses Basic auth.',
+	'Bearer Token expired',
+	'authorization failed: no key',
 ])('keeps %s', text => {
 	expect(hideInText(text)).toBe(text)
 })

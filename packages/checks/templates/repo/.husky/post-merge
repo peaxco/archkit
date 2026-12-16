@@ -1,3 +1,8 @@
 #!/bin/sh
 
-sh .husky/git-hooks/lockfile-changed.sh 'HEAD@{1}' HEAD
+# $1 is 1 after git merge --squash, which leaves HEAD where it was: the merged files are only staged.
+if [ "$1" = "1" ]; then
+	sh .husky/git-hooks/lockfile-changed.sh --cached HEAD
+else
+	sh .husky/git-hooks/lockfile-changed.sh 'HEAD@{1}' HEAD
+fi

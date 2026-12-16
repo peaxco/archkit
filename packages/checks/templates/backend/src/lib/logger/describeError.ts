@@ -22,7 +22,7 @@ export function describeError(error: unknown, depth = 0): Described {
 	return {
 		type: error.name,
 		message: hideInText(error.message),
-		stack: framesOf(error),
+		stack: hideInText(framesOf(error)),
 		...(code === null ? {} : { code }),
 		...(error.cause === undefined || depth === DEEPEST_CAUSE
 			? {}
@@ -30,7 +30,7 @@ export function describeError(error: unknown, depth = 0): Described {
 	}
 }
 
-/** The first lines of a stack are the message again. */
+/** The first lines of a stack are the message again. A frame can name an address, with its secrets. */
 function framesOf({ stack = '' }: Error): string {
 	return stack
 		.split('\n')
