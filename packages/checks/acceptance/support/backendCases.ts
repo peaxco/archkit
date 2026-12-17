@@ -7,6 +7,13 @@ export const BROKEN_BACKEND: readonly BrokenCase[] = [
 	readsEnvironment('process.env', 'biome/style/noProcessEnv'),
 	{ name: 'a test next to its source', files: STRAY_TEST, expected: ['structure/test-outside-tests-folder', UNUSED] },
 	unused(
+		'a route that catches an error itself',
+		`${USER}/routes/readUser.ts`,
+		'export const readUser = async (read: () => Promise<string>) => {\n\ttry {\n\t\treturn await read()\n\t} catch {\n\t\treturn null\n\t}\n}',
+		'layers/route-try-catch',
+		'structure/loose-unit-file',
+	),
+	unused(
 		'a transaction in a model',
 		`${USER}/models/moveUser.ts`,
 		"import type { Db } from '@/db/db.ts'\n\nexport const moveUser = (db: Db) => db.transaction(async () => null)",

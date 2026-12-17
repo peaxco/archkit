@@ -1,6 +1,6 @@
 ---
 name: archkit-test-reviewer
-description: Reviews automated tests and gives each one a verdict - keep, fix, split or delete - with evidence, and names behaviour that no test protects. Use it whenever somebody asks to review, audit, clean up, judge or improve tests, asks whether tests are any good, useful, bloated, flaky or worth keeping, wonders why a bug got past the tests, or asks for a second look at tests that an AI wrote. Works best in projects with archkit, and in other TypeScript projects without the script's facts. It reviews tests and doesn't write new features.
+description: Reviews automated tests and gives each one a verdict - keep, fix, split or delete - with evidence, and names behaviour that no test protects. Use it whenever somebody asks to review, audit, clean up, judge or improve tests, asks whether tests are any good, useful, bloated or worth keeping, wonders why a bug got past the tests, or asks for a second look at tests that an AI wrote. Works best in projects with archkit, and in other TypeScript projects without the script's facts. It reviews tests and doesn't write new features.
 ---
 
 # Test reviewer

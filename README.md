@@ -17,7 +17,9 @@ the AI is judgement: names, unions, permissions, and whether a test is worth hav
 | `hooks/`                            | Runs the fast checks when Claude stops, if files changed                   |
 | `packages/checks`                   | The `archkit` command, its configs and the project templates               |
 | `examples/`                         | A backend and a frontend that pass every check, for the skills to point at |
-| `evals/`                            | Test cases for the skills                                                  |
+| `evals/`                            | Test cases for the skills, run with `yarn evals` (see `evals/README.md`)   |
+| `docs/decisions/`                   | Why archkit chose its tools and rules                                      |
+| `packages/checks/CHANGELOG.md`      | What each release changed                                                  |
 
 You install two things:
 

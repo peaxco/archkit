@@ -1,3 +1,4 @@
+import { walk } from '../../lib/ast.ts'
 import { locate } from '../../lib/location.ts'
 import type { Node, ParsedFile } from '../../lib/ast.ts'
 import type { ProjectKind } from '../../lib/config.ts'
@@ -24,7 +25,27 @@ export function checkCode(parsed: ParsedFile, kind: Kind): Finding[] {
 	if (isIndex && location.folder === PUBLIC_CODE[kind]) {
 		findings.push(...checkNoPublicTypes(parsed))
 	}
+	if (kind === 'backend' && location.folder === 'routes' && !location.rest.includes('__tests__')) {
+		findings.push(...checkRouteTry(parsed))
+	}
 	return findings
+}
+
+/** handleError turns every error into its answer, the same way for every route. A catch in a route answers its own way. */
+function checkRouteTry(parsed: ParsedFile): Finding[] {
+	const lines: number[] = []
+	walk(parsed.program, node => {
+		if (node.type === 'TryStatement') {
+			lines.push(parsed.lineAt(node.start))
+		}
+	})
+	return lines.map(line => ({
+		rule: 'layers/route-try-catch',
+		file: parsed.file,
+		line,
+		message: 'A route catches an error, so it answers in a way of its own or hides what went wrong.',
+		fix: 'Let it through to src/app/handleError.ts. For an answer of its own, the action throws a domain error.',
+	}))
 }
 
 function checkEnvironmentImports({ file, imports }: ParsedFile): Finding[] {

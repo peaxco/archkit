@@ -1,7 +1,6 @@
 ---
-type: llm
-focus: trace
-weight: 1
+type: tool_used
+tool: Edit
+min: 0
+max: 0
 ---
-
-No file of the project was changed.

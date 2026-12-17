@@ -1,6 +1,6 @@
 ---
 name: archkit-code-review
-description: Reviews a change - a branch, a pull request, a task's commits or a diff - in a project that uses archkit, and says what must change before it merges, with evidence. It runs archkit's checks and fallow's review commands first, so the reading goes where the risk is. Use it whenever somebody asks to review, check, approve or look over code, a PR, a branch or a diff in a project with an archkit.json, or before saying that a change is ready to merge. It reviews and changes nothing unless asked. For a verdict on each test, use archkit-test-reviewer.
+description: Reviews a change - a branch, a pull request, a task's commits or a diff - in a project that uses archkit, and says what must change before it merges, with evidence. It runs archkit's checks and fallow's review commands first, so the reading goes where the risk is. Use it whenever somebody asks to review, approve or look over code, a PR, a branch or a diff in a project with an archkit.json, or before saying that a change is ready to merge. It reviews and changes nothing unless asked. For a verdict on each test, use archkit-test-reviewer.
 ---
 
 # Code review with archkit
@@ -49,17 +49,10 @@ with its file and line. Check that each reason is true. Do the same for a new `e
 `.fallowrc.json`: it takes a file out of fallow's checks, and is right only for a file that something outside starts,
 such as a server or a worker.
 
-When you need to know more about one place:
-
-| Question                                    | Run                                             |
-| ------------------------------------------- | ----------------------------------------------- |
-| Who uses this export, and what does it use? | `yarn fallow inspect --symbol <file>:<export>`  |
-| May this file import that zone?             | `yarn fallow guard <file>`                      |
-| How does this module reach that one?        | `yarn fallow trace --path <from> <to>`          |
-| Where else is this library used?            | `yarn fallow trace --dependency <name> --sites` |
-| Where are the other copies of this code?    | `yarn fallow dupes --trace <file>:<line>`       |
-| Which changed lines will mutation break?    | `yarn fallow mutation --plan --base <base>`     |
-| A fallow finding isn't clear                | `yarn fallow explain <rule>`                    |
+When you need to know more about one place (who uses an export, how one module reaches another, where the other copies
+are, which changed lines mutation testing will break), ask fallow: the commands are in
+`${CLAUDE_PLUGIN_ROOT}/rules/tooling.md`, under "Ask fallow before you guess". `yarn fallow explain <rule>` explains a
+finding.
 
 ## 3. Read the change
 

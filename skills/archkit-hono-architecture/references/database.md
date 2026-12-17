@@ -1,7 +1,7 @@
 # Database: tables, migrations, transactions, side effects
 
-Postgres with Drizzle, always. Supabase's JS client is allowed only in `src/lib/supabase`, for auth and storage: it goes
-around our types and transactions.
+Postgres with Drizzle, always. A client library that talks to the database its own way goes around our types and
+transactions, so it is used for what Drizzle can't do (such as auth or storage), in `src/lib/<name>`, and never for tables.
 
 ## Tables
 
@@ -64,7 +64,8 @@ The second is the outbox, as in `${CLAUDE_PLUGIN_ROOT}/examples/backend/src/doma
 - A job is deleted only after it worked, so it can run twice. Its handler must be safe to repeat: pass an idempotency key, or
   check whether it's done already.
 
-Nothing calls `runNextJob` by itself. Say so if the project has no worker yet.
+Nothing calls `runNextJob` by itself: how to run it on each runtime is in
+`${CLAUDE_PLUGIN_ROOT}/skills/archkit-hono-architecture/references/jobs.md`. Say so if the project has no worker yet.
 
 ## Testing
 
