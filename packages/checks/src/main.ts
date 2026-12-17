@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
@@ -118,19 +117,29 @@ function verifyAll(): number {
 	if (values.json) {
 		console.log(JSON.stringify(reports, null, '\t'))
 	}
-	return reports.some(({ results }) => results.some(result => isFailure(result, strictness()))) ? 1 : 0
+	const results = reports.flatMap(report => report.results)
+	if (results.some(result => result.status === 'crashed')) {
+		return CRASHED
+	}
+	return results.some(result => isFailure(result, strictness())) ? 1 : 0
 }
 
 function strictness(): 'ci' | 'local' {
 	return values.ci ? 'ci' : 'local'
 }
 
+/** 1 is for findings and 2 for a project that can't be read. A crash is a bug in archkit, so it gets its own code. */
+const CRASHED = 3
+
 try {
 	process.exitCode = main(positionals)
 } catch (error) {
-	if (!(error instanceof ConfigError)) {
-		throw error
+	if (error instanceof ConfigError) {
+		console.error(error.message)
+		process.exitCode = 2
+	} else {
+		console.error(error instanceof Error ? (error.stack ?? error.message) : String(error))
+		console.error('This is a bug in archkit, not in the project. Report it with this output.')
+		process.exitCode = CRASHED
 	}
-	console.error(error.message)
-	process.exitCode = 2
 }

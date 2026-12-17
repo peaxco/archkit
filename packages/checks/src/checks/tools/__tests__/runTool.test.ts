@@ -101,3 +101,22 @@ it('skips the review of a change that starts the project, where every line is ne
 		reason: 'This change starts the project, so there is no earlier version of it',
 	})
 })
+
+it('reports a command that hangs as timed out, with how to run it alone', () => {
+	const result = runCommand('e2e', tmpdir(), 'sh', ['-c', 'echo stuck; sleep 5'], {
+		...READING,
+		timeoutMinutes: 0.005,
+	})
+	expect(result).toMatchObject({
+		status: 'failed',
+		findings: [
+			{ rule: 'e2e/timed-out', message: expect.stringContaining('stuck'), fix: expect.stringContaining('sh -c') },
+		],
+	})
+})
+
+it('gives every tool a time limit, shorter for the ones a commit waits for', () => {
+	for (const tool of TOOLS) {
+		expect(tool.timeoutMinutes).toBeLessThanOrEqual(tool.stage === 'fast' ? 5 : 15)
+	}
+})

@@ -16,6 +16,12 @@ export function describe(result: CheckResult): string {
 				...result.findings.slice(0, SHOWN_PER_CHECK).map(describeFinding),
 				...more(result.findings),
 			].join('\n')
+		case 'crashed':
+			return [
+				`  CRASHED ${result.check}`,
+				`    ${result.error.replaceAll('\n', '\n    ')}`,
+				'    This is a bug in archkit, not in the project. Report it with this output.',
+			].join('\n')
 		default:
 			return notReachable(result)
 	}
@@ -34,6 +40,7 @@ function more(findings: readonly Finding[]): string[] {
 export function isFailure(result: CheckResult, strictness: 'local' | 'ci'): boolean {
 	return (
 		result.status === 'failed' ||
+		result.status === 'crashed' ||
 		(strictness === 'ci' && result.status === 'skipped' && result.cause !== 'notApplicable')
 	)
 }

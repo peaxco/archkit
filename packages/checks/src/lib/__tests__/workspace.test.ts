@@ -46,3 +46,8 @@ it('takes a worktree inside a monorepo for a repository, and its apps for worksp
 	const isRoot = (folder: string) => isRepoRoot(path.join(root, folder))
 	expect(['.', 'apps/web', copy, `${copy}/apps/web`].map(isRoot)).toEqual([true, false, true, false])
 })
+
+it('finds no workspaces, instead of crashing, when package.json is not JSON', () => {
+	const project = createProject({ kind: 'monorepo' }, { ...FILES, 'package.json': '{ "workspaces": [' })
+	expect(uncheckedWorkspaces(project)).toEqual([])
+})
