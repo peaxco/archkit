@@ -55,6 +55,7 @@ function checkPlaywright(root: string): Finding[] {
 	}
 	return [
 		finding(
+			'playwright-testdir',
 			'playwright.config.ts',
 			'testDir makes fallow treat that whole folder as tests and stop checking it.',
 			"Remove it and use testMatch: 'src/**/__tests__/*.e2e.ts'.",
@@ -65,7 +66,7 @@ function checkPlaywright(root: string): Finding[] {
 function checkManifest(root: string): Finding[] {
 	return packageSchema.safeParse(readJson(root, 'package.json')).success
 		? []
-		: [finding('package.json', "It can't be read.", 'Add a valid package.json.')]
+		: [finding('manifest', 'package.json', "It can't be read.", 'Add a valid package.json.')]
 }
 
 function checkRepo(project: Project): Finding[] {
@@ -74,15 +75,29 @@ function checkRepo(project: Project): Finding[] {
 	const node = Number.parseInt(read(root, '.nvmrc').replace(/^v/, ''), 10)
 	if (!(node >= MINIMUM_NODE)) {
 		findings.push(
-			finding('.nvmrc', `It must ask for Node ${MINIMUM_NODE} or newer.`, `Write ${MINIMUM_NODE} in it.`),
+			finding(
+				'node-version',
+				'.nvmrc',
+				`It must ask for Node ${MINIMUM_NODE} or newer.`,
+				`Write ${MINIMUM_NODE} in it.`,
+			),
 		)
 	}
 	if (!/^nodeLinker:\s*["']?node-modules["']?\s*$/m.test(read(root, '.yarnrc.yml'))) {
-		findings.push(finding('.yarnrc.yml', "Yarn's PnP mode is on.", 'Add "nodeLinker: node-modules".'))
+		findings.push(
+			finding('yarn-linker', '.yarnrc.yml', "Yarn's PnP mode is on.", 'Add "nodeLinker: node-modules".'),
+		)
 	}
 	const manifest = packageSchema.safeParse(readJson(root, 'package.json'))
 	if (manifest.success && !(manifest.data.packageManager ?? '').startsWith('yarn@')) {
-		findings.push(finding('package.json', 'packageManager is not Yarn.', 'Set "packageManager": "yarn@<version>".'))
+		findings.push(
+			finding(
+				'package-manager',
+				'package.json',
+				'packageManager is not Yarn.',
+				'Set "packageManager": "yarn@<version>".',
+			),
+		)
 	}
 	findings.push(
 		...checkBiomeConfig(
@@ -97,10 +112,15 @@ function checkRepo(project: Project): Finding[] {
 	for (const [file, source] of COPIES) {
 		const own = read(root, file)
 		if (!existsSync(path.join(root, file))) {
-			findings.push(finding(file, 'It is missing.', orSync('Copy it from the archkit template.')))
+			findings.push(finding('missing-file', file, 'It is missing.', orSync('Copy it from the archkit template.')))
 		} else if (own !== readFileSync(path.join(PACKAGE_ROOT, source), 'utf8')) {
 			findings.push(
-				finding(file, "It differs from archkit's copy.", orSync(`Copy node_modules/@peax/archkit/${source}.`)),
+				finding(
+					'copy-differs',
+					file,
+					"It differs from archkit's copy.",
+					orSync(`Copy node_modules/@peax/archkit/${source}.`),
+				),
 			)
 		}
 	}
@@ -161,11 +181,16 @@ function checkGates(root: string): Finding[] {
 	]
 	const missing = gates
 		.filter(({ file, pattern }) => !pattern.test(reachedPart(root, file)))
-		.map(({ file, command }) => finding(file, `It doesn't run "${command}" on its own.`, 'Put that line back.'))
+		.map(({ file, command }) =>
+			finding('gate-missing', file, `It doesn't run "${command}" on its own.`, 'Put that line back.'),
+		)
 	if (!/^\s*(?:- )?continue-on-error:(?!\s*false\b)/m.test(read(root, WORKFLOW))) {
 		return missing
 	}
-	return [...missing, finding(WORKFLOW, '"continue-on-error" lets a failed check pass.', 'Remove it.')]
+	return [
+		...missing,
+		finding('continue-on-error', WORKFLOW, '"continue-on-error" lets a failed check pass.', 'Remove it.'),
+	]
 }
 
 /**
@@ -197,14 +222,26 @@ function checkInstalledHooks(root: string): Finding[] {
 	if (existsSync(path.resolve(root, result.stdout.trim()))) {
 		return []
 	}
-	return [finding('.husky/pre-commit', "Git doesn't run the hooks in this checkout.", 'Run yarn install here.')]
+	return [
+		finding(
+			'hooks-not-installed',
+			'.husky/pre-commit',
+			"Git doesn't run the hooks in this checkout.",
+			'Run yarn install here.',
+		),
+	]
 }
 
 function checkFallow(project: Project): Finding[] {
 	const raw = readJson(project.root, '.fallowrc.json')
 	if (raw === null) {
 		return [
-			finding('.fallowrc.json', "It is missing or can't be read.", orSync('Copy it from the archkit template.')),
+			finding(
+				'missing-file',
+				'.fallowrc.json',
+				"It is missing or can't be read.",
+				orSync('Copy it from the archkit template.'),
+			),
 		]
 	}
 	return checkFallowConfig(raw, project.config.kind, exemptPaths(project), partsOf(project.config))
@@ -219,6 +256,19 @@ function readJson(root: string, file: string): unknown {
 	return parseJson(read(root, file))
 }
 
-function finding(file: string, message: string, fix: string): Finding {
-	return { rule: 'setup/config', file, line: 1, message, fix }
+/** What is wrong, as the end of the rule's name, so a reader of --json can tell the findings apart. */
+type Problem =
+	| 'continue-on-error'
+	| 'copy-differs'
+	| 'gate-missing'
+	| 'hooks-not-installed'
+	| 'manifest'
+	| 'missing-file'
+	| 'node-version'
+	| 'package-manager'
+	| 'playwright-testdir'
+	| 'yarn-linker'
+
+function finding(problem: Problem, file: string, message: string, fix: string): Finding {
+	return { rule: `setup/${problem}`, file, line: 1, message, fix }
 }

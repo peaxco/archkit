@@ -6,17 +6,22 @@ import { describeTests } from './checks/testFacts/describeTests.ts'
 import { survivorFacts } from './checks/testFacts/survivorFacts.ts'
 import { listTests, testFacts } from './checks/testFacts/testFacts.ts'
 import { countVerdicts } from './checks/testFacts/verdicts.ts'
-import { verify } from './checks/verify/verify.ts'
+import { CHECK_NAMES, verify } from './checks/verify/verify.ts'
 import { INIT_OPTIONS, init, layoutOf } from './commands/init.ts'
 import { copySkills, describeSkills } from './commands/skills.ts'
 import { describeSync, sync } from './commands/sync.ts'
 import { ConfigError } from './lib/config.ts'
+import { fingerprint, passedAsIs, rememberPass } from './lib/lastPass.ts'
+import { ownVersionNumber } from './lib/ownFiles.ts'
 import { loadProject } from './lib/project.ts'
-import { describe, isFailure } from './lib/report.ts'
+import { describe, isFailure, summarize } from './lib/report.ts'
+import type { CheckResult } from './lib/findings.ts'
 
 const HELP = `archkit <command>
 
   verify [--fast] [--json] [--ci]   Run every check. --fast leaves out tests, browsers and mutation
+         [--only <check>,...]       Only these checks, fast or not
+         [--if-changed]             With --fast: nothing to do when no file changed since they passed
   test-facts [--fast]               Every test, and where to look in a review. --fast leaves out mutation
   test-verdicts                     Add up a review: one "<verdict> <file>:<line>" per line on stdin
   init --backend|--frontend         Start a project here [--name]
@@ -39,6 +44,8 @@ const { values, positionals } = parseArgs({
 		help: { type: 'boolean', short: 'h', default: false },
 		check: { type: 'boolean', default: false },
 		overwrite: { type: 'boolean', default: false },
+		only: { type: 'string' },
+		'if-changed': { type: 'boolean', default: false },
 	},
 })
 
@@ -138,20 +145,62 @@ function addUpVerdicts(): number {
 	return 0
 }
 
+/** The shape of --json. A change that breaks readers of it raises the number. */
+const JSON_SCHEMA_VERSION = 1
+
 function verifyAll(): number {
-	const reports = verify(process.cwd(), values.fast ? 'fast' : 'full', (project, result) => {
+	const options = verifyOptions()
+	if (typeof options === 'string') {
+		return refuse(options)
+	}
+	const { root, only, isWhole } = options
+	if (values['if-changed'] && passedAsIs(root)) {
+		console.log('Nothing changed since the fast checks last passed.')
+		return 0
+	}
+	const before = isWhole ? fingerprint(root) : null
+	const results = runAndReport(root, only)
+	const passed = !results.some(result => isFailure(result, strictness()))
+	if (isWhole) {
+		rememberPass(root, before, passed)
+	}
+	return results.some(result => result.status === 'crashed') ? CRASHED : Number(!passed)
+}
+
+/** The checks asked for, or why verify can't run as asked. */
+function verifyOptions() {
+	const only = new Set((values.only ?? '').split(',').filter(name => name !== ''))
+	const unknown = [...only].filter(name => !CHECK_NAMES.includes(name))
+	if (unknown.length > 0) {
+		return `No check is called ${unknown.join(', ')}. The checks: ${CHECK_NAMES.join(', ')}`
+	}
+	// Only a whole local run says that the fast checks pass, and only that is what --if-changed asks.
+	const isWhole = only.size === 0 && !values.ci
+	if (values['if-changed'] && !(values.fast && isWhole)) {
+		return '--if-changed goes with --fast, and not with --only or --ci.'
+	}
+	return { root: process.cwd(), only, isWhole }
+}
+
+/** Prints each result as it comes, then the sum of the run. With --json, all of it at the end. */
+function runAndReport(root: string, only: ReadonlySet<string>): readonly CheckResult[] {
+	const stage = values.fast ? 'fast' : 'full'
+	const started = performance.now()
+	const reports = verify(root, { stage, only }, (project, result) => {
 		if (!values.json) {
-			console.log(`${project}${describe(result)}`)
+			console.log(`${project}${describe(result, { durationMs: result.durationMs, strictness: strictness() })}`)
 		}
 	})
-	if (values.json) {
-		console.log(JSON.stringify(reports, null, '\t'))
-	}
+	const durationMs = Math.round(performance.now() - started)
 	const results = reports.flatMap(report => report.results)
-	if (results.some(result => result.status === 'crashed')) {
-		return CRASHED
+	if (values.json) {
+		const archkit = ownVersionNumber()
+		const report = { schemaVersion: JSON_SCHEMA_VERSION, archkit, stage, durationMs, projects: reports }
+		console.log(JSON.stringify(report, null, '\t'))
+	} else {
+		console.log(summarize(results, strictness(), durationMs))
 	}
-	return results.some(result => isFailure(result, strictness())) ? 1 : 0
+	return results
 }
 
 function strictness(): 'ci' | 'local' {

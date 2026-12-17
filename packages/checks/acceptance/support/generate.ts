@@ -9,18 +9,24 @@ const PACKAGE = path.resolve(import.meta.dirname, '../..')
 const EXAMPLES = path.resolve(PACKAGE, '../../examples')
 const DOMAINS = path.resolve(import.meta.dirname, '../domains')
 
-const reportSchema = z.array(
-	z.object({
-		project: z.string(),
-		results: z.array(
-			z.object({
-				status: z.enum(['passed', 'failed', 'skipped']),
-				check: z.string(),
-				findings: z.array(z.object({ rule: z.string(), file: z.string(), message: z.string() })).default([]),
-			}),
-		),
-	}),
-)
+const reportSchema = z.object({
+	schemaVersion: z.literal(1),
+	projects: z.array(
+		z.object({
+			project: z.string(),
+			results: z.array(
+				z.object({
+					status: z.enum(['passed', 'failed', 'skipped', 'crashed']),
+					check: z.string(),
+					findings: z
+						.array(z.object({ rule: z.string(), file: z.string(), message: z.string() }))
+						.default([]),
+					error: z.string().optional(),
+				}),
+			),
+		}),
+	),
+})
 
 const AUTHOR = ['-c', 'user.name=Test', '-c', 'user.email=test@example.com']
 
@@ -126,17 +132,18 @@ export function commit(root: string, message: string): void {
 export function failures(root: string, stage: 'fast' | 'full'): string[] {
 	const args = ['archkit', 'verify', '--json', ...(stage === 'fast' ? ['--fast'] : [])]
 	const { stdout, stderr } = spawnSync('yarn', args, { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
-	if (!stdout.startsWith('[')) {
+	if (!stdout.startsWith('{')) {
 		throw new Error(`verify gave no report:\n${stdout}\n${stderr}`)
 	}
 	return reportSchema
 		.parse(JSON.parse(stdout))
-		.flatMap(({ project, results }) =>
-			results.flatMap(({ findings }) =>
-				findings.map(({ rule, file, message }) =>
+		.projects.flatMap(({ project, results }) =>
+			results.flatMap(({ check, findings, error }) => [
+				...(error === undefined ? [] : [`${project}: ${check}/crashed ${error}`]),
+				...findings.map(({ rule, file, message }) =>
 					rule.endsWith('/failed') ? `${project}: ${rule} ${message}` : `${rule} ${file}`,
 				),
-			),
+			]),
 		)
 }
 

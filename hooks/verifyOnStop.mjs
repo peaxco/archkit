@@ -1,16 +1,20 @@
 /**
  * Runs the fast checks when Claude wants to stop, and sends it back once if they fail. Only when files changed since the
- * person's message: a question about unfinished work must not make Claude start fixing it.
+ * person's message: a question about unfinished work must not make Claude start fixing it. When they still fail after
+ * that, the person is told. archkit skips the run when nothing changed since the checks last passed.
  * Says nothing in projects without archkit. Plain JavaScript, because it may be started by an older Node.
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
 const NEEDED_NODE = 24
 const BIN = 'node_modules/.bin/archkit'
 const TIME_LIMIT = 150_000
+/** What the hook remembers between the person's message and Claude's stop, one file for each session. */
+const MEMORY = path.join(os.tmpdir(), 'archkit-hook')
+const WEEK = 7 * 24 * 60 * 60 * 1000
 
 const answer = handle(JSON.parse(readFileSync(0, 'utf8')))
 if (answer !== null) {
@@ -22,17 +26,33 @@ function handle(input) {
 	if (root === null) {
 		return null
 	}
-	const memory = path.join(os.tmpdir(), `archkit-${input.session_id}`)
+	const memory = path.join(MEMORY, String(input.session_id).replace(/[^\w-]/g, '_'))
 	if (input.hook_event_name === 'UserPromptSubmit') {
-		writeFileSync(memory, changes(root))
-		return null
-	}
-	// Claude was already sent back once. A second time could go on forever.
-	if (input.stop_hook_active) {
+		remember(memory, changes(root))
 		return null
 	}
 	const before = existsSync(memory) ? readFileSync(memory, 'utf8') : ''
-	return changes(root) === before ? null : verify(root)
+	if (changes(root) === before) {
+		return null
+	}
+	const answer = verify(root)
+	// Claude was already sent back once. A second time could go on forever, so the person decides.
+	if (input.stop_hook_active && answer?.decision === 'block') {
+		return { systemMessage: 'archkit verify --fast still fails after Claude tried to fix it. Run it to see why.' }
+	}
+	return answer
+}
+
+/** Also deletes what sessions of more than a week ago left. */
+function remember(file, content) {
+	mkdirSync(MEMORY, { recursive: true })
+	for (const name of readdirSync(MEMORY)) {
+		const old = path.join(MEMORY, name)
+		if (Date.now() - (statSync(old, { throwIfNoEntry: false })?.mtimeMs ?? Date.now()) > WEEK) {
+			rmSync(old, { force: true })
+		}
+	}
+	writeFileSync(file, content)
 }
 
 function verify(root) {
@@ -45,7 +65,7 @@ function verify(root) {
 		return warn(`it needs Node ${NEEDED_NODE} or newer, and this is ${process.version}`)
 	}
 	return explain(
-		spawnSync(bin, ['verify', '--fast'], {
+		spawnSync(bin, ['verify', '--fast', '--if-changed'], {
 			cwd: root,
 			encoding: 'utf8',
 			timeout: TIME_LIMIT,
@@ -54,17 +74,18 @@ function verify(root) {
 	)
 }
 
+/** 1 is findings, for Claude to fix. 2 is a config archkit can't read, and 3 a bug in archkit: the person's to see. */
 function explain({ status, stdout, stderr, error }) {
-	if (status === 0) {
-		return null
-	}
-	if (status === 1 && stdout.includes('FAILED')) {
-		return { decision: 'block', reason: `archkit verify --fast failed. Fix the code, not the checks.\n\n${stdout}` }
-	}
 	if (error !== undefined) {
 		return warn(error.message)
 	}
-	return warn(stderr.trim().slice(-500) || `it ended with ${status}`)
+	if (status === 0) {
+		return null
+	}
+	if (status === 1) {
+		return { decision: 'block', reason: `archkit verify --fast failed. Fix the code, not the checks.\n\n${stdout}` }
+	}
+	return warn(`${stderr}${stdout}`.trim().slice(-500) || `it ended with ${status}`)
 }
 
 /**
@@ -103,20 +124,47 @@ function changes(root) {
 		.join('\n')
 }
 
-/** The folder of a Node that is new enough. Claude's own PATH may have an older one than the project. */
+/**
+ * The folder of the newest Node that is new enough. Claude's own PATH may have an older one than the project, so this
+ * looks where version managers and Homebrew put theirs.
+ */
 function findNode() {
 	if (majorOf(process.version) >= NEEDED_NODE) {
 		return path.dirname(process.execPath)
 	}
-	const versions = path.join(process.env.NVM_DIR ?? path.join(os.homedir(), '.nvm'), 'versions/node')
-	if (!existsSync(versions)) {
-		return null
-	}
-	const newest = readdirSync(versions)
-		.filter(version => majorOf(version) >= NEEDED_NODE)
-		.sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
+	const newest = installedNodes()
+		.filter(({ version, bin }) => majorOf(version) >= NEEDED_NODE && existsSync(path.join(bin, 'node')))
+		.sort((a, b) => a.version.localeCompare(b.version, 'en', { numeric: true }))
 		.at(-1)
-	return newest === undefined ? null : path.join(versions, newest, 'bin')
+	return newest === undefined ? null : newest.bin
+}
+
+/** Each manager keeps one folder per version, named after it, with node in a folder below it. */
+function installedNodes() {
+	const home = os.homedir()
+	const env = process.env
+	const fnm = env.FNM_DIR ?? [path.join(home, '.local/share/fnm'), path.join(home, 'Library/Application Support/fnm')]
+	const places = [
+		[path.join(env.NVM_DIR ?? path.join(home, '.nvm'), 'versions/node'), 'bin'],
+		...[fnm].flat().map(folder => [path.join(folder, 'node-versions'), 'installation/bin']),
+		[path.join(env.MISE_DATA_DIR ?? path.join(home, '.local/share/mise'), 'installs/node'), 'bin'],
+		[path.join(env.ASDF_DATA_DIR ?? path.join(home, '.asdf'), 'installs/nodejs'), 'bin'],
+		[path.join(env.VOLTA_HOME ?? path.join(home, '.volta'), 'tools/image/node'), 'bin'],
+	]
+	const managed = places.flatMap(([folder, below]) =>
+		listed(folder).map(version => ({ version, bin: path.join(folder, version, below) })),
+	)
+	// Homebrew names a versioned Node node@24, in its opt folder.
+	const brewed = ['/opt/homebrew/opt', '/usr/local/opt'].flatMap(folder =>
+		listed(folder)
+			.filter(name => /^node@\d+$/.test(name))
+			.map(name => ({ version: name.slice('node@'.length), bin: path.join(folder, name, 'bin') })),
+	)
+	return [...managed, ...brewed]
+}
+
+function listed(folder) {
+	return existsSync(folder) ? readdirSync(folder) : []
 }
 
 function majorOf(version) {

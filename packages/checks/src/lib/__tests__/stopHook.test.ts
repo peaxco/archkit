@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process'
-import { chmodSync, mkdirSync, utimesSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, utimesSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 
 import { expect, it } from 'vitest'
@@ -34,8 +35,32 @@ it('sends Claude back with the findings, also from a folder inside the project',
 	expect(stop(path.join(projectWith(FAILING), 'src'))).toEqual(answer)
 })
 
-it('sends Claude back only once', () => {
-	expect(stop(projectWith(FAILING), { stop_hook_active: true })).toBe('silent')
+it('sends Claude back only once, and then tells the person that the checks still fail', () => {
+	const answer = { systemMessage: expect.stringContaining('still fails') }
+	expect(stop(projectWith(FAILING), { stop_hook_active: true })).toEqual(answer)
+	expect(stop(projectWith('exit 0'), { stop_hook_active: true })).toBe('silent')
+})
+
+it('goes by the exit code, not by the words of the report, and lets archkit skip a project that passed', () => {
+	const answer = { decision: 'block', reason: expect.stringContaining('verify --fast --if-changed') }
+	expect(stop(projectWith('echo "$@"; exit 1'))).toEqual(answer)
+})
+
+it('tells the person, not Claude, when archkit crashes', () => {
+	const answer = { systemMessage: expect.stringContaining('This is a bug in archkit') }
+	expect(stop(projectWith('echo "This is a bug in archkit"; exit 3'))).toEqual(answer)
+})
+
+it('keeps what it remembers in one folder, and deletes what is older than a week', () => {
+	const memory = path.join(os.tmpdir(), 'archkit-hook')
+	mkdirSync(memory, { recursive: true })
+	const old = path.join(memory, `old-${process.pid}`)
+	writeFileSync(old, '')
+	utimesSync(old, new Date('2020-01-01'), new Date('2020-01-01'))
+	const root = projectWith(FAILING)
+	ask(root)
+	expect(existsSync(old)).toBe(false)
+	expect(existsSync(path.join(memory, path.basename(root)))).toBe(true)
 })
 
 it('is silent when everything passes', () => {

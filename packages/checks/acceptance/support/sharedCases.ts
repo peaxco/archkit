@@ -184,7 +184,7 @@ export const SHARED: readonly BrokenCase[] = [
 	{
 		name: 'a commit hook that ignores failures',
 		files: { '.husky/pre-commit': 'yarn archkit verify --fast || true\n' },
-		expected: ['setup/config'],
+		expected: ['setup/gate-missing'],
 	},
 	unused(
 		'a folder that is not part of the structure',
