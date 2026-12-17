@@ -2,3 +2,4 @@
 dist
 drizzle
 **/generated
+packages/checks/claude

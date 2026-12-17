@@ -22,11 +22,12 @@
 	},
 	"files": [
 		"dist",
+		"claude",
 		"configs",
 		"templates"
 	],
 	"scripts": {
-		"build": "rm -rf dist && tsc -p tsconfig.build.json && chmod +x dist/cli.js",
+		"build": "rm -rf dist && tsc -p tsconfig.build.json && chmod +x dist/cli.js && sh scripts/copyClaude.sh",
 		"prepack": "yarn build",
 		"release": "sh scripts/release.sh",
 		"typecheck": "tsc -p .",
