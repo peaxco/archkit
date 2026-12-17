@@ -93,5 +93,7 @@ Run `yarn install` in each new git worktree. Until then no commit hook runs ther
 Docker for screenshots, and `gitleaks` (`brew install gitleaks`). Without them those checks are skipped locally; in CI a missing
 tool is a failure.
 
-`gitleaks` reads every commit, also old ones. A real secret in there must be replaced at its provider: deleting the line doesn't help.
+`gitleaks` reads every commit, also old ones, on branches, tags and remote branches: what can be pushed. Refs a tool keeps for
+itself and never pushes, such as an orchestrator's checkpoints, are left out. A real secret in there must be replaced at its
+provider: deleting the line doesn't help.
 For a false alarm, add its fingerprint to `.gitleaksignore`, with a comment that says why.

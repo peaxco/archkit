@@ -201,9 +201,18 @@ export const TOOLS: readonly Tool[] = [
 	{
 		...DEFAULTS,
 		// Every commit, because a secret that was deleted again is still in the history. Scanning the folder instead
-		// would also read ignored files, such as a real .env.
+		// would also read ignored files, such as a real .env. Only what can be pushed: branches, tags and remote branches.
+		// gitleaks' own default is every ref, which takes in refs tools keep for themselves and never push, such as
+		// an orchestrator's checkpoints of a worktree, and fails on a secret that already left every branch.
 		check: 'secrets',
 		...GITLEAKS,
-		args: ['git', '--no-banner', '--redact', '--verbose', '.'],
+		args: [
+			'git',
+			'--log-opts=--full-history --branches --tags --remotes',
+			'--no-banner',
+			'--redact',
+			'--verbose',
+			'.',
+		],
 	},
 ]
