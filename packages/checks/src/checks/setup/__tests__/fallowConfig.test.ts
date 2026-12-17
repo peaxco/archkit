@@ -147,6 +147,12 @@ it('reads every rule for the same zone', () => {
 	expect(messages(withRules(rules))).toEqual(['Domains are not isolated by default.'])
 })
 
+it('accepts scripts left outside every zone, also as written by older templates', () => {
+	const config = template('backend')
+	const boundaries = { ...config.boundaries, coverage: { requireAllFiles: true, allowUnmatched: ['scripts/*'] } }
+	expect(messages({ ...config, boundaries })).toEqual([])
+})
+
 it('refuses to leave files outside every zone', () => {
 	const config = template('backend')
 	const boundaries = { ...config.boundaries, coverage: { requireAllFiles: true, allowUnmatched: ['src/**'] } }

@@ -15,6 +15,6 @@
 			{ "name": "shared", "patterns": ["src/*/**", "src/env.ts"] }
 		],
 		"rules": [{ "from": "domains", "allow": ["shared", "testing"] }, { "from": "shared", "allow": ["testing"] }],
-		"coverage": { "requireAllFiles": true, "allowUnmatched": ["*.config.*", "index.html", "scripts/*"] }
+		"coverage": { "requireAllFiles": true, "allowUnmatched": ["*.config.*", "index.html", "scripts/**"] }
 	}
 }

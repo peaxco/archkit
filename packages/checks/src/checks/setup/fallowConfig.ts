@@ -56,8 +56,11 @@ const OWN_SETTINGS = new Set([
 	'overrides',
 	'rules',
 ])
-/** Tooling around the app: configs, the page Vite starts from, and scripts such as the one for screenshots. */
-const OUTSIDE_ZONES = new Set(['*.config.*', 'index.html', 'scripts/*'])
+/**
+ * Tooling around the app: configs, the page Vite starts from, and scripts such as the one for screenshots, in
+ * folders of their own too. "scripts/*" is what archkit 0.2.3 and older wrote.
+ */
+const OUTSIDE_ZONES = new Set(['*.config.*', 'index.html', 'scripts/*', 'scripts/**'])
 
 /** Code that is started or used from outside. Any other pattern would make fallow take unused code for used. */
 const ENTRY_PATTERNS = new Set(['src/**/__tests__/*.e2e.ts', 'src/domains/*/{schemas,errors}/*.ts'])
