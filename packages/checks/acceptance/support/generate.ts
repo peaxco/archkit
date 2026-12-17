@@ -48,7 +48,6 @@ export function removeGenerated(): void {
 	generated.clear()
 }
 
-/** Puts the example code of this repository into a generated project. */
 /** The example in examples/<kind>, copied onto the kind of project it was written for. */
 export function exampleProject(kind: 'backend' | 'frontend'): string {
 	const root = generate(kind === 'backend' ? '--backend --database' : '--frontend')
@@ -62,6 +61,14 @@ function addExample(root: string, kind: 'backend' | 'frontend'): void {
 	}
 	cpSync(path.join(EXAMPLES, kind), root, { recursive: true })
 	commit(root, 'feat(example): add the example')
+}
+
+/** A project made by an eval's own script, in a fresh folder, as the eval runner would. */
+export function scaffold(script: string): string {
+	const root = mkdtempSync(path.join(tmpdir(), 'archkit-eval-'))
+	generated.add(root)
+	run(root, 'bash', [script])
+	return root
 }
 
 export type DomainKind = 'backend' | 'backend-database' | 'frontend'
