@@ -85,7 +85,7 @@ export function init({ root, name, layout }: { root: string; name: string; layou
 	if (existsSync(path.join(root, 'src'))) {
 		return refused('There is already a src folder here. init only starts new projects.')
 	}
-	const plan = inlineConfigs(planProject(layout, name), folder => partsIn(layout, folder))
+	const plan = expectedFiles(layout, name)
 	const existing = conflicts(root, plan)
 	if (existing.length > 0) {
 		return refused(
@@ -93,6 +93,11 @@ export function init({ root, name, layout }: { root: string; name: string; layou
 		)
 	}
 	return { status: 'created', files: writeFiles(root, plan).length }
+}
+
+/** Every file init writes for this layout, with archkit's configs written out. sync compares a project with it. */
+export function expectedFiles(layout: Layout, name: string): FilePlan {
+	return inlineConfigs(planProject(layout, name), folder => partsIn(layout, folder))
 }
 
 /** The parts of archkit's configs that a folder's configs get: its own app's, or every app's at the repository root. */

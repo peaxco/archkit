@@ -137,13 +137,18 @@ export function absentFrom(expected: unknown, actual: unknown, at = ''): Absent[
 	)
 }
 
+/** Said after a fix that archkit sync makes by itself. */
+export function orSync(fix: string): string {
+	return `${fix} Or run yarn archkit sync, which does it for every config.`
+}
+
 /** One way to say what is missing, for every config. */
 export function describeAbsent({ path: at, value, kind }: Absent, source: string): { message: string; fix: string } {
 	const text = JSON.stringify(value)
 	const shown = text.length > 80 ? `the value in node_modules/@peax/archkit/${source}` : text
 	return kind === 'add'
-		? { message: `"${at}" lacks an item of archkit's settings.`, fix: `Add ${shown} to "${at}".` }
-		: { message: `"${at}" is not archkit's setting.`, fix: `Set "${at}" to ${shown}.` }
+		? { message: `"${at}" lacks an item of archkit's settings.`, fix: orSync(`Add ${shown} to "${at}".`) }
+		: { message: `"${at}" is not archkit's setting.`, fix: orSync(`Set "${at}" to ${shown}.`) }
 }
 
 /**
