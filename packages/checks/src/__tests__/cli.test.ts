@@ -25,6 +25,13 @@ it('exits with 2 for a command it does not know', () => {
 	expect(archkit(createFolder({}), 'deploy')).toMatchObject({ status: 2, stderr: expect.stringContaining('deploy') })
 })
 
+it('exits with 2, and the help, for a flag it does not know', () => {
+	expect(archkit(createFolder({}), 'verify', '--onyl', 'layers')).toMatchObject({
+		status: 2,
+		stderr: expect.stringContaining("Unknown option '--onyl'"),
+	})
+})
+
 it('refuses --only with a check it does not know, and names the ones there are', () => {
 	const result = archkit(createFolder({ 'archkit.json': '{"kind":"frontend"}' }), 'verify', '--only', 'lint')
 	expect(result).toMatchObject({

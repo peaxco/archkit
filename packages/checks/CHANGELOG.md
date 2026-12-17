@@ -18,18 +18,21 @@ here: CI fails without one.
 - `layers/dynamic-import-path`: an `import()` whose path is built while the code runs.
 - `layers/route-try-catch`: a `try` in a backend route.
 - A check that throws is reported as `crashed`, the other checks still run, and `verify` exits with 3.
-- Tools that run too long are stopped and reported as `<check>/timed-out`: 5 minutes for the fast checks, 15 for others.
-- archkit says which Node it needs, and exits with 2, when started by an older one.
+- Tools that run too long are stopped, with every process they started, and reported as `<check>/timed-out`: 5 minutes
+  for the fast checks, 15 for others.
+- archkit says which Node it needs, and exits with 2, when started by an older one. A flag it doesn't know also exits
+  with 2.
 
 ### Changed
 
 - `--json` prints `{ schemaVersion: 1, archkit, stage, durationMs, projects }` instead of the bare list of projects.
 - The setup check's findings have their own rule ids, such as `setup/gate-missing` and `setup/node-version`, in place of
   `setup/config`.
-- Copies of archkit's commitlint and Prettier configs that differ from archkit's are reported.
+- Copies of archkit's commitlint and Prettier configs that differ from archkit's are reported. Line endings don't count.
 - The Claude plugin carries the package's version.
-- The stop hook decides by exit code, tells the person when the checks still fail after Claude's fix, and finds Node in
-  fnm, mise, asdf, Volta and Homebrew.
+- The stop hook sends Claude back only when the checks report findings, tells the person when they still fail after
+  Claude's fix, works with archkit versions older than the plugin, and finds Node in fnm, mise, asdf, Volta and Homebrew.
+- In `--ci`, the summary line counts a skip that fails the run as failed.
 
 ## 0.2.5 - 2026-12-17
 

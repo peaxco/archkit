@@ -180,8 +180,8 @@ results, findings and the time each check took. A change that breaks readers of 
 
 When Claude stops after changing files, the plugin's hook runs `verify --fast --if-changed`. Findings send Claude back
 to fix them, once; if the checks still fail after that, you are told. A config archkit can't read, or a crash, is told
-to you and not to Claude. The hook finds a Node that is new enough in nvm, fnm, mise, asdf, Volta or Homebrew when
-Claude's own is older.
+to you and not to Claude. A project on an archkit older than the plugin is checked without `--if-changed`. The hook
+finds a Node that is new enough in nvm, fnm, mise, asdf, Volta or Homebrew when Claude's own is older.
 
 ## Upgrading
 
@@ -195,13 +195,13 @@ yarn install && yarn archkit verify
 
 sync writes what `init` would write today, as far as archkit owns it:
 
-| Files                                                          | What sync does                                                                                                  |
-| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `biome-plugins/*`, `.prettierrc.json`, `commitlint.config.mjs` | Replaces them with archkit's                                                                                    |
-| `biome.json`, `.fallowrc.json`, every `tsconfig.json`          | Puts archkit's settings back. Settings the project added stay                                                   |
-| `.gitignore`, `.prettierignore`                                | Adds archkit's lines that are missing                                                                           |
-| `package.json`                                                 | Raises a tool below the version archkit was tested with                                                         |
-| `.husky/*`, `.github/workflows/verify.yml`                     | Adds them when missing. Shows how a changed one differs from archkit's, and replaces it only with `--overwrite` |
+| Files                                                          | What sync does                                                                                                    |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `biome-plugins/*`, `.prettierrc.json`, `commitlint.config.mjs` | Replaces them with archkit's                                                                                      |
+| `biome.json`, `.fallowrc.json`, every `tsconfig.json`          | Puts archkit's settings back. Settings the project added stay. A file with comments is kept, with a diff to apply |
+| `.gitignore`, `.prettierignore`                                | Adds archkit's lines that are missing                                                                             |
+| `package.json`                                                 | Raises a tool below the version archkit was tested with                                                           |
+| `.husky/*`, `.github/workflows/verify.yml`                     | Adds them when missing. Shows how a changed one differs from archkit's, and replaces it only with `--overwrite`   |
 
 It never touches `src/`. A finding that sync fixes says so.
 

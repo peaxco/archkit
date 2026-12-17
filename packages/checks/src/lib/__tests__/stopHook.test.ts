@@ -41,9 +41,27 @@ it('sends Claude back only once, and then tells the person that the checks still
 	expect(stop(projectWith('exit 0'), { stop_hook_active: true })).toBe('silent')
 })
 
-it('goes by the exit code, not by the words of the report, and lets archkit skip a project that passed', () => {
+it('lets archkit skip a project that passed', () => {
 	const answer = { decision: 'block', reason: expect.stringContaining('verify --fast --if-changed') }
-	expect(stop(projectWith('echo "$@"; exit 1'))).toEqual(answer)
+	expect(stop(projectWith('echo ".  FAILED  layers $*"; exit 1'))).toEqual(answer)
+})
+
+it('runs an archkit that is older than the plugin without the flag it lacks', () => {
+	const old = [
+		'case "$*" in',
+		`  *--if-changed*) echo "TypeError [ERR_PARSE_ARGS_UNKNOWN_OPTION]: Unknown option '--if-changed'" >&2; exit 1;;`,
+		'esac',
+		'echo "FAILED layers $*"; exit 1',
+	].join('\n')
+	expect(stop(projectWith(old))).toEqual({
+		decision: 'block',
+		reason: expect.stringMatching(/FAILED layers verify --fast\n/),
+	})
+})
+
+it('tells the person, not Claude, when archkit fails without a report', () => {
+	const answer = { systemMessage: expect.stringContaining('Cannot find module') }
+	expect(stop(projectWith('echo "Error: Cannot find module zod" >&2; exit 1'))).toEqual(answer)
 })
 
 it('tells the person, not Claude, when archkit crashes', () => {

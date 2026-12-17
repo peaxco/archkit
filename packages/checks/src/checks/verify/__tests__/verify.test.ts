@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest'
 
 import { ConfigError } from '../../../lib/config.ts'
 import { createProject } from '../../../testing/createProject.ts'
-import { verify } from '../verify.ts'
+import { FAST_CHECK_NAMES, verify } from '../verify.ts'
 
 const fails = vi.hoisted((): { with: Error | null } => ({ with: null }))
 
@@ -45,4 +45,9 @@ it('runs only the checks it is asked for, from either stage, and times each', ()
 	const only = { stage: 'fast', only: new Set(['layers']) } as const
 	const [report] = verify(createProject({ kind: 'frontend' }, PROJECT).root, only, () => {})
 	expect(report?.results).toEqual([{ status: 'passed', check: 'layers', durationMs: expect.any(Number) }])
+})
+
+it('knows which checks are fast, so a full run that fails only in a slow one still counts as a fast pass', () => {
+	expect(FAST_CHECK_NAMES).toContain('layers')
+	expect(FAST_CHECK_NAMES).not.toContain('mutation')
 })

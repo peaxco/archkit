@@ -15,6 +15,14 @@ it('knows the user of a session', async () => {
 	expect(await identifyCaller(services, session.id)).toEqual({ kind: 'user', userId: ID })
 })
 
+it('knows nobody for a session that has expired', async () => {
+	const services = await createTestServices()
+	await services.db.execute(`insert into "user" (id, email) values ('${ID}', 'ada@example.com')`)
+	const session = await startSession(services, ID)
+	await services.db.execute(`update session set expires_at = now() - interval '1 second' where id = '${session.id}'`)
+	expect(await identifyCaller(services, session.id)).toBeNull()
+})
+
 it.each([
 	['a session that ended', ID],
 	['something that is no session ID', "' or 1=1 --"],
