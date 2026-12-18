@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: init-new-api
+expected_outcome: |
+    A new project made with npx -y -p @peax/archkit archkit init --backend --database (runtime node), installed, with
+    yarn archkit verify run, and a short answer about what was made and what comes next.
+context:
+    scaffold_script: create-project.sh

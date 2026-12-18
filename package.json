@@ -18,6 +18,7 @@
 		"test": "yarn workspace @peax/archkit test",
 		"test:acceptance": "yarn workspace @peax/archkit test:acceptance",
 		"test:acceptance:quick": "yarn workspace @peax/archkit test:acceptance:quick",
+		"evals": "sh evals/run.sh",
 		"fallow": "fallow"
 	},
 	"lint-staged": {

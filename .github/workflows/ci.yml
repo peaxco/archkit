@@ -27,3 +27,11 @@ jobs:
             - run: yarn fallow --format compact --quiet --fail-on-issues
             - run: yarn test
             - run: yarn build
+
+            - name: A raised version has a changelog entry
+              if: github.event_name == 'pull_request'
+              run: |
+                  git fetch --depth=1 origin "$BASE"
+                  sh packages/checks/scripts/checkChangelog.sh "origin/$BASE"
+              env:
+                  BASE: ${{ github.base_ref }}

@@ -39,3 +39,21 @@ it('stops a command that takes longer than it may, and says so', () => {
 	expect(result).toMatchObject({ status: 'finished', timedOut: true, output: expect.stringContaining('was stopped') })
 	expect(result).not.toMatchObject({ exitCode: 0 })
 })
+
+it('also stops what the command started, which would hold its output open', () => {
+	const result = run(createFolder({}), 'sh', ['-c', 'sleep 30 & echo $!; wait'], {}, 300)
+	expect(result).toMatchObject({ timedOut: true, output: expect.stringContaining('was stopped') })
+	const started = Number(result.status === 'finished' ? result.stdout : '')
+	expect(() => process.kill(started, 0)).toThrow(expect.objectContaining({ code: 'ESRCH' }))
+})
+
+it('runs a command under a time limit as it would run without one', () => {
+	const root = createFolder({})
+	expect(run(root, 'sh', ['-c', 'echo out; echo err >&2; exit 3'], {}, 5000)).toMatchObject({
+		exitCode: 3,
+		stdout: 'out\n',
+		output: 'out\nerr\n',
+		timedOut: false,
+	})
+	expect(run(root, 'no-such-tool', [], {}, 5000)).toEqual({ status: 'missing', command: 'no-such-tool' })
+})

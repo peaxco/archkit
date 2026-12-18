@@ -6,7 +6,7 @@ import { describeTests } from './checks/testFacts/describeTests.ts'
 import { survivorFacts } from './checks/testFacts/survivorFacts.ts'
 import { listTests, testFacts } from './checks/testFacts/testFacts.ts'
 import { countVerdicts } from './checks/testFacts/verdicts.ts'
-import { CHECK_NAMES, verify } from './checks/verify/verify.ts'
+import { CHECK_NAMES, FAST_CHECK_NAMES, verify } from './checks/verify/verify.ts'
 import { INIT_OPTIONS, init, layoutOf } from './commands/init.ts'
 import { copySkills, describeSkills } from './commands/skills.ts'
 import { describeSync, sync } from './commands/sync.ts'
@@ -33,21 +33,33 @@ const HELP = `archkit <command>
   skills [--check]                  Copy archkit's skills into .claude, for agents that load no plugins
 `
 
-const { values, positionals } = parseArgs({
-	allowPositionals: true,
-	options: {
-		fast: { type: 'boolean', default: false },
-		json: { type: 'boolean', default: false },
-		ci: { type: 'boolean', default: process.env['CI'] === 'true' },
-		name: { type: 'string', default: path.basename(process.cwd()) },
-		...INIT_OPTIONS,
-		help: { type: 'boolean', short: 'h', default: false },
-		check: { type: 'boolean', default: false },
-		overwrite: { type: 'boolean', default: false },
-		only: { type: 'string' },
-		'if-changed': { type: 'boolean', default: false },
-	},
-})
+/** A flag archkit doesn't know is a mistake in the command, so it exits with 2, not with the 1 of findings. */
+function readArguments() {
+	try {
+		return parseArgs({ allowPositionals: true, options: OPTIONS })
+	} catch (error) {
+		if (error instanceof TypeError && 'code' in error && String(error.code).startsWith('ERR_PARSE_ARGS_')) {
+			console.error(`${error.message}\n\n${HELP}`)
+			process.exit(2)
+		}
+		throw error
+	}
+}
+
+const OPTIONS = {
+	fast: { type: 'boolean', default: false },
+	json: { type: 'boolean', default: false },
+	ci: { type: 'boolean', default: process.env['CI'] === 'true' },
+	name: { type: 'string', default: path.basename(process.cwd()) },
+	...INIT_OPTIONS,
+	help: { type: 'boolean', short: 'h', default: false },
+	check: { type: 'boolean', default: false },
+	overwrite: { type: 'boolean', default: false },
+	only: { type: 'string' },
+	'if-changed': { type: 'boolean', default: false },
+} as const
+
+const { values, positionals } = readArguments()
 
 function start(kind: string | undefined): number {
 	if (kind !== undefined) {
@@ -162,7 +174,9 @@ function verifyAll(): number {
 	const results = runAndReport(root, only)
 	const passed = !results.some(result => isFailure(result, strictness()))
 	if (isWhole) {
-		rememberPass(root, before, passed)
+		// A full run that fails only in a slow check, such as mutation, still passed the fast checks.
+		const fast = results.filter(result => FAST_CHECK_NAMES.has(result.check))
+		rememberPass(root, before, !fast.some(result => isFailure(result, strictness())))
 	}
 	return results.some(result => result.status === 'crashed') ? CRASHED : Number(!passed)
 }

@@ -32,7 +32,9 @@ such as `highlight: 'none' | 'highlighted'`, and say so in one line. Keep the bo
 it into a union where you parse it.
 
 A boolean is right for a fact that can only be yes or no: `isGreaterThanZero(n)`, a local `const isLast = ...`. Biome reports
-such fields in types, Zod schemas and Drizzle tables. Locals and function results are yours to judge.
+boolean fields in types, Zod schemas and Drizzle tables when their name starts like a question (`is`, `has`, `can`,
+`should`, `was`, `show`, `enable`...). A boolean named otherwise, such as `active: boolean`, and locals and function results
+are yours to judge.
 
 ## Handle every member
 

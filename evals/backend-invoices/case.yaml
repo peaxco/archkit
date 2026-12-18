@@ -1,6 +1,8 @@
 schema_version: "1.1"
 name: backend-invoices
 expected_outcome: |
-    See the graders.
+    An invoice domain with a status union (draft, sent, paid), actions that check the caller first, sending that saves
+    the email as a job in the same transaction, a highlight union instead of isHighlighted with a one-line reason, and tests.
+    yarn archkit verify passes, and the answer names the skipped checks and the open email provider.
 context:
     scaffold_script: create-project.sh

@@ -29,6 +29,13 @@
       "when": 1797279545283,
       "tag": "0003_job_attempts",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797549132608,
+      "tag": "0004_session_expiry",
+      "breakpoints": true
     }
   ]
 }

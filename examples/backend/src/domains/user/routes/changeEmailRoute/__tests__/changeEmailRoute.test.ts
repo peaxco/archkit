@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 
 import { createTestApp } from '@/testing/createTestApp.ts'
+import { signIn } from '@/testing/signIn.ts'
 
 import { userTable } from '../../../models/userTable.ts'
 
@@ -9,7 +10,7 @@ const ID = 'b3f1c8e2-5d7a-4c1e-9a6b-2f8d0e4c7a11'
 const put = async (email: string) => {
 	const { app, services } = await createTestApp()
 	await services.db.insert(userTable).values({ id: ID, email: 'old@example.com', status: 'active' })
-	const headers = { 'Content-Type': 'application/json' }
+	const headers = await signIn(services, ID)
 	return app.request(`/user/${ID}/email`, { method: 'PUT', headers, body: JSON.stringify({ email }) })
 }
 

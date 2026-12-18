@@ -1,6 +1,8 @@
 # Tools and checks
 
-`yarn archkit verify` runs everything. `--fast` leaves out tests, browsers and mutation testing, and takes seconds.
+`yarn archkit verify` runs everything. `--fast` leaves out tests, browsers and mutation testing: a second or two for a small
+app, longer as it grows, because it reads every file. `--fast --if-changed` does nothing when no file changed since the fast
+checks last passed. Each check says how long it took.
 
 | Command                      | Use it when                                           |
 | ---------------------------- | ----------------------------------------------------- |
@@ -30,6 +32,12 @@ branches the one below.
 | Look for code that no test reaches           | `yarn fallow health --coverage-gaps`                    | Files and exports that no test imports                        |
 
 Never run `yarn fallow fix`: it deletes code that looks unused, and deleting is a decision for a person or a review.
+
+## Starting a project
+
+`npx -y -p @peax/archkit archkit init --backend` (or `--frontend`, or `--monorepo`). Use npx, not `yarn dlx`: Yarn refuses a
+release younger than a day, and older Yarn can't install TypeScript 7. A package called just `archkit` is somebody else's.
+After an upgrade of `@peax/archkit`, `yarn archkit sync` brings archkit's configs, plugins and tool versions up to it.
 
 ## Reviewing a change
 

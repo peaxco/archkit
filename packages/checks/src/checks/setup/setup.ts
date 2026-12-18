@@ -5,6 +5,7 @@ import { z } from 'zod'
 
 import { copiedSkillsVersion, SKILLS_VERSION_FILE } from '../../commands/skills.ts'
 import { toResult } from '../../lib/findings.ts'
+import { isSameText } from '../../lib/lines.ts'
 import { ownVersionNumber, PACKAGE_ROOT } from '../../lib/ownFiles.ts'
 import { parseJson } from '../../lib/parseJson.ts'
 import { run } from '../../lib/run.ts'
@@ -113,7 +114,7 @@ function checkRepo(project: Project): Finding[] {
 		const own = read(root, file)
 		if (!existsSync(path.join(root, file))) {
 			findings.push(finding('missing-file', file, 'It is missing.', orSync('Copy it from the archkit template.')))
-		} else if (own !== readFileSync(path.join(PACKAGE_ROOT, source), 'utf8')) {
+		} else if (!isSameText(own, readFileSync(path.join(PACKAGE_ROOT, source), 'utf8'))) {
 			findings.push(
 				finding(
 					'copy-differs',

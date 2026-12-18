@@ -53,6 +53,20 @@ pino, one JSON object per line. Use `services.log`: it already has the request I
 - Secrets are removed by how their name ends (`password`, `access_token`, `clientSecret`, ...), at any depth, and from the
   addresses in a text. The list is in `isSecretName.ts`; add new endings there. Don't log whole bodies or users.
 
+## Following a request
+
+Each request gets an ID in `createApp`. It is in every line that `services.log` writes during the request, and in the
+`X-Request-Id` header of the answer, so a person who reports an error can give it and you find every line of that request.
+The web app shows it next to an error the person can't fix.
+
+- The caller's ID goes into the logger where the caller is found (see "Permissions" in `SKILL.md`), so a line says who
+  without saying their email or name.
+- A job logs its job ID, and the request ID of the request that saved it if the payload carries one.
+- Tracing, when a project needs it, starts in a middleware that is first in `createApp`, before the request log, and its
+  trace ID goes into the logger as the request ID does. Database and HTTP clients are traced where `createServices` makes
+  them. Actions don't change for it.
+- What a log line can't answer, a metric can: count refusals and given-up jobs rather than reading for them.
+
 ## Runtimes: Node, Cloudflare Workers, Vercel
 
 `@/` means `src/`, from `paths` in `tsconfig.json`. Vite, Vitest and Wrangler read it; Node doesn't, so the Node scripts
