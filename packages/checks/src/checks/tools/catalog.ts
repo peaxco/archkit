@@ -41,9 +41,9 @@ export type Tool = {
 	readonly excused: ((finding: Finding, project: Project) => boolean) | null
 }
 
-const CODE: readonly ProjectKind[] = ['backend', 'frontend', 'contracts']
+export const CODE: readonly ProjectKind[] = ['backend', 'frontend', 'contracts']
 /** A live test is left out of the run, and a run that finds no test fails. */
-const UNIT_TEST = /(?<!\.live)\.test\.tsx?$/
+export const UNIT_TEST = /(?<!\.live)\.test\.tsx?$/
 const DEFAULTS = {
 	stage: 'full',
 	parse: null,
@@ -81,9 +81,6 @@ const isOnlyList = ({ rule, file }: Finding, { root }: Project) =>
 
 const isExcused = (finding: Finding, project: Project) =>
 	waitsForDomain(finding, project) || isOnlyList(finding, project)
-
-/** fallow 3.57 can't read back its own mutation cache: every second run would fail. */
-export const MUTATION = ['mutation', '--allow-dirty', '--no-cache', '--time-budget', '10m', '--quiet'] as const
 
 /**
  * On the command line, so a project can't turn them down in its own config. A change fails that removes, skips or empties a
@@ -185,16 +182,6 @@ export const TOOLS: readonly Tool[] = [
 		needs: UNIT_TEST,
 		// With Node's coverage on, so that the coverage check needn't run them again.
 		runWith: runUnitTests,
-	},
-	{
-		...DEFAULTS,
-		check: 'mutation',
-		scope: CODE,
-		command: 'fallow',
-		args: MUTATION,
-		emptyRun: /Minimum score \d+%: not measured/,
-		needs: UNIT_TEST,
-		compares: 'base',
 	},
 	{
 		...DEFAULTS,
