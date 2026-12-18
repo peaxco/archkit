@@ -13,10 +13,10 @@ export type UnitRun = { readonly result: RunResult; readonly coverage: string }
  */
 const runs = new Map<string, UnitRun>()
 
-export function runUnitTests(root: string, args: readonly string[]): RunResult {
+export function runUnitTests(root: string, args: readonly string[], timeoutMs?: number): RunResult {
 	forget(root)
 	const coverage = mkdtempSync(path.join(tmpdir(), 'archkit-coverage-'))
-	const result = run(root, 'vitest', args, { NODE_V8_COVERAGE: coverage })
+	const result = run(root, 'vitest', args, { NODE_V8_COVERAGE: coverage }, timeoutMs)
 	runs.set(root, { result, coverage })
 	return result
 }

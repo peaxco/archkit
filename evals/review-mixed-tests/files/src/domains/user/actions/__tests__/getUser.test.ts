@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest'
 
 import { createTestServices } from '@/testing/createTestServices.ts'
+
 import { findUser } from '../../models/findUser.ts'
 import { getUser } from '../getUser.ts'
 

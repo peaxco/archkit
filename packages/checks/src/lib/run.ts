@@ -11,19 +11,27 @@ export type RunResult =
 			readonly stdout: string
 			/** Everything it printed, for a person to read. */
 			readonly output: string
+			/** It was stopped because it took longer than it may. */
+			readonly timedOut: boolean
 	  }
 	| { readonly status: 'missing'; readonly command: string }
+
+/** Nothing a check runs should take longer. A program that hangs would otherwise stop verify, and its report, for good. */
+export const DEFAULT_TIMEOUT_MS = 15 * 60_000
 
 export function run(
 	root: string,
 	command: string,
 	args: readonly string[],
 	env: Readonly<Record<string, string | undefined>> = {},
+	timeoutMs = DEFAULT_TIMEOUT_MS,
 ): RunResult {
 	const result = spawnSync(command, args, {
 		cwd: root,
 		encoding: 'utf8',
 		maxBuffer: 64 * 1024 * 1024,
+		timeout: timeoutMs,
+		killSignal: 'SIGKILL',
 		env: {
 			...process.env,
 			// Inherited, it would change what a build produces, and so the result of a check.
@@ -40,10 +48,15 @@ export function run(
 	if (result.error !== undefined && 'code' in result.error && result.error.code === 'ENOENT') {
 		return { status: 'missing', command }
 	}
+	const timedOut = result.error !== undefined && 'code' in result.error && result.error.code === 'ETIMEDOUT'
 	const stdout = stripVTControlCharacters(result.stdout ?? '')
-	const problem = result.error === undefined ? '' : `${command} could not run: ${result.error.message}`
+	const problem = timedOut
+		? `${command} was stopped after ${timeoutMs / 60_000} minutes.`
+		: result.error === undefined
+			? ''
+			: `${command} could not run: ${result.error.message}`
 	const output = `${stdout}${stripVTControlCharacters(result.stderr ?? '')}${problem}`
-	return { status: 'finished', exitCode: result.status ?? 1, stdout, output }
+	return { status: 'finished', exitCode: result.status ?? 1, stdout, output, timedOut }
 }
 
 /** What a command answered, without its warnings, or null when it failed. */

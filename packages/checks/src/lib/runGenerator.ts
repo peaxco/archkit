@@ -18,10 +18,20 @@ export function forTerminal(command: string): string {
 	return /^yarn\b/.test(command) ? command : `yarn ${command}`
 }
 
+/** A generator that waits for an answer nobody gives would otherwise stop verify for good. */
+const GENERATOR_TIMEOUT_MS = 10 * 60_000
+
 export function runGenerator(root: string, command: string): GeneratorResult {
-	const result = run(root, 'sh', ['-c', command])
+	const result = run(root, 'sh', ['-c', command], {}, GENERATOR_TIMEOUT_MS)
 	if (result.status === 'missing') {
 		return { status: 'failed', reason: 'sh is missing', fix: 'Install it.' }
+	}
+	if (result.timedOut) {
+		return {
+			status: 'failed',
+			reason: `it was stopped after ${GENERATOR_TIMEOUT_MS / 60_000} minutes`,
+			fix: `Run "${forTerminal(command)}" in a terminal and see where it waits.`,
+		}
 	}
 	const { output, exitCode } = result
 	if (QUESTION.test(output)) {

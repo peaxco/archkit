@@ -31,6 +31,8 @@ export type ParsedFile = {
 	readonly exports: readonly ExportedName[]
 	/** export * from: the module, for values that nobody named. export type * is left out. */
 	readonly exportsAll: readonly { readonly from: string; readonly line: number }[]
+	/** Lines of import() calls whose path is built while the code runs, so no rule can say what they import. */
+	readonly computedImports: readonly number[]
 	/** Without the slashes and stars around them. */
 	readonly comments: readonly { readonly text: string; readonly line: number }[]
 	readonly lineAt: (offset: number) => number
@@ -45,7 +47,8 @@ type Module = ReturnType<typeof parseSync>['module']
 function parseSource(file: string, source: string): ParsedFile {
 	const { program, module, comments } = parseSync(file, source)
 	const lineAt = (offset: number) => source.slice(0, offset).split('\n').length
-	const imports = [...staticImports(module), ...reExports(module), ...dynamicImports(module, source)].map(
+	const dynamic = dynamicImports(module, source)
+	const imports = [...staticImports(module), ...reExports(module), ...dynamic.known].map(
 		({ start, ...imported }) => ({ ...imported, line: lineAt(start) }),
 	)
 	return {
@@ -55,6 +58,7 @@ function parseSource(file: string, source: string): ParsedFile {
 		imports,
 		exports: exportedNames(module, lineAt),
 		exportsAll: allExported(module, lineAt),
+		computedImports: dynamic.computed.map(lineAt),
 		comments: comments.map(({ value, start }) => ({ text: value, line: lineAt(start) })),
 		lineAt,
 	}
@@ -108,11 +112,23 @@ function allExported(module: Module, lineAt: (offset: number) => number): Parsed
 	)
 }
 
-function dynamicImports(module: Module, source: string): Located[] {
-	return module.dynamicImports.flatMap(({ start, end }) => {
-		const specifier = /['"]([^'"]+)['"]/.exec(source.slice(start, end))?.[1]
-		return specifier === undefined ? [] : [{ specifier, kind: 'value', start }]
-	})
+/** A quoted path, or one in backquotes without anything put into it. */
+const FIXED_PATH = /^(?:'([^'\\]*)'|"([^"\\]*)"|`([^`\\$]*)`)$/
+
+/** import() of a path written out is checked like any import. One built while the code runs can't be. */
+function dynamicImports(module: Module, source: string): { known: Located[]; computed: number[] } {
+	const known: Located[] = []
+	const computed: number[] = []
+	for (const { start, moduleRequest } of module.dynamicImports) {
+		const match = FIXED_PATH.exec(source.slice(moduleRequest.start, moduleRequest.end).trim())
+		const specifier = match?.[1] ?? match?.[2] ?? match?.[3]
+		if (specifier === undefined) {
+			computed.push(start)
+		} else {
+			known.push({ specifier, kind: 'value', start })
+		}
+	}
+	return { known, computed }
 }
 
 /** Calls visit for every node under root, parents first. Goes into a node only when enters allows it. */

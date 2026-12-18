@@ -17,6 +17,7 @@
 		"typecheck": "yarn workspaces foreach -Av run typecheck",
 		"test": "yarn workspace @peax/archkit test",
 		"test:acceptance": "yarn workspace @peax/archkit test:acceptance",
+		"test:acceptance:quick": "yarn workspace @peax/archkit test:acceptance:quick",
 		"fallow": "fallow"
 	},
 	"lint-staged": {

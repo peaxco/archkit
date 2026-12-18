@@ -1,0 +1,29 @@
+# The quick checks, on every pull request and on main. The slow ones are in fixtures.yml and acceptance.yml.
+name: CI
+
+on:
+    pull_request:
+    push:
+        branches: [main]
+
+concurrency:
+    group: ci-${{ github.ref }}
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+
+jobs:
+    check:
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        steps:
+            - uses: actions/checkout@v4
+
+            - uses: ./.github/actions/setup
+
+            - run: yarn lint
+            - run: yarn typecheck
+            - run: yarn fallow --format compact --quiet --fail-on-issues
+            - run: yarn test
+            - run: yarn build

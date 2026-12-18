@@ -4,6 +4,7 @@ import path from 'node:path'
 import { z } from 'zod'
 
 import { hasConfig, loadConfig } from './config.ts'
+import { parseJson } from './parseJson.ts'
 import { partsOf } from './sharedConfigs.ts'
 import type { Project } from './project.ts'
 import type { Part } from './sharedConfigs.ts'
@@ -60,7 +61,12 @@ export function uncheckedWorkspaces({ root, config }: Project): string[] {
 	if (config.kind !== 'monorepo' || !existsSync(manifest)) {
 		return []
 	}
-	const { workspaces } = manifestSchema.parse(JSON.parse(readFileSync(manifest, 'utf8')))
+	// A package.json that can't be read is reported by setup. Here it only means that no workspace can be found.
+	const parsed = manifestSchema.safeParse(parseJson(readFileSync(manifest, 'utf8')))
+	if (!parsed.success) {
+		return []
+	}
+	const { workspaces } = parsed.data
 	const excused = new Set(config.unchecked.map(exemption => exemption.path))
 	return globSync(
 		workspaces.map(pattern => `${pattern.replace(/\/$/, '')}/package.json`),

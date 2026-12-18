@@ -31,7 +31,8 @@
 		"release": "sh scripts/release.sh",
 		"typecheck": "tsc -p .",
 		"test": "vitest run --project unit",
-		"test:acceptance": "yarn build && vitest run --project acceptance"
+		"test:acceptance": "yarn build && vitest run --project acceptance",
+		"test:acceptance:quick": "yarn build && vitest run --project acceptance-quick"
 	},
 	"dependencies": {
 		"oxc-parser": "^0.162.0",

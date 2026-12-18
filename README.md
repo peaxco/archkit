@@ -150,10 +150,21 @@ archkit is installed at the root.
 fallow's audit fails a change that removes, skips or empties a test, or that makes code over a complexity limit more
 complex still; the setup check already refuses a rule or a threshold turned down. A suppression of one line with a reason
 is allowed, a security candidate found safe included, but not `fallow-ignore-file`: it would also hide what the file gains
-later. Any fallow run fails on a file it can't parse.
+later. Any fallow run fails on a file it can't parse. Suppressions are for those third-party tools only: archkit's own
+rules and configs can't be turned off.
 
 A check that can't run is reported as **skipped**, never as passed. In CI, a skip because a tool is missing or git has
-no commit to compare with counts as a failure.
+no commit to compare with counts as a failure. A tool that runs too long is stopped and reported as **timed out**: five
+minutes for the checks a commit waits for, fifteen for the others.
+
+`verify` exits with:
+
+| Code | Meaning                                                                          |
+| ---- | -------------------------------------------------------------------------------- |
+| 0    | Everything passed                                                                |
+| 1    | Something failed: the report says what                                           |
+| 2    | The project can't be read, such as an invalid `archkit.json`, or Node is too old |
+| 3    | A check crashed. That is a bug in archkit: the other checks still report         |
 
 ## Deploying a backend to Vercel
 
@@ -168,17 +179,21 @@ npx -y -p @peax/archkit archkit init --backend --runtime vercel --name my-api
 
 ## Working on archkit
 
-| Command                | What it does                                                           |
-| ---------------------- | ---------------------------------------------------------------------- |
-| `yarn test`            | Unit tests, in seconds                                                 |
-| `yarn test:acceptance` | Generates real projects, then breaks them on purpose. Over ten minutes |
-| `yarn lint`            | Biome and Prettier                                                     |
-| `yarn typecheck`       | TypeScript                                                             |
-| `yarn fallow`          | Unused code, duplication and complexity                                |
-| `yarn build`           | Builds `packages/checks/dist`, which `init` and every project run      |
+| Command                      | What it does                                                           |
+| ---------------------------- | ---------------------------------------------------------------------- |
+| `yarn test`                  | Unit tests, in seconds                                                 |
+| `yarn test:acceptance`       | Generates real projects, then breaks them on purpose. Over ten minutes |
+| `yarn test:acceptance:quick` | The examples and each eval's project at the fast stage. A few minutes  |
+| `yarn lint`                  | Biome and Prettier                                                     |
+| `yarn typecheck`             | TypeScript                                                             |
+| `yarn fallow`                | Unused code, duplication and complexity                                |
+| `yarn build`                 | Builds `packages/checks/dist`, which `init` and every project run      |
 
 Adding a rule? Add a project that breaks it to `packages/checks/acceptance/support/*Cases.ts`, so acceptance proves that
 the rule catches it.
+
+CI runs on every pull request: `ci.yml` the quick checks, `fixtures.yml` the quick acceptance when examples, evals,
+templates or checks changed. The whole acceptance suite runs each night, and on a pull request labelled `acceptance`.
 
 ### Releasing
 
