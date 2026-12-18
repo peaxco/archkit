@@ -13,7 +13,7 @@ type Kind = Exclude<ProjectKind, 'monorepo'>
 
 export function checkCode(parsed: ParsedFile, kind: Kind): Finding[] {
 	const location = locate(parsed.file)
-	const findings = checkEnvironmentImports(parsed)
+	const findings = [...checkEnvironmentImports(parsed), ...checkComputedImports(parsed)]
 	if (location.kind === 'domainRoot' && location.name === 'index.ts') {
 		findings.push(...checkTypesOnly(parsed))
 	}
@@ -34,6 +34,17 @@ function checkEnvironmentImports({ file, imports }: ParsedFile): Finding[] {
 	return imports
 		.filter(({ specifier }) => specifier === ENV_MODULE)
 		.map(({ line }) => ({ ...ENVIRONMENT.text, file, line }))
+}
+
+/** Every import must be one the layer rules can read, or one domain could reach into another unseen. */
+function checkComputedImports({ file, computedImports }: ParsedFile): Finding[] {
+	return computedImports.map(line => ({
+		rule: 'layers/dynamic-import-path',
+		file,
+		line,
+		message: 'This import() builds its path while the code runs, so no check can see what it imports.',
+		fix: "Write the path out, as import('./x.ts'). For a choice between modules, import each by name in a map.",
+	}))
 }
 
 function checkTypesOnly(parsed: ParsedFile): Finding[] {

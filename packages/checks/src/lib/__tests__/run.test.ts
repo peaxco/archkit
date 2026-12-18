@@ -33,3 +33,9 @@ it('says why a command could not start', () => {
 		output: expect.stringContaining('EACCES'),
 	})
 })
+
+it('stops a command that takes longer than it may, and says so', () => {
+	const result = run(createFolder({}), 'sh', ['-c', 'echo waiting; sleep 5'], {}, 200)
+	expect(result).toMatchObject({ status: 'finished', timedOut: true, output: expect.stringContaining('was stopped') })
+	expect(result).not.toMatchObject({ exitCode: 0 })
+})

@@ -192,4 +192,11 @@ export const SHARED: readonly BrokenCase[] = [
 		'export const trim = (text: string) => text.trim()',
 		'structure/unknown-domain-folder',
 	),
+	unused(
+		'an import() whose path is built while the code runs',
+		`${USER}/utils/load.ts`,
+		// Split, so that no linter takes it for a template that lost its backquotes.
+		['export const load = (name: string) => import(`./$', '{name}.ts`)'].join(''),
+		'layers/dynamic-import-path',
+	),
 ]

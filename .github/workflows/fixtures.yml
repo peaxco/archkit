@@ -1,0 +1,34 @@
+# The examples and the evals' projects, made the way a user makes them. Only when something they depend on changed.
+name: Fixtures
+
+on:
+    pull_request:
+        paths:
+            - examples/**
+            - evals/**
+            - packages/checks/templates/**
+            - packages/checks/configs/**
+            - packages/checks/src/**
+            - .github/workflows/fixtures.yml
+
+concurrency:
+    group: fixtures-${{ github.ref }}
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+
+jobs:
+    fixtures:
+        runs-on: ubuntu-latest
+        timeout-minutes: 45
+        steps:
+            - uses: actions/checkout@v4
+
+            - uses: ./.github/actions/setup
+
+            # Without CI, as on a laptop: in CI verify fails on every skip, and gitleaks isn't installed here.
+            - name: Examples and evals
+              env:
+                  COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+              run: env -u CI -u GITHUB_ACTIONS yarn test:acceptance:quick

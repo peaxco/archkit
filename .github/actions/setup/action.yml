@@ -1,0 +1,34 @@
+# Node from .nvmrc, Yarn through Corepack, and the packages. Every workflow starts with this.
+name: Setup
+description: Node, Yarn and the packages
+
+inputs:
+    registry-url:
+        description: The npm registry to log in to, for publishing
+        required: false
+        default: ""
+
+runs:
+    using: composite
+    steps:
+        - uses: actions/setup-node@v4
+          with:
+              node-version-file: .nvmrc
+              registry-url: ${{ inputs.registry-url }}
+
+        - run: corepack enable
+          shell: bash
+
+        - name: Find Yarn's cache
+          id: yarn-cache
+          shell: bash
+          run: echo "folder=$(yarn config get cacheFolder)" >> "$GITHUB_OUTPUT"
+
+        - uses: actions/cache@v4
+          with:
+              path: ${{ steps.yarn-cache.outputs.folder }}
+              key: yarn-${{ runner.os }}-${{ hashFiles('yarn.lock') }}
+              restore-keys: yarn-${{ runner.os }}-
+
+        - run: yarn install --immutable
+          shell: bash

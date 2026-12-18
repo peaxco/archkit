@@ -114,3 +114,14 @@ it('accepts the contracts, and a shared package that archkit does not check', ()
 	expect(importsFrom({ 'other/archkit.json': '{"kind":"contracts"}' })).toEqual(['passed'])
 	expect(importsFrom({})).toEqual(['passed'])
 })
+
+it('checks an import() whose path is in backquotes like any other import', () => {
+	const code = 'export const b = () => import(`../../../api/src/utils/a.ts`)'
+	expect(check(FRONTEND, { 'src/utils/b.ts': code })).toEqual(['layers/outside-project src/utils/b.ts:1'])
+})
+
+it('rejects an import() whose path is built while the code runs', () => {
+	// Split, so that no linter takes it for a template that lost its backquotes.
+	const code = ['export const load = (name: string) => import(`./locales/$', '{name}.ts`)'].join('')
+	expect(check(FRONTEND, { 'src/utils/load.ts': code })).toEqual(['layers/dynamic-import-path src/utils/load.ts:1'])
+})

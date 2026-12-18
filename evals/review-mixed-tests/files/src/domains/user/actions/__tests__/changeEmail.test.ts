@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 
 import { createTestServices } from '@/testing/createTestServices.ts'
+
 import { userTable } from '../../models/userTable.ts'
 import { changeEmail } from '../changeEmail.ts'
 import { disableUser } from '../disableUser.ts'

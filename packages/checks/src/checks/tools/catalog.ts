@@ -29,7 +29,9 @@ export type Tool = {
 	/** What runs the command in a terminal: yarn for a package's binary, nothing for a program of its own. */
 	readonly runAloneWith: 'yarn' | 'yarn exec' | null
 	/** Runs the command its own way, in place of a plain run. */
-	readonly runWith: ((root: string, args: readonly string[]) => RunResult) | null
+	readonly runWith: ((root: string, args: readonly string[], timeoutMs: number) => RunResult) | null
+	/** How long it may take before it is stopped and reported as timed out. */
+	readonly timeoutMinutes: number
 	/** Findings that another check already decides. They don't fail this one, and a run with only those passes. */
 	readonly guardedElsewhere: ((finding: Finding) => boolean) | null
 }
@@ -46,7 +48,11 @@ const DEFAULTS = {
 	runAloneWith: 'yarn',
 	runWith: null,
 	guardedElsewhere: null,
+	timeoutMinutes: 15,
 } as const
+
+/** The checks a commit waits for. */
+const FAST_TIMEOUT = 5
 
 /** fallow 3.57 can't read back its own mutation cache: every second run would fail. */
 export const MUTATION = ['mutation', '--allow-dirty', '--no-cache', '--time-budget', '10m', '--quiet'] as const
@@ -72,6 +78,7 @@ export const TOOLS: readonly Tool[] = [
 		...DEFAULTS,
 		check: 'types',
 		stage: 'fast',
+		timeoutMinutes: FAST_TIMEOUT,
 		scope: CODE,
 		command: 'tsc',
 		args: ['-p', '.', '--pretty', 'false'],
@@ -81,6 +88,7 @@ export const TOOLS: readonly Tool[] = [
 		...DEFAULTS,
 		check: 'biome',
 		stage: 'fast',
+		timeoutMinutes: FAST_TIMEOUT,
 		scope: 'repo',
 		command: 'biome',
 		args: ['check', '--error-on-warnings', '--reporter=github', '--max-diagnostics=200', '.'],
@@ -90,6 +98,7 @@ export const TOOLS: readonly Tool[] = [
 		...DEFAULTS,
 		check: 'prettier',
 		stage: 'fast',
+		timeoutMinutes: FAST_TIMEOUT,
 		scope: 'repo',
 		command: 'prettier',
 		args: ['--check', '**/*.{md,yml,yaml}', '--no-error-on-unmatched-pattern'],
@@ -98,6 +107,7 @@ export const TOOLS: readonly Tool[] = [
 		...DEFAULTS,
 		check: 'fallow',
 		stage: 'fast',
+		timeoutMinutes: FAST_TIMEOUT,
 		scope: CODE,
 		command: 'fallow',
 		// Without --fail-on-issues, duplicated code is reported but passes. A file fallow can't parse is checked by nothing.
@@ -108,6 +118,7 @@ export const TOOLS: readonly Tool[] = [
 		...DEFAULTS,
 		check: 'monorepo',
 		stage: 'fast',
+		timeoutMinutes: FAST_TIMEOUT,
 		scope: ['monorepo'],
 		command: 'sherif',
 		args: ['--fail-on-warnings'],
@@ -185,6 +196,7 @@ export const TOOLS: readonly Tool[] = [
 	{
 		...DEFAULTS,
 		check: 'bundleSize',
+		timeoutMinutes: 10,
 		scope: ['frontend'],
 		command: 'sh',
 		args: ['-c', 'vite build --mode test --logLevel error && size-limit'],
@@ -195,6 +207,7 @@ export const TOOLS: readonly Tool[] = [
 		// The commit hook runs this one, so a secret is stopped before it gets into a commit.
 		check: 'stagedSecrets',
 		stage: 'fast',
+		timeoutMinutes: FAST_TIMEOUT,
 		...GITLEAKS,
 		args: ['git', '--pre-commit', '--staged', '--no-banner', '--redact', '--verbose', '.'],
 	},

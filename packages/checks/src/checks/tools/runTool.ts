@@ -1,7 +1,7 @@
 import { CONFIG_FILE } from '../../lib/config.ts'
 import { skipped } from '../../lib/findings.ts'
 import { findBase, hasFileAt } from '../../lib/git.ts'
-import { run } from '../../lib/run.ts'
+import { DEFAULT_TIMEOUT_MS, run } from '../../lib/run.ts'
 import { isRepoRoot } from '../../lib/workspace.ts'
 import type { CheckResult, Finding } from '../../lib/findings.ts'
 import type { Project } from '../../lib/project.ts'
@@ -36,7 +36,7 @@ export function runTool(tool: Tool, project: Project): CheckResult {
 }
 
 type Reading = Pick<Tool, 'parse' | 'install' | 'emptyRun' | 'unavailable' | 'runAloneWith'> &
-	Partial<Pick<Tool, 'runWith' | 'guardedElsewhere'>>
+	Partial<Pick<Tool, 'runWith' | 'guardedElsewhere' | 'timeoutMinutes'>>
 
 export function runCommand(
 	check: string,
@@ -45,9 +45,14 @@ export function runCommand(
 	args: readonly string[],
 	reading: Reading,
 ): CheckResult {
-	const result = reading.runWith?.(root, args) ?? run(root, command, args)
+	const timeoutMs = (reading.timeoutMinutes ?? DEFAULT_TIMEOUT_MS / 60_000) * 60_000
+	const result = reading.runWith?.(root, args, timeoutMs) ?? run(root, command, args, {}, timeoutMs)
 	if (result.status === 'missing') {
 		return skipped(check, 'toolMissing', `${command} is not installed. Run: ${reading.install}`)
+	}
+	const alone = [reading.runAloneWith, command, ...args.map(quoted)].filter(part => part !== null).join(' ')
+	if (result.timedOut) {
+		return { status: 'failed', check, findings: [timedOut(check, alone, result.output, timeoutMs)] }
 	}
 	if (result.exitCode === 0) {
 		const isEmpty = reading.emptyRun?.test(result.output) ?? false
@@ -55,21 +60,21 @@ export function runCommand(
 			? skipped(check, 'notApplicable', 'Nothing in this change can be measured')
 			: { status: 'passed', check }
 	}
-	const missing = reading.unavailable?.exec(result.output)?.[0]
+	return readFailure(check, root, alone, result.output, reading)
+}
+
+/** A run that ended with an error: something outside the project missing, findings, or output nobody could read. */
+function readFailure(check: string, root: string, alone: string, output: string, reading: Reading): CheckResult {
+	const missing = reading.unavailable?.exec(output)?.[0]
 	if (missing !== undefined) {
 		return skipped(check, 'toolMissing', missing)
 	}
-	const parsed = reading.parse?.(result.output, root) ?? []
+	const parsed = reading.parse?.(output, root) ?? []
 	const findings = parsed.filter(finding => !(reading.guardedElsewhere?.(finding) ?? false))
 	if (parsed.length > 0 && findings.length === 0) {
 		return { status: 'passed', check }
 	}
-	const alone = [reading.runAloneWith, command, ...args.map(quoted)].filter(part => part !== null).join(' ')
-	return {
-		status: 'failed',
-		check,
-		findings: findings.length > 0 ? findings : [unparsed(check, alone, result.output)],
-	}
+	return { status: 'failed', check, findings: findings.length > 0 ? findings : [unparsed(check, alone, output)] }
 }
 
 /** Shells read *, {, & and spaces themselves, so such an argument is quoted. */
@@ -85,5 +90,16 @@ function unparsed(check: string, alone: string, output: string): Finding {
 		line: 1,
 		message: output.trim().slice(-3000),
 		fix: `Run it alone: ${alone}`,
+	}
+}
+
+/** A run that hangs, such as a test that waits for something that never comes. What it printed shows where. */
+function timedOut(check: string, alone: string, output: string, timeoutMs: number): Finding {
+	return {
+		rule: `${check}/timed-out`,
+		file: '.',
+		line: 1,
+		message: `It was stopped after ${timeoutMs / 60_000} minutes. The end of what it printed:\n${output.trim().slice(-1500)}`,
+		fix: `Run it alone and see where it waits: ${alone}`,
 	}
 }
