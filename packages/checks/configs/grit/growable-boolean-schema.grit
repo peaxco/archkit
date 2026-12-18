@@ -1,9 +1,25 @@
 engine biome(1.0)
 language js(typescript, jsx)
 
-// The same rule as growable-boolean, for where most types start: schemas, and the columns of a table.
-JsPropertyObjectMember(name=$name, value=$value) as $member where {
-	$value <: r"(?:z\.)?(?:coerce\.)?(?:boolean|stringbool)\([\s\S]*",
-	$name <: r"(?:is|has|should|can|was|did|show|hide|enable|disable)[A-Z].*",
-	register_diagnostic(span=$member, message="This boolean field can grow a third value. Use a union of names, such as highlight: 'none' | 'red' | 'yellow', with z.enum([...]) in a schema. If it can truly never grow, suppress with a reason.", severity="error")
+or {
+	// The same rule as growable-boolean, for where most types start: schemas, and the columns of a table.
+	JsPropertyObjectMember(name=$name, value=$value) as $member where {
+		$value <: r"(?:z\.)?(?:coerce\.)?(?:boolean|stringbool)\([\s\S]*",
+		$reason = `$[name]Reason`,
+		or {
+			$name <: r"(?:is|has|should|can|was|did|show|hide|enable|disable)[A-Z].*",
+			// within goes up to every object around it, so the first line picks the one that holds the field itself.
+			$member <: within JsObjectExpression(members=$members) where {
+				$members <: some $member,
+				$members <: some JsPropertyObjectMember(name=$other) where { $other <: $reason }
+			}
+		},
+		register_diagnostic(span=$member, message="This boolean field can grow a third value, and it can disagree with a field beside it that says why. Use a union of names, such as highlight: 'none' | 'red' | 'yellow', with z.enum([...]), or z.discriminatedUnion when a state has fields of its own. If it can truly never grow, suppress with a reason.", severity="error")
+	},
+	// .default(false) or a .transform() behind it settles what a missing value means.
+	JsPropertyObjectMember(value=$value) as $member where {
+		$filename <: r".*src/domains/[^/]+/schemas/[^/]+",
+		$value <: r"z\.(?:coerce\.)?(?:boolean|stringbool)\([^()]*\)\s*\.(?:optional|nullable|nullish)\(\)(?:\s*\.(?:describe|meta|openapi)\([\s\S]*\))?",
+		register_diagnostic(span=$member, message="An optional boolean has three answers: true, false and missing. If missing means false, use .default(false). If it means something else, name it in a z.enum([...]). Suppress with a reason when an outside API or a partial update needs the third answer.", severity="error")
+	}
 }

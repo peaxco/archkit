@@ -2,8 +2,8 @@ import type { ProjectKind } from '../../lib/config.ts'
 import type { Finding } from '../../lib/findings.ts'
 
 const TEST_FILE = /\.(test|spec|e2e)\.tsx?$/
-const BACKEND_SUFFIX = /^[^.]+(\.prop)?\.test\.ts$/
-const FRONTEND_SUFFIX = /^[^.]+(\.test\.tsx?|\.prop\.test\.ts|\.visual\.test\.tsx|\.e2e\.ts)$/
+const BACKEND_SUFFIX = /^[^.]+(\.prop|\.live)?\.test\.ts$/
+const FRONTEND_SUFFIX = /^[^.]+(\.test\.tsx?|\.(prop|live)\.test\.ts|\.visual\.test\.tsx|\.e2e\.ts)$/
 
 export function checkTests(files: readonly string[], kind: ProjectKind, units: string): Finding[] {
 	return files.flatMap(file => {
@@ -46,9 +46,15 @@ function checkFolder(file: string, parts: readonly string[], testsAt: number, un
 	]
 }
 
-/** How deep the folder with the tests may be: src/<folder>, src/domains/<domain>/<folder> or one level more for a unit. */
+/**
+ * How deep the folder with the tests may be: src/<folder>, src/lib/<folder>, src/domains/<domain>/<folder> or one level
+ * more for a unit.
+ */
 function placeFor(parent: readonly string[], units: string): Place {
 	const [, domains, , folder] = parent
+	if (domains === 'lib') {
+		return { depths: [2, 3], fix: 'Use src/lib/<folder>/__tests__, beside the code it tests.' }
+	}
 	if (domains !== 'domains') {
 		return { depths: [2], fix: `Use ${parent.slice(0, 2).join('/')}/__tests__.` }
 	}
@@ -59,10 +65,17 @@ function placeFor(parent: readonly string[], units: string): Place {
 	return { depths: [3, 4], fix: `Use ${own}/__tests__: one per top-level domain folder.` }
 }
 
+/** Where the tests of a folder go: in itself, or for one deeper down, such as components/Card, in the nearest that may. */
+export function testsFolderOf(folder: string, units: string): string {
+	const parts = folder.split('/')
+	const depth = Math.max(...placeFor(parts, units).depths)
+	return `${parts.slice(0, depth).join('/')}/__tests__`
+}
+
 const SUFFIX_FIX = {
 	frontend:
-		'Use <behaviour>.test.ts(x), .prop.test.ts, .visual.test.tsx or .e2e.ts. Helpers go in __tests__/support/.',
-	other: 'Use <behaviour>.test.ts or .prop.test.ts. Helpers go in __tests__/support/.',
+		'Use <topic>.test.ts(x), .prop.test.ts, .live.test.ts, .visual.test.tsx or .e2e.ts. Helpers go in __tests__/support/.',
+	other: 'Use <topic>.test.ts, .prop.test.ts or .live.test.ts. Helpers go in __tests__/support/.',
 }
 
 function checkName(
@@ -74,8 +87,11 @@ function checkName(
 ): Finding[] {
 	const inside = parts.slice(testsAt + 1)
 	const [first = ''] = inside
-	if (first === 'support' || first === '__screenshots__') {
+	if (first === '__screenshots__') {
 		return []
+	}
+	if (first === 'support') {
+		return TEST_FILE.test(file) ? [testAmongHelpers(file)] : []
 	}
 	const suffix = kind === 'frontend' ? FRONTEND_SUFFIX : BACKEND_SUFFIX
 	if (inside.length === 1 && suffix.test(first)) {
@@ -90,6 +106,16 @@ function checkName(
 			fix: SUFFIX_FIX[kind === 'frontend' ? 'frontend' : 'other'],
 		},
 	]
+}
+
+function testAmongHelpers(file: string): Finding {
+	return {
+		rule: 'structure/test-name',
+		file,
+		line: 1,
+		message: "support/ holds helpers, so the test run doesn't find this test.",
+		fix: 'Move it to the __tests__ folder itself. A test that calls a real service is named <topic>.live.test.ts.',
+	}
 }
 
 function checkEndToEnd(file: string, units: string): Finding[] {

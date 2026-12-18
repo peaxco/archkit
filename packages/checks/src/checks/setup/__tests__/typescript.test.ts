@@ -33,6 +33,18 @@ it.each([{ include: ['src/a.ts'] }, { exclude: ['src/b'] }])('notices that %j le
 	expect(messages(config)).toEqual(['tsconfig.json: The type check leaves out src/b/c.ts.'])
 })
 
+it('wants scripts checked too, and leaves a config outside src alone', () => {
+	const files = { 'scripts/smoke.ts': 'export const a = 1', 'other.config.ts': '' }
+	expect(messages({}, files)).toEqual(['tsconfig.json: The type check leaves out scripts/smoke.ts.'])
+	expect(messages({ include: ['src', 'scripts'] }, files)).toEqual([])
+})
+
+it('notices a script that switches its check off', () => {
+	expect(messages({ include: ['src', 'scripts'] }, { 'scripts/smoke.ts': '// @ts-nocheck' })).toEqual([
+		'scripts/smoke.ts: @ts-nocheck switches the type check off for this file.',
+	])
+})
+
 it.each(['// @ts-nocheck: later', '/// @ts-nocheck', '/* @ts-nocheck */'])('notices %s', comment => {
 	expect(messages({}, { 'src/a.ts': `\n${comment}\n` })).toEqual([
 		'src/a.ts: @ts-nocheck switches the type check off for this file.',

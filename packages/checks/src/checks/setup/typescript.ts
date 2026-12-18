@@ -4,7 +4,7 @@ import { z } from 'zod'
 
 import { parseFile } from '../../lib/ast.ts'
 import { parseJson } from '../../lib/parseJson.ts'
-import { sourceFiles } from '../../lib/project.ts'
+import { isGenerated, sourceFiles } from '../../lib/project.ts'
 import { run } from '../../lib/run.ts'
 import type { Finding } from '../../lib/findings.ts'
 import type { Project } from '../../lib/project.ts'
@@ -53,12 +53,17 @@ export function checkTypescript(project: Project): Finding[] {
 	if (!parsed.success) {
 		return [finding(CONFIG, `tsconfig.json can't be read: ${result.output.slice(0, 200)}`, 'Fix tsconfig.json.')]
 	}
-	const sources = sourceFiles(project)
+	const sources = [...sourceFiles(project), ...scriptFiles(project)]
 	return [
 		...checkOptions(parsed.data),
 		...checkCoverage(parsed.data, sources),
 		...sources.flatMap(file => checkSuppressions(parseFile(root, file))),
 	]
+}
+
+/** Nobody tests a script that a person runs by hand, so the type check is all that looks at it. */
+function scriptFiles({ files, config }: Project): string[] {
+	return files.filter(file => file.startsWith('scripts/') && /\.[cm]?tsx?$/.test(file) && !isGenerated(config, file))
 }
 
 function checkOptions({ compilerOptions }: ShownConfig): Finding[] {
@@ -80,7 +85,13 @@ function checkCoverage({ files }: ShownConfig, sources: readonly string[]): Find
 		return []
 	}
 	const message = `The type check leaves out ${missed.slice(0, 3).join(', ')}${missed.length > 3 ? ' and more' : ''}.`
-	return [finding(CONFIG, message, 'Put "src" in "include", and leave nothing out with "exclude" or "files".')]
+	return [
+		finding(
+			CONFIG,
+			message,
+			'Put "src" and "scripts" in "include", and leave nothing out with "exclude" or "files".',
+		),
+	]
 }
 
 function finding(file: string, message: string, fix: string): Finding {

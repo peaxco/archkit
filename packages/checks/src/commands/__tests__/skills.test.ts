@@ -5,7 +5,7 @@ import { expect, it } from 'vitest'
 
 import { listFiles } from '../../lib/project.ts'
 import { createFolder } from '../../testing/createProject.ts'
-import { copiedSkillsVersion, copySkills, describeSkills, PLUGIN_ROOT, relinked } from '../skills.ts'
+import { copiedSkillsVersion, copySkills, describeSkills } from '../skills.ts'
 
 const project = (files: Record<string, string>) => createFolder({ ...files })
 const copy = (root: string, check = false) => copySkills(root, { check })
@@ -41,12 +41,7 @@ it('leaves no link to the plugin, and none to examples or rules outside the copi
 	}
 	expect(existsSync(path.join(root, '.claude/archkit/rules/tests.md'))).toBe(true)
 	expect(copiedSkillsVersion(root)).toMatch(/^\d+\.\d+\.\d+$/)
-})
-
-it('points examples at the tag of this version', () => {
-	expect(relinked(`\`${PLUGIN_ROOT}/examples/backend/drizzle\``, '1.2.3')).toBe(
-		'`https://github.com/peaxco/archkit/tree/v1.2.3/examples/backend/drizzle`',
-	)
+	expect(texts.join()).toContain(`https://github.com/peaxco/archkit/tree/v${copiedSkillsVersion(root)}/examples/`)
 })
 
 it('replaces copies of another version, removes files they no longer have, and keeps other skills', () => {

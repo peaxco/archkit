@@ -3,18 +3,22 @@
 Code is grouped by what it is about, not by what kind of code it is. Everything about users is in `src/domains/user`,
 so a change to users touches one folder, and what a domain doesn't export can be changed freely.
 
-## Three public files
+## Public files
 
 | File                                              | Holds                      | Who may import it        |
 | ------------------------------------------------- | -------------------------- | ------------------------ |
 | `index.ts`                                        | Types of the domain, only  | Everyone                 |
 | `actions/index.ts` (backend), `features/index.ts` | Code other domains may use | Domains that declared it |
-| `routes/index.ts` (backend)                       | The Hono app of the domain | `src/app` only           |
+| `schemas/index.ts`                                | Schemas others may use     | Domains that declared it |
+| `routes/index.ts` (backend)                       | What the app mounts        | `src/app` only           |
 
 - `index.ts` never holds or re-exports code, not even a constant. A type import then never pulls in a domain.
   A domain without public types has no `index.ts`.
 - What others may do with a domain is an action. `actions/` never passes on a query from `models/`: nobody would check who is asking.
-- Export from `actions/index.ts` or `features/index.ts` only what somebody already uses. fallow reports the rest.
+- A schema that two domains need is written once, in the domain it describes, and listed in its `schemas/index.ts`. Never
+  copy it: the two copies drift apart, and `archkit verify` reports one name in two domains. If they mean different things,
+  name them differently. Every folder that may use schemas may import it from there.
+- Export from a public file only what somebody already uses. fallow reports the rest.
 
 ## Depending on another domain
 
@@ -46,19 +50,53 @@ easy, because the folders are the same.
 `src/lib` (wrappers around libraries), `src/utils` (small pure functions), `src/types`, `src/db`, `src/testing`. They
 never import from a domain. Move code there when a second domain needs it and it knows nothing about any domain.
 
+## Files: one topic each, and as few as that takes
+
+Split code by what it is about in the business, not by counting exports. Somebody who changes a rule should find all of it in
+one file, and nothing else in there.
+
+- **Start with one file.** Add a second one when there is a second topic, or when the first would pass 300 lines. A folder
+  with a file per function, constant or type is harder to read than one file with all of them.
+- **Constants** go in `src/domains/<domain>/constants.ts`. Only when some of them need a file of their own does it become a
+  folder: `constants/errors.ts` for the domain's errors, a file per business topic, such as `aaveActions.ts` with its pinned
+  addresses or `aaveMarket.ts`, and the rest in `constants/index.ts`, which also passes on what others use.
+- **Utils, schemas, hooks, api, models, state and types** follow the same rule: `utils/price.ts` holds everything about prices.
+  Two types that say the same are one type.
+- **An action, a component, a feature and a route** are each a thing of their own, so each has its own file or folder, named
+  after the one value it exports. Code that two or more routes share sits beside their folders, such as
+  `routes/forwardRoute.ts`. Code of one route goes into that route's folder.
+- **Only `routes/` knows Hono.** Code in `utils/` or `actions/` that takes a `Context` or builds a route has to be handed its
+  action to get around the layers. An action takes plain values. Schemas may take `z` from `@hono/zod-openapi`.
+- **Constants of tests** that several folders need go together in `src/testing/constants.ts`.
+
+`archkit verify` reports a constants folder with one file, a file for one small constant, errors outside `errors.ts`, a `types/`
+full of tiny files, and any other folder by topic with six or more files that hold one small thing each. It also reports code
+that two files repeat, and a sentence of 40 characters or more that three files write out. Whether a split
+follows the business is for you and the reviewer.
+
+## A folder's `index.ts` is its door
+
+- Every folder of helpers has an `index.ts` that names what is for use outside it: `utils/`, `hooks/`, `constants/` and
+  `config/`, in a domain or in `src/`, and each folder of `src/lib/`. Other folders may have one.
+- Where there is one, everybody outside the folder imports from it and from no other file, tests and types included. What it
+  leaves out is a detail that can change freely: don't add a line only to reach it, ask first whether it is meant for others.
+- Files inside the folder, and the folder's own `__tests__`, import each other directly. Through the `index.ts` they would
+  import themselves. A folder that may have no `__tests__`, such as `components/Card/`, is tested from the nearest one above
+  it, `components/__tests__/`, which may import its files too.
+- An `index.ts` that a generator writes is no door: import the generated file that has what you need.
+- It names what it passes on, and only from its own folder: `export { matchKey } from './matchKey.ts'`. `export *` hides it.
+- `actions/index.ts`, `features/index.ts`, `routes/index.ts` and `schemas/index.ts` are for the app and other domains. Inside
+  the domain, import the action's or schema's own file.
+
 ## Names
 
-- A file exports one value, named after the file: `UserCard.tsx` exports `UserCard`, `notReachable.ts` exports
-  `notReachable`. Letter case and `_` don't count, so `MAX_ATTEMPTS` fits `maxAttempts.ts`. No default exports.
-- A folder's `index.ts` exports the value its folder is named after: `routes/getUserRoute/index.ts` exports `getUserRoute`.
-  It may pass on that value from a file of its own folder, or build it there from parts. It names what it passes on:
-  `export *` hides it.
+- An action, a component, a feature or a route exports one value, named after its file or folder: `UserCard.tsx` exports
+  `UserCard`, `routes/getUserRoute/index.ts` exports `getUserRoute`. Any other file is named after its topic. No default
+  exports.
 - Parts of a value hang on it instead of being exported beside it: `MyList.Item = Item`, or in `MyList/index.ts`
-  `export const MyList = Object.assign(List, { Item })`. Several constants become one object: `LIMITS`.
+  `export const MyList = Object.assign(List, { Item })`.
 - Types may be exported beside the value, but only when somebody needs them: the props of a component, the type of a
   schema. fallow reports exported types nobody imports. Prefer `ComponentProps<typeof MyList>` where the type is used.
-- The lists of a domain (`actions/index.ts`, `features/index.ts`, `routes/index.ts`) and `src/server.ts` export more, by
-  design. `archkit verify` checks the rest.
 - `React.lazy` needs a default: `lazy(() => import('./Reports.tsx').then(module => ({ default: module.Reports })))`.
 - Feature folders are PascalCase, all others camelCase. Not `coverage`, `dist` or `drizzle`: tools skip folders with those names.
 - Code in `src` is `.ts` or `.tsx`. The checks read nothing else.

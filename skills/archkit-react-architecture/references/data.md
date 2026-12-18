@@ -20,7 +20,7 @@ export function useUser(id: string) {
   address from `env.ts` and passes messages on as `unknown`. The domain's `api/` reads them with a schema.
 - The schema has only the fields this app uses. In a monorepo it comes from `packages/contracts`.
 - Pass `signal` on, so that a request nobody waits for any more is stopped.
-- Put keys in `constants/<thing>Key.ts` as soon as two hooks share one.
+- Put keys in the domain's `constants.ts`, such as `userKey(id)`, as soon as two hooks share one.
 
 ## Changing data
 

@@ -1,14 +1,25 @@
+import { existsSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+
 import { parseFile } from '../../lib/ast.ts'
 import { skipped, toResult } from '../../lib/findings.ts'
-import { isTestFile, sourceFiles } from '../../lib/project.ts'
-import type { CheckResult } from '../../lib/findings.ts'
+import { parseJsonc } from '../../lib/parseJson.ts'
+import { isGenerated, isTestFile, sourceFiles } from '../../lib/project.ts'
+import { foldersFor } from '../structure/folders.ts'
+import type { CheckResult, Finding } from '../../lib/findings.ts'
 import type { Project } from '../../lib/project.ts'
 
 import { checkCode } from './codeRules.ts'
+import { createFolderIndexCheck } from './folderIndexRule.ts'
 import { checkImport } from './importRules.ts'
+import { loadedFiles } from './loadedFiles.ts'
 import { createLeavingCheck } from './otherApps.ts'
 import { createResolver } from './resolve.ts'
+import { checkTestOnlyFields } from './testOnlyFields.ts'
+import { checkTestOnlyFiles, entriesOf } from './testOnlyFiles.ts'
+import { checkTestOnlyOptions } from './testOnlyOptions.ts'
 import { checkTypes } from './typeRules.ts'
+import type { Imports } from './testOnlyFiles.ts'
 
 const CHECK = 'layers'
 
@@ -20,14 +31,57 @@ export function layers(project: Project): CheckResult {
 	const { kind } = config
 	const resolve = createResolver(project.root)
 	const checkLeaving = createLeavingCheck(project.root)
-	const files = sourceFiles(project).filter(file => !isTestFile(file))
+	// What a generator writes into an index.ts is not the team's choice, so it keeps nobody out.
+	const written = project.files.filter(file => !isGenerated(config, file))
+	const checkFolderIndex = createFolderIndexCheck(written, foldersFor(kind).units)
+	const files = sourceFiles(project)
+	const production = files.filter(file => !isTestFile(file))
 	const findings = files.flatMap(file => {
 		const parsed = parseFile(project.root, file)
 		const edges = parsed.imports.flatMap(imported => {
 			const target = resolve(file, imported.specifier)
-			return target === null ? [] : checkImport({ kind, file, target, imported })
+			return target === null ? [] : [{ kind, file, target, imported }]
 		})
-		return [...edges, ...checkLeaving(parsed), ...checkCode(parsed, kind)]
+		const inside = edges.flatMap(checkFolderIndex)
+		// Tests may reach any layer, but not the inside of a folder that isn't theirs.
+		return isTestFile(file)
+			? inside
+			: [...edges.flatMap(checkImport), ...inside, ...checkLeaving(parsed), ...checkCode(parsed, kind)]
 	})
-	return toResult(CHECK, [...findings, ...checkTypes(project.root, files, config)])
+	return toResult(CHECK, [
+		...findings,
+		// Contracts are used by the apps beside them.
+		...(kind === 'contracts' ? [] : checkTestOnly(project, resolve)),
+		...checkTypes(project.root, production, config),
+	])
+}
+
+function checkTestOnly(project: Project, resolve: ReturnType<typeof createResolver>): Finding[] {
+	const { root, config } = project
+	const users = usersOf(project)
+	return [
+		...checkTestOnlyFiles(importsOf(project, resolve), fallowEntries(root)),
+		...checkTestOnlyFields(root, users),
+		...checkTestOnlyOptions(root, users),
+	].filter(({ file }) => !isGenerated(config, file))
+}
+
+/** All code that can use the code in src: also what is generated, and the configs and scripts around it. */
+function usersOf({ files }: Project): string[] {
+	return files.filter(file => /\.[cm]?[jt]sx?$/.test(file))
+}
+
+function importsOf(project: Project, resolve: ReturnType<typeof createResolver>): Imports {
+	return new Map(
+		usersOf(project).map(file => {
+			const parsed = parseFile(project.root, file)
+			const imported = parsed.imports.flatMap(({ specifier }) => resolve(file, specifier) ?? [])
+			return [file, [...imported, ...loadedFiles(parsed, project.files)]]
+		}),
+	)
+}
+
+function fallowEntries(root: string): readonly string[] {
+	const file = path.join(root, '.fallowrc.json')
+	return existsSync(file) ? entriesOf(parseJsonc(readFileSync(file, 'utf8'))) : []
 }

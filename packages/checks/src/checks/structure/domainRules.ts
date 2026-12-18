@@ -8,11 +8,16 @@ type Folders = ReturnType<typeof foldersFor>
 const CAMEL_CASE = /^[a-z][a-zA-Z0-9]*$/
 const PASCAL_CASE = /^[A-Z][a-zA-Z0-9]*$/
 
-export function checkDomains(files: readonly string[], folders: Folders): Finding[] {
+/** shared: files in routes/ that several routes use, so they belong to no single one. */
+export function checkDomains(
+	files: readonly string[],
+	folders: Folders,
+	shared: ReadonlySet<string> = new Set(),
+): Finding[] {
 	return [
 		...files.flatMap(file => checkPlacement(file, folders)),
 		...checkDomainNames(files),
-		...checkUnits(files, folders),
+		...checkUnits(files, folders, shared),
 	]
 }
 
@@ -41,7 +46,7 @@ function checkPlacement(file: string, folders: Folders): Finding[] {
 			{
 				...at,
 				rule: 'structure/file-in-domain-root',
-				message: `A domain's root holds only index.ts and folders, not ${location.name}.`,
+				message: `A domain's root holds only index.ts, constants.ts and folders, not ${location.name}.`,
 				fix: `Move it into one of: ${folders.domain.join(', ')}.`,
 			},
 		]
@@ -72,7 +77,7 @@ function checkDomainNames(files: readonly string[]): Finding[] {
 		.map(domain => folderCase(`src/domains/${domain}`, 'camelCase'))
 }
 
-function checkUnits(files: readonly string[], folders: Folders): Finding[] {
+function checkUnits(files: readonly string[], folders: Folders, shared: ReadonlySet<string>): Finding[] {
 	if (folders.units === '') {
 		return []
 	}
@@ -84,13 +89,15 @@ function checkUnits(files: readonly string[], folders: Folders): Finding[] {
 		const [unit = '', ...inside] = location.rest
 		return [{ file, base: `src/domains/${location.domain}/${location.folder}`, unit, inside }]
 	})
-	const loose = inUnits.filter(({ unit, inside }) => inside.length === 0 && unit !== 'index.ts')
+	const loose = inUnits.filter(
+		({ file, unit, inside }) => inside.length === 0 && unit !== 'index.ts' && !shared.has(file),
+	)
 	const units = Map.groupBy(
 		inUnits.filter(({ unit, inside }) => inside.length > 0 && unit !== '__tests__'),
 		({ base, unit }) => `${base}/${unit}`,
 	)
 	return [
-		...loose.map(({ file, base }) => looseUnitFile(file, base)),
+		...loose.map(({ file, base }) => looseUnitFile(file, base, folders.units)),
 		...[...units].flatMap(([unit, entries]) =>
 			checkUnit(
 				unit,
@@ -101,13 +108,14 @@ function checkUnits(files: readonly string[], folders: Folders): Finding[] {
 	]
 }
 
-function looseUnitFile(file: string, base: string): Finding {
+function looseUnitFile(file: string, base: string, units: string): Finding {
+	const besides = units === 'routes' ? 'plus index.ts and code that two or more routes import' : 'plus index.ts'
 	return {
 		rule: 'structure/loose-unit-file',
 		file,
 		line: 1,
-		message: `${base} holds one folder per feature or route, plus index.ts.`,
-		fix: `Move this file into its own folder, such as ${base}/<name>/index.ts.`,
+		message: `${base} holds one folder per feature or route, ${besides}.`,
+		fix: `Move this file into the folder it belongs to, such as ${base}/<name>/index.ts.`,
 	}
 }
 

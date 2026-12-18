@@ -1,4 +1,4 @@
-import { createLogger } from '@/lib/logger/createLogger.ts'
+import { createLogger } from '@/lib/logger/index.ts'
 import type { Services } from '@/types/services.ts'
 
 /** Pass these to an action to test it without HTTP. */

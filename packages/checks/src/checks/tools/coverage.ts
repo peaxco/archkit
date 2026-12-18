@@ -3,17 +3,13 @@ import { run } from '../../lib/run.ts'
 import type { CheckResult, Finding } from '../../lib/findings.ts'
 import type { Project } from '../../lib/project.ts'
 
-import { parseFallow } from './parsers.ts'
+import { parseCrap } from './parsers.ts'
 import { withUnitRun } from './unitTests.ts'
 import type { UnitRun } from './unitTests.ts'
 
 const CHECK = 'coverage'
 const CODE = new Set(['backend', 'frontend', 'contracts'])
 const TEST = /\.test\.tsx?$/
-/** "exceeded=crap" or "exceeded=cyclomatic+crap": the score that complexity and untested code make together. */
-const OVER_CRAP = /exceeded=[^,]*crap/
-const DETAIL = /^([^:]*):.*\bcrap=([\d.]+)/
-
 /**
  * fallow scores each function by how complex it is and how much of it the tests run (CRAP). The fallow check can only
  * guess what the tests run. This one gives fallow what the tests check's run of the unit tests really ran, measured by
@@ -52,29 +48,8 @@ function measure(root: string, unit: UnitRun | undefined): CheckResult {
 	if (health.exitCode !== 0 && health.exitCode !== 1) {
 		return failed([couldNotMeasure(health.output)])
 	}
-	const findings = crapFindings(health.output, root)
+	const findings = parseCrap(health.output, root)
 	return findings.length === 0 ? { status: 'passed', check: CHECK } : failed(findings)
-}
-
-/** Only the functions over the CRAP limit: the other findings of fallow health are the fallow check's to report. */
-export function crapFindings(output: string, root: string): Finding[] {
-	return parseFallow(output, root).flatMap(toCrap)
-}
-
-function toCrap({ file, line, message }: Finding): Finding[] {
-	if (!OVER_CRAP.test(message)) {
-		return []
-	}
-	const [, name = 'This function', score = '?'] = DETAIL.exec(message) ?? []
-	return [
-		{
-			rule: 'coverage/crap',
-			file,
-			line,
-			message: `${name} is complex for how little of it the tests run (CRAP ${score}, measured).`,
-			fix: 'Test the branches that no test runs yet, through the public way in, or split it into simpler functions.',
-		},
-	]
 }
 
 function failed(findings: readonly Finding[]): CheckResult {

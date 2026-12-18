@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 
-import { validate } from '@/lib/validation/validate.ts'
+import { validate } from '@/lib/validation/index.ts'
 import type { AppEnv } from '@/types/appEnv.ts'
 
 import { changeEmail } from '../../actions/changeEmail.ts'

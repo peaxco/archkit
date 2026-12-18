@@ -70,6 +70,15 @@ Sometimes a rule is wrong for one line. Then suppress that line, with the reason
   delete it. Startup files such as `src/server.ts` and `src/main.tsx`, `scripts/` and domains' error codes are exempt. A
   program of your own, such as a worker, goes in `entry`, and an override in `.fallowrc.json` sets `coverage-gaps` to
   `off` for that file only.
+- `layers/only-tests-use-it` (a file) and `fallow/test-only-export` (one export): outside its file, only tests use this. If
+  its own file uses it, drop `export` and test it through the function that does. If nothing does, delete it with its
+  tests. In a folder's `index.ts`, the line is
+  there only for a test: move the test into the folder. A new project's `src/lib` may wait for its first domain.
+- `layers/only-tests-read-it`: a field of a domain's constants that tests read and no code does. Delete it, or use it.
+- `layers/only-tests-pass-it`: an optional field of a function's argument that tests pass and the app never does. Delete it and
+  replace the thing itself in the test, as the rules on tests say.
+- `setup/code-owners`: a line in `CODEOWNERS` that matches no file, so nobody is asked for a review. Write the new path.
+- `layers/untyped-package`: see "Not used" in the rules on types. It is the package's mistake, so tell the person.
 - `coverage/crap`: a complex function that the tests barely run. Test its branches, or split it.
 - fallow's audit fails a change that removes or skips a test, or makes code over a complexity limit more complex. Undo
   that part of the change: these guard the next person too. A new suppression is only a warning, so that a review reads

@@ -30,14 +30,16 @@ good names, the right unions, what each state looks like to a person, and tests 
 ```
 src/domains/user/
   index.ts      types of the domain, nothing else
+  constants.ts  userKey and other fixed values
   features/     what a person can do or see: UserProfile/, ChangeEmail/, each with index.ts and __tests__;
                 index.ts exports what the app and other domains use
   components/   pieces that only get props
-  hooks/        useUser, useChangeEmail
+  hooks/        useUser, useChangeEmail; index.ts names what features use
   api/          one function per request: fetchUser, changeEmail
   state/        Valtio state and XState machines
-  schemas/      Zod schemas
-  constants/    utils/    types/
+  schemas/      Zod schemas; index.ts lists those that other domains use
+  utils/        pure functions; index.ts names what the other folders use
+  types/        types that only this domain sees
 ```
 
 Make only the folders you need.
@@ -51,8 +53,9 @@ Make only the folders you need.
 
 A feature uses another feature of its domain through that feature's `index.ts`.
 
-Each file exports one component, hook or value, named after the file. A component's parts hang on it (`MyList.Item`)
-instead of being exported beside it; its props type may be exported too. See names in `${CLAUDE_PLUGIN_ROOT}/rules/boundaries.md`.
+A component has its own file, named after it. Its parts hang on it (`MyList.Item`) instead of being exported beside it; its
+props type may be exported too. Everything else is one file per topic, and as few files as that takes: not one per constant,
+util or type. A folder with an `index.ts` is imported through it. See `${CLAUDE_PLUGIN_ROOT}/rules/boundaries.md`.
 
 ## Where does this state go?
 
@@ -111,6 +114,7 @@ skill and the list below.
 Go through these before you finish:
 
 - Could any boolean or optional prop you added be a union? `tone: 'neutral' | 'danger'`, not `isDanger`.
+- Is each topic in one file, and did you split only where the business does? Is something now written twice?
 - Does a person see something useful while loading, when refused, when offline, and when there is nothing?
 - Did a schema read all data from outside? The script finds the usual ways around it, not every one.
 - Is data from the backend copied into Valtio or `useState`?

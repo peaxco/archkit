@@ -2,7 +2,7 @@ import { zValidator } from '@hono/zod-validator'
 import type { ValidationTargets } from 'hono'
 import type { z } from 'zod'
 
-import { commonError } from '../errors/commonError.ts'
+import { commonError } from '../errors/index.ts'
 
 /** Parses one part of the request: json, form, query, param, header (its names in lower case) or cookie. A failure says which fields are wrong, never their values. */
 export function validate<Schema extends z.ZodType, In extends keyof ValidationTargets>(target: In, schema: Schema) {

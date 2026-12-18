@@ -5,32 +5,61 @@ import { locate } from '../../lib/location.ts'
 import type { ExportedName, Node, ParsedFile } from '../../lib/ast.ts'
 import type { Finding } from '../../lib/findings.ts'
 
-/** Folders whose index.ts lists what the domain offers: the public code, and the routes for the app. */
-const LISTS: ReadonlySet<string> = new Set(['actions', 'features', 'routes'])
+/** Folders where each file or folder is one thing the business talks about, so it gives one value. */
+const ONE_VALUE: ReadonlySet<string> = new Set(['actions', 'components', 'features', 'routes'])
 
 /** Durable Objects and other classes of a Worker have to be exported from its entry. */
 const ENTRY = 'src/server.ts'
 
 /**
- * A file gives one value, named after the file, or after the folder for an index.ts. Types are left free: fallow reports
- * the ones nobody imports, and the reviewer judges the rest. Parts of a value hang on it: MyList.Item.
+ * How much a file may give:
+ * - one: one value, named after the file, or after the folder for an index.ts. Parts of it hang on it: MyList.Item.
+ * - topic: everything about one topic, so several values. Its name is for people to judge.
+ * - list: an index.ts that says what others may use of its folder.
+ * Types are left free: fallow reports the ones nobody imports, and the reviewer judges the rest.
  */
+type Style = 'one' | 'topic' | 'list' | 'unchecked'
+
 export function checkExports(root: string, files: readonly string[]): Finding[] {
-	return files.filter(isChecked).flatMap(file => checkFile(parseFile(root, file)))
+	return files.flatMap(file => {
+		const style = styleOf(file)
+		return style === 'unchecked' ? [] : checkFile(parseFile(root, file), style)
+	})
 }
 
-function isChecked(file: string): boolean {
+function styleOf(file: string): Style {
 	if (file === ENTRY || file.endsWith('.d.ts')) {
-		return false
+		return 'unchecked'
 	}
 	const location = locate(file)
 	if (location.kind === 'domainRoot') {
-		return location.name !== 'index.ts'
+		return location.name === 'index.ts' ? 'unchecked' : 'topic'
 	}
-	return !(location.kind === 'domainFolder' && location.rest.join('/') === 'index.ts' && LISTS.has(location.folder))
+	// Outside the domains, the folder right below src.
+	const parts = location.kind === 'domainFolder' ? [location.folder, ...location.rest] : file.split('/').slice(1)
+	return styleIn(file, parts)
 }
 
-function checkFile(parsed: ParsedFile): Finding[] {
+function styleIn(file: string, [folder = '', ...rest]: readonly string[]): Style {
+	if (!ONE_VALUE.has(folder)) {
+		return file.endsWith('.tsx') ? 'one' : 'topic'
+	}
+	if (rest.length === 1 && isIndex(file)) {
+		return 'list'
+	}
+	return isShared(folder, rest) ? 'topic' : 'one'
+}
+
+/** What several routes need sits beside their folders, and what one route needs sits inside its own. */
+function isShared(folder: string, rest: readonly string[]): boolean {
+	const name = rest.at(-1) ?? ''
+	return (folder === 'routes' || folder === 'features') && name.endsWith('.ts') && !isIndex(name)
+}
+
+function checkFile(parsed: ParsedFile, style: Exclude<Style, 'unchecked'>): Finding[] {
+	if (style === 'list') {
+		return []
+	}
 	const all = parsed.exportsAll.map(({ from, line }) => ({
 		rule: 'structure/export-all',
 		file: parsed.file,
@@ -38,47 +67,47 @@ function checkFile(parsed: ParsedFile): Finding[] {
 		message: `export * passes on everything ${from} exports, so nobody can tell what this file gives.`,
 		fix: NAME_IT,
 	}))
-	return [...all, ...checkValues(parsed)]
+	const values = valueExports(parsed)
+	return [
+		...all,
+		...values.filter(value => isPassedOn(value, parsed.file)).map(value => passedOn(parsed.file, value)),
+		...(style === 'one' ? checkOneValue(parsed.file, values) : []),
+	]
 }
 
-function checkValues(parsed: ParsedFile): Finding[] {
-	const values = valueExports(parsed)
-	const owner = ownerName(parsed.file)
+function passedOn(file: string, { name, from, line }: ExportedName): Finding {
+	return {
+		rule: 'structure/export-from-elsewhere',
+		file,
+		line,
+		message: `${name} is defined in ${from}.`,
+		fix: IMPORT_IT,
+	}
+}
+
+function checkOneValue(file: string, values: readonly ExportedName[]): Finding[] {
+	const owner = ownerName(file)
 	const main = values.find(({ name }) => isNamed(name, owner)) ?? values[0]
 	if (main === undefined) {
 		return []
 	}
-	const finding = (rule: string, line: number, message: string, fix: string): Finding => ({
-		rule: `structure/${rule}`,
-		file: parsed.file,
-		line,
-		message,
-		fix,
-	})
-	const named = isNamed(main.name, owner)
-		? []
-		: [
-				finding(
-					'export-name',
-					main.line,
-					`${main.name} isn't named after its ${placeOf(parsed.file)}, ${owner}.`,
-					RENAME,
-				),
-			]
-	const passed = isPassedOn(main, parsed.file)
-		? [finding('export-from-elsewhere', main.line, `${main.name} is defined in ${main.from}.`, IMPORT_IT)]
-		: []
+	const name = {
+		rule: 'structure/export-name',
+		file,
+		line: main.line,
+		message: `${main.name} isn't named after its ${isIndex(file) ? 'folder' : 'file'}, ${owner}.`,
+		fix: RENAME,
+	}
 	const extra = values
 		.filter(value => value !== main)
-		.map(value =>
-			finding(
-				'more-than-one-export',
-				value.line,
-				`${value.name} is exported besides ${main.name}.`,
-				compose(main.name),
-			),
-		)
-	return [...named, ...passed, ...extra]
+		.map(value => ({
+			rule: 'structure/more-than-one-export',
+			file,
+			line: value.line,
+			message: `${value.name} is exported besides ${main.name}.`,
+			fix: compose(main.name),
+		}))
+	return [...(isNamed(main.name, owner) ? [] : [name]), ...extra]
 }
 
 const RENAME =
@@ -89,7 +118,7 @@ const NAME_IT = "Name what it passes on, as in export { List } from './List.tsx'
 const IMPORT_IT = "Import it from where it's defined. Only a folder's index.ts may pass on a value from its own folder."
 
 function compose(main: string): string {
-	return `Move it to a file named after it, or make it part of ${main}, as in ${main}.Item = Item. Types may stay.`
+	return `An action, a component, a feature and a route each have a file of their own. Move it there, or make it part of ${main}, as in ${main}.Item = Item. Types may stay.`
 }
 
 /** verbatimModuleSyntax marks every type that comes from another file, but not a local one passed on by name. */
@@ -140,11 +169,7 @@ function ownerName(file: string): string {
 	return isIndex(file) ? path.basename(path.dirname(file)) : path.basename(file).replace(/\.tsx?$/, '')
 }
 
-function placeOf(file: string): string {
-	return isIndex(file) ? 'folder' : 'file'
-}
-
-/** MAX_ATTEMPTS.ts and maxAttempts.ts both name MAX_ATTEMPTS. Biome decides how a file name is written. */
+/** userCard.tsx and UserCard.tsx both name UserCard. Biome decides how a file name is written. */
 function isNamed(value: string, owner: string): boolean {
 	const plain = (name: string) => name.toLowerCase().replaceAll('_', '')
 	return plain(value) === plain(owner)

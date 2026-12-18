@@ -21,6 +21,7 @@ repeat the code.
 | `.prop.test.ts`    | fast-check                        | A rule that holds for all input: parsers, sums, schemas, state machines |
 | `.visual.test.tsx` | Vitest `toMatchScreenshot`        | Components whose look is the point                                      |
 | `.e2e.ts`          | Playwright, Chrome only, with axe | The few journeys that must never break                                  |
+| `.live.test.ts`    | Vitest, only when a person asks   | Whether another company's real API still answers as our fakes do        |
 
 Use fast-check only where you can state such a rule. "For any input it doesn't throw" is rarely worth it.
 
@@ -31,15 +32,46 @@ Only in `__tests__` folders, in these places:
 - `src/domains/<domain>/<folder>/__tests__/` for `actions`, `components`, `schemas` and so on
 - `src/domains/<domain>/features/<Name>/__tests__/` and `.../routes/<name>/__tests__/`: one for each
 - `src/domains/<domain>/__tests__/` for end-to-end tests of the domain
-- `src/<folder>/__tests__/` for shared code
+- `src/lib/<folder>/__tests__/` and `src/<folder>/__tests__/` for shared code
+
+A folder's own tests may import any of its files. Tests anywhere else go through its `index.ts`, as other code does. Code that
+only tests use is dead: `archkit verify` reports it, and it is deleted with its tests. The same goes for a field of a constant
+that only tests read.
 
 A journey across several domains is tested in the domain that owns its goal. Helpers for one folder go in
-`__tests__/support/`, helpers for all in `src/testing/`.
+`__tests__/support/`, helpers for all in `src/testing/`. Don't copy one into a second test: `archkit verify` reports the same
+helper, data or schema in two tests.
+
+Tests follow the files they are for: everything about `utils/price.ts` is in `price.test.ts`, not in a test file per function.
+Split it only when it would pass 300 lines, and then by behaviour, or when some tests need a `vi.mock` or an environment that
+the others must not have: both count for the whole file.
+
+## Live tests
+
+A live test calls a real service, so it costs money or time and fails when that service is down. Nothing runs it but a person:
+not the unit run, not `archkit verify` and not mutation testing, which runs every project of `vitest.config.ts` many times.
+That is why it has a config of its own, `vitest.live.config.ts`, and a script `"test:live": "vitest run --config
+vitest.live.config.ts"`:
+
+```ts
+import { defineConfig } from 'vitest/config'
+
+export default defineConfig({
+	resolve: { tsconfigPaths: true },
+	test: { include: ['src/**/__tests__/*.live.test.ts'], testTimeout: 60_000 },
+})
+```
+
+The project named `unit` in `vitest.config.ts` leaves them out with `exclude: ['**/*.live.test.ts']`, written out there. Write few, and only ask what a
+fake can't tell you: does the real answer still pass our schema?
 
 ## Fakes
 
 Fake only what you don't own and can't run: another company's API, time. Never fake the database or your own modules: such a
 test passes when the real thing is broken.
+
+Don't add an option to your code so that a test can pass a fake, such as `fetch?: Fetch`: the app then never runs what the
+test does. Replace the thing itself: `vi.spyOn(globalThis, 'fetch')`, `vi.useFakeTimers()`.
 
 ## Is it any good?
 

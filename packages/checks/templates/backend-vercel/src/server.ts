@@ -3,8 +3,8 @@ import { Hono } from 'hono'
 import { createApp } from './app/createApp.ts'
 import { createServices } from './app/createServices.ts'
 import { env } from './env.ts'
-import { commonError } from './lib/errors/commonError.ts'
-import { createLogger } from './lib/logger/createLogger.ts'
+import { commonError } from './lib/errors/index.ts'
+import { createLogger } from './lib/logger/index.ts'
 import type { AppEnv } from './types/appEnv.ts'
 
 /** Made on the first request. Fluid compute sends many requests to one instance, so they share it. */

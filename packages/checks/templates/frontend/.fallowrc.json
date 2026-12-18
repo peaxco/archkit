@@ -8,7 +8,7 @@
 				"name": "domains",
 				"patterns": ["src/domains/**"],
 				"autoDiscover": ["src/domains"],
-				"publicFiles": ["index.ts", "features/index.ts"]
+				"publicFiles": ["index.ts", "features/index.ts", "schemas/index.ts"]
 			},
 			{ "name": "app", "patterns": ["src/app/**", "src/main.tsx"] },
 			{ "name": "testing", "patterns": ["src/testing/**"] },

@@ -1,4 +1,4 @@
-import { request } from '@/lib/http/request.ts'
+import { request } from '@/lib/http/index.ts'
 
 import { orderItemSchema } from '../schemas/orderItemSchema.ts'
 import type { OrderItem } from '../index.ts'
