@@ -14,6 +14,9 @@ import { API } from 'typescript/unstable/sync'
 import type { Node, SourceFile } from 'typescript/unstable/ast'
 import type { Checker, Type, Symbol as TypeSymbol } from 'typescript/unstable/sync'
 
+import { lineIndex } from './lines.ts'
+import { keepUntilShared } from './sharedWork.ts'
+
 export type { Checker, Node, Type }
 
 export type TypedFile = {
@@ -38,23 +41,57 @@ type Types = {
  */
 export function withTypes<Result>(root: string, read: (types: Types | null) => Result): Result {
 	const realRoot = realpathSync(root)
-	const api = new API({ cwd: realRoot })
+	const known = sessions.get(realRoot)
+	if (known !== undefined) {
+		return read(known.types)
+	}
+	const session = openSession(realRoot)
+	const forget = () => {
+		session.api.close()
+		sessions.delete(realRoot)
+	}
+	if (keepUntilShared(forget)) {
+		sessions.set(realRoot, session)
+		return read(session.types)
+	}
 	try {
-		const config = path.join(realRoot, 'tsconfig.json')
-		const project = api.updateSnapshot({ openProjects: [config] }).getProject(config)
-		if (project === undefined) {
-			return read(null)
-		}
-		const { checker, program } = project
-		return read({
+		return read(session.types)
+	} finally {
+		session.api.close()
+	}
+}
+
+type Session = { readonly api: API; readonly types: Types | null }
+
+/**
+ * The compilers opened during sharedWork, by folder: setup and layers both ask one. Starting it and reading the project is
+ * most of what a question costs.
+ */
+const sessions = new Map<string, Session>()
+
+function openSession(realRoot: string): Session {
+	const api = new API({ cwd: realRoot })
+	const config = path.join(realRoot, 'tsconfig.json')
+	const project = api.updateSnapshot({ openProjects: [config] }).getProject(config)
+	if (project === undefined) {
+		return { api, types: null }
+	}
+	const { checker, program } = project
+	const files = new Map<string, TypedFile | null>()
+	const read = (file: string) => {
+		const source = program.getSourceFile(path.join(realRoot, file))
+		return source === undefined ? null : typedFile(file, source, checker)
+	}
+	return {
+		api,
+		types: {
 			checker,
 			read: file => {
-				const source = program.getSourceFile(path.join(realRoot, file))
-				return source === undefined ? null : typedFile(file, source, checker)
+				const typed = files.has(file) ? (files.get(file) ?? null) : read(file)
+				files.set(file, typed)
+				return typed
 			},
-		})
-	} finally {
-		api.close()
+		},
 	}
 }
 
@@ -74,12 +111,13 @@ function typedFile(file: string, source: SourceFile, checker: Checker): TypedFil
 	const nodes = valueNodes(source)
 	const values = nodes.filter(isValue)
 	const types = new Map(checker.getTypeAtLocation(values).map((type, index) => [values[index], type]))
+	const lineAt = lineIndex(source.text)
 	return {
 		file,
 		nodes,
 		checker,
 		typeOf: node => types.get(node),
-		lineOf: node => source.text.slice(0, node.getStart(source)).split('\n').length,
+		lineOf: node => lineAt(node.getStart(source)),
 	}
 }
 

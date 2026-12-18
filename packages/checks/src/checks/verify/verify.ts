@@ -3,6 +3,7 @@ import path from 'node:path'
 import { ConfigError } from '../../lib/config.ts'
 import { crashed } from '../../lib/findings.ts'
 import { loadProject } from '../../lib/project.ts'
+import { sharedWork } from '../../lib/sharedWork.ts'
 import { checkedWorkspaces } from '../../lib/workspace.ts'
 import { generated } from '../generated/generated.ts'
 import { layers } from '../layers/layers.ts'
@@ -17,7 +18,16 @@ import type { Project } from '../../lib/project.ts'
 
 type Stage = 'fast' | 'full'
 
-type ProjectReport = { readonly project: string; readonly results: readonly CheckResult[] }
+/** A result with how long its check took. */
+type TimedResult = CheckResult & { readonly durationMs: number }
+
+type ProjectReport = { readonly project: string; readonly results: readonly TimedResult[] }
+
+type VerifyOptions = {
+	readonly stage: Stage
+	/** Only these checks, from either stage. Every check when it is empty. */
+	readonly only: ReadonlySet<string>
+}
 
 type Check = { readonly name: string; readonly run: (project: Project) => CheckResult }
 
@@ -26,19 +36,30 @@ const own = (run: (project: Project) => CheckResult): Check => ({ name: run.name
 const OWN_FAST: readonly Check[] = [own(setup), own(structure), own(layers)]
 const OWN_FULL: readonly Check[] = [own(coverage), own(unsafeMigrations), own(generated)]
 
+/** Every check's name, for --only. */
+export const CHECK_NAMES: readonly string[] = [
+	...new Set([...OWN_FAST, ...OWN_FULL].map(check => check.name).concat(TOOLS.map(tool => tool.check))),
+].sort()
+
 /** Cheap checks run first. onResult is called as each one finishes. */
 export function verify(
 	root: string,
-	stage: Stage,
-	onResult: (project: string, result: CheckResult) => void,
+	{ stage, only }: VerifyOptions,
+	onResult: (project: string, result: TimedResult) => void,
 ): ProjectReport[] {
 	return ['.', ...checkedWorkspaces(loadProject(root))].map(name => {
 		const project = loadProject(path.join(root, name))
-		const results = checksFor(project, stage).map(check => {
-			const result = runCheck(check, project)
-			onResult(name, result)
-			return result
-		})
+		const checks = checksFor(project, only.size > 0 ? 'full' : stage).filter(
+			check => only.size === 0 || only.has(check.name),
+		)
+		const results = sharedWork(() =>
+			checks.map(check => {
+				const started = performance.now()
+				const result = { ...runCheck(check, project), durationMs: Math.round(performance.now() - started) }
+				onResult(name, result)
+				return result
+			}),
+		)
 		return { project: name, results }
 	})
 }

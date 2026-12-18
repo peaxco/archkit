@@ -4,6 +4,9 @@ import path from 'node:path'
 import { parseSync } from 'oxc-parser'
 import type { Node, Program } from 'oxc-parser'
 
+import { lineIndex } from './lines.ts'
+import { keepUntilShared } from './sharedWork.ts'
+
 export type { Node }
 
 export type ImportedModule = {
@@ -38,15 +41,27 @@ export type ParsedFile = {
 	readonly lineAt: (offset: number) => number
 }
 
+/** Files parsed during sharedWork. */
+const parses = new Map<string, ParsedFile>()
+
 export function parseFile(root: string, file: string): ParsedFile {
-	return parseSource(file, readFileSync(path.join(root, file), 'utf8'))
+	const key = path.join(root, file)
+	const known = parses.get(key)
+	if (known !== undefined) {
+		return known
+	}
+	const parsed = parseSource(file, readFileSync(key, 'utf8'))
+	if (parses.size > 0 || keepUntilShared(() => parses.clear())) {
+		parses.set(key, parsed)
+	}
+	return parsed
 }
 
 type Module = ReturnType<typeof parseSync>['module']
 
 function parseSource(file: string, source: string): ParsedFile {
 	const { program, module, comments } = parseSync(file, source)
-	const lineAt = (offset: number) => source.slice(0, offset).split('\n').length
+	const lineAt = lineIndex(source)
 	const dynamic = dynamicImports(module, source)
 	const imports = [...staticImports(module), ...reExports(module), ...dynamic.known].map(
 		({ start, ...imported }) => ({ ...imported, line: lineAt(start) }),
