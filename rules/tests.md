@@ -43,8 +43,8 @@ A journey across several domains is tested in the domain that owns its goal. Hel
 helper, data or schema in two tests.
 
 Tests follow the files they are for: everything about `utils/price.ts` is in `price.test.ts`, not in a test file per function.
-Split it only when it would pass 300 lines, and then by behaviour, or when some tests need a `vi.mock` or an environment that
-the others must not have: both count for the whole file.
+Split it only when it would pass 300 lines, and then by behaviour, or when some tests need a `vi.mock` of a package or an
+environment that the others must not have: both count for the whole file.
 
 ## Live tests
 
@@ -68,7 +68,8 @@ fake can't tell you: does the real answer still pass our schema?
 ## Fakes
 
 Fake only what you don't own and can't run: another company's API, time. Never fake the database or your own modules: such a
-test passes when the real thing is broken.
+test passes when the real thing is broken. `archkit verify` fails on a `vi.mock` of your own code. `{ spy: true }` is allowed:
+it only watches the real one.
 
 Don't add an option to your code so that a test can pass a fake, such as `fetch?: Fetch`: the app then never runs what the
 test does. Replace the thing itself: `vi.spyOn(globalThis, 'fetch')`, `vi.useFakeTimers()`.
@@ -79,7 +80,13 @@ Coverage says what ran, not what was checked. `archkit verify` changes your code
 (mutation testing). A change that no test notices is listed as a survivor. Read survivors in code with decisions in it:
 each one is a bug you could ship today. Don't chase them in texts and configuration.
 
+Each permission check needs a test in which somebody who isn't allowed is refused, and nothing has changed afterwards.
+`archkit verify` takes the check out, and fails when no test notices, however good the score is.
+
 That run takes minutes. While you write the tests, `yarn fallow mutation --plan --base <base>` lists in seconds the changed
 lines it will break, without running anything (`<base>` is the branch this one starts from, usually `main`). Each line there
-needs a test that fails when it changes. `yarn fallow health --coverage-gaps` names files and exports that no test reaches
-at all.
+needs a test that fails when it changes. In a backend, add `--allow-side-effects`, as `archkit verify` does: without it,
+the permission checks are missing from the list. `yarn fallow health --coverage-gaps` names files and exports that no test
+reaches at all.
+
+A test that can't fail is worse than none. `archkit verify` also fails on `expect(true).toBe(true)` and on `skipIf(true)`.

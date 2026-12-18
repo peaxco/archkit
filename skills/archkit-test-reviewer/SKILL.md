@@ -37,6 +37,9 @@ Also run `yarn fallow health --coverage-gaps`. It takes seconds and names files 
 | `fallow/weakened-tests`                          | This change removed checks or skipped tests                             |
 | `fallow/untested-file`, `fallow/untested-export` | No test even imports this file or export (no prefix in `fallow health`) |
 
+`archkit verify` already fails on `structure/fakes-own-code`, `structure/checks-a-constant`, `structure/always-skipped` and
+`mutation/untested-refusal`, a permission check that no test sees refuse. Here they need a verdict like any other test.
+
 If `survivors` is skipped, the code was never broken on purpose: say so in the review.
 
 Facts are hints and can be wrong. A check may hide in a helper from another file, and a change in a text that nobody relies on
@@ -125,6 +128,7 @@ Put the most useful change first. Give a reason that can be checked ("passes whe
 
 Change one test at a time. A fixed test must fail when you break the code and pass when you put it back: show both.
 `yarn fallow mutation --plan --base <base>` lists the changed lines that mutation testing will break, in seconds and
-without running anything (`<base>` is the branch this one starts from, usually `main`): a new test should notice those. Before
+without running anything (`<base>` is the branch this one starts from, usually `main`): a new test should notice those. In a backend, add
+`--allow-side-effects`, or the permission checks are missing from it. Before
 deleting, name the test that covers the same bug, or say that nothing needs covering. The rules for writing tests are in
 `${CLAUDE_PLUGIN_ROOT}/rules/tests.md`. End with `yarn archkit verify`.

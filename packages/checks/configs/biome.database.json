@@ -1,5 +1,44 @@
 {
 	"files": {
 		"includes": ["!!**/drizzle"]
-	}
+	},
+	"linter": {
+		"rules": {
+			"nursery": {
+				"noDrizzleDbObjectInsideTransaction": {
+					"level": "error",
+					"options": {
+						"drizzleObjectName": ["db"]
+					}
+				}
+			},
+			"suspicious": {
+				"noDrizzleDeleteWithoutWhere": {
+					"level": "error",
+					"options": {
+						"drizzleObjectName": ["db", "tx"]
+					}
+				},
+				"noDrizzleUpdateWithoutWhere": {
+					"level": "error",
+					"options": {
+						"drizzleObjectName": ["db", "tx"]
+					}
+				}
+			}
+		}
+	},
+	"overrides": [
+		{
+			"includes": ["**/__tests__/**", "**/src/testing/**"],
+			"linter": {
+				"rules": {
+					"suspicious": {
+						"noDrizzleDeleteWithoutWhere": "off",
+						"noDrizzleUpdateWithoutWhere": "off"
+					}
+				}
+			}
+		}
+	]
 }

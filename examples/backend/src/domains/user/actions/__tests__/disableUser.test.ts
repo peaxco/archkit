@@ -19,11 +19,14 @@ const signedInUser = async () => {
 	return { services, token: session.id }
 }
 
-it('signs the user out and asks for the email', async () => {
+it('signs the user out, nobody else, and asks for the email', async () => {
 	const { services, token } = await signedInUser()
+	await services.db.insert(userTable).values({ id: OTHER, email: 'bob@example.com', status: 'active' })
+	const other = await startSession(services, OTHER)
 	const disabled = await disableUser(CALLER, services, { id: ID, reason: 'abuse' })
 	expect(await getUser(CALLER, services, ID)).toEqual(disabled)
 	expect(await identifyCaller(services, token)).toBeNull()
+	expect(await identifyCaller(services, other.id)).toEqual({ kind: 'user', userId: OTHER })
 	const emailed: string[] = []
 	const sendUserDisabledEmail = async ({ userId }: { userId: string }) => void emailed.push(userId)
 	await runNextJob(services, { sendUserDisabledEmail })

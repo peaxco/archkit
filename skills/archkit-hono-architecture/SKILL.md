@@ -124,8 +124,8 @@ Go through these before you finish:
 
 - Could any boolean or optional field you added be a union?
 - Is each topic in one file, and did you split only where the business does? Is something now written twice?
-- If the project has permissions: does each action that needs one check it first, and does a test prove that somebody
-  else can't?
+- If the project has permissions: does each action that needs one check it first, and is it the right one? The script only
+  finds a check in changed code that no test sees refuse, not one that is missing.
 - Is an email or an outside call made inside a transaction? It can't be rolled back: see `database.md`.
 - Did a schema read all data from outside? The script finds the usual ways around it, not every one.
 - Does each error code say what happened, in the caller's words?

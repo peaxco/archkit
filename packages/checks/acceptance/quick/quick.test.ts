@@ -15,7 +15,10 @@ it.each(['backend', 'frontend'] as const)('the %s example passes the fast checks
 
 /** What the fast checks find in an eval's project on purpose, because the eval is about it. */
 const PLANTED: Readonly<Record<string, readonly string[]>> = {
-	'review-mixed-tests': ['fallow/low-signal-test src/domains/user/actions/__tests__/getUser.test.ts'],
+	'review-mixed-tests': [
+		'fallow/low-signal-test src/domains/user/actions/__tests__/getUser.test.ts',
+		'structure/fakes-own-code src/domains/user/actions/__tests__/getUser.test.ts',
+	],
 }
 
 /** Evals that start where archkit isn't: one starts a project, one checks that no skill is used. */

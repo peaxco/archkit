@@ -11,6 +11,7 @@ import { setup } from '../setup/setup.ts'
 import { structure } from '../structure/structure.ts'
 import { TOOLS } from '../tools/catalog.ts'
 import { coverage } from '../tools/coverage.ts'
+import { mutation } from '../tools/mutation.ts'
 import { appliesTo, runTool } from '../tools/runTool.ts'
 import { unsafeMigrations } from '../tools/squawk.ts'
 import type { CheckResult } from '../../lib/findings.ts'
@@ -34,7 +35,13 @@ type Check = { readonly name: string; readonly run: (project: Project) => CheckR
 const own = (run: (project: Project) => CheckResult): Check => ({ name: run.name, run })
 
 const OWN_FAST: readonly Check[] = [own(setup), own(structure), own(layers)]
-const OWN_FULL: readonly Check[] = [own(coverage), own(unsafeMigrations), own(generated)]
+const OWN_FULL: readonly Check[] = [
+	own(coverage),
+	own(unsafeMigrations),
+	own(generated),
+	// The slowest, so what the others find is on the screen first.
+	own(mutation),
+]
 
 /** Every check's name, for --only. */
 export const CHECK_NAMES: readonly string[] = [
