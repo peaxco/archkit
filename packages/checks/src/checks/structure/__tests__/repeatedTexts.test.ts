@@ -47,6 +47,12 @@ it('takes words with a hyphen for a sentence', () => {
 	expect(of(code)).toEqual(['structure/repeated-text src/app/f0.tsx:1'])
 })
 
+it('reads a long line of hyphens at once', () => {
+	expect(of(`const a = 'The report of this month a${'-'.repeat(200)}!'`)).toEqual([
+		'structure/repeated-text src/app/f0.tsx:1',
+	])
+})
+
 it('leaves tests and their helpers alone', () => {
 	const code = `const a = '${TEXT}'`
 	const files = { 'src/app/a.ts': code, 'src/app/b.ts': code, 'src/app/__tests__/a.test.ts': code }

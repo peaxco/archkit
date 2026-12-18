@@ -24,7 +24,7 @@ const CLASS_FUNCTIONS: ReadonlySet<string> = new Set([
 	'twMerge',
 ])
 /** gap-2, hover:underline, w-[3rem], -mt-1 */
-const CLASS_NAME = /^[!-]?[a-z][a-z0-9]*(?:[-:/[][^\s,;.!?]*)+$/
+const CLASS_NAME = /^[!-]?[a-z][a-z0-9]*[-:/[][^\s,;.!?]*$/
 
 type Text = { readonly text: string; readonly file: string; readonly line: number }
 
