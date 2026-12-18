@@ -48,18 +48,17 @@ claude plugin marketplace add <path to this folder>
 claude plugin install archkit-skills@archkit
 ```
 
-Agents that don't load plugins, such as dotsso's, read a project's own `.claude/skills`. From the project's
-folder, copy the skills it needs (a frontend takes `archkit-react-architecture` in place of the Hono one) with the rules
-they link to, point the links at the copies, and format them. Run it again after an upgrade: it starts from a clean copy.
-Copies with the old names, without `archkit-` (`hono-architecture`, `test-reviewer`), are left: delete those once.
+Agents that don't load plugins read a project's own `.claude/skills`. For them, copy the skills of the installed
+archkit into the project, at the root of the repository:
 
 ```bash
-rm -rf .claude/skills/archkit-* .claude/archkit && mkdir -p .claude/skills .claude/archkit
-for skill in archkit-hono-architecture archkit-test-reviewer archkit-code-review; do cp -R <archkit>/skills/$skill .claude/skills/; done
-cp -R <archkit>/rules .claude/archkit/rules
-perl -pi -e 's#\$\{CLAUDE_PLUGIN_ROOT\}/rules/#.claude/archkit/rules/#g; s#\$\{CLAUDE_PLUGIN_ROOT\}/skills/#.claude/skills/#g; s#\$\{CLAUDE_PLUGIN_ROOT\}/examples/#https://github.com/peaxco/archkit/tree/main/examples/#g' .claude/skills/archkit-*/SKILL.md
-yarn prettier --write .claude
+yarn archkit skills
 ```
+
+It copies the architecture skill of each app (Hono, React, or both in a monorepo), the test reviewer and the code
+reviewer, with the rules they link to in `.claude/archkit`. Links point at the copies, and examples at this version's
+tag on GitHub. Run it again after an upgrade: `verify` says when the copies are from another version. Copies with the
+old names, without `archkit-` (`hono-architecture`, `test-reviewer`), are left: delete those once.
 
 ## Start a project
 
@@ -125,13 +124,15 @@ After that:
 
 Run them as `yarn archkit <command>`. In a monorepo, run `verify` at the root: it checks every workspace.
 
-| Command               | What it does                                                             |
-| --------------------- | ------------------------------------------------------------------------ |
-| `verify`              | Every check. Run it before you say that something is done                |
-| `verify --fast`       | Leaves out tests, browsers and mutation testing. The commit hook runs it |
-| `verify --json`       | The same report, as JSON                                                 |
-| `test-facts [--fast]` | Lists every test, and where to look in a review                          |
-| `test-verdicts`       | Adds up a review: one `<verdict> <file>:<line>` per line on stdin        |
+| Command               | What it does                                                                    |
+| --------------------- | ------------------------------------------------------------------------------- |
+| `verify`              | Every check. Run it before you say that something is done                       |
+| `verify --fast`       | Leaves out tests, browsers and mutation testing. The commit hook runs it        |
+| `verify --json`       | The same report, as JSON                                                        |
+| `test-facts [--fast]` | Lists every test, and where to look in a review                                 |
+| `test-verdicts`       | Adds up a review: one `<verdict> <file>:<line>` per line on stdin               |
+| `sync [--check]`      | Brings archkit's configs, plugins and tool versions up to the installed archkit |
+| `skills [--check]`    | Copies archkit's skills into `.claude`, for agents that load no plugins         |
 
 `test-facts` and `test-verdicts` run inside one app. In a monorepo, run them there as `yarn run -T archkit`, because
 archkit is installed at the root.
@@ -166,6 +167,28 @@ minutes for the checks a commit waits for, fifteen for the others.
 | 2    | The project can't be read, such as an invalid `archkit.json`, or Node is too old |
 | 3    | A check crashed. That is a bug in archkit: the other checks still report         |
 
+## Upgrading
+
+Raise `@peax/archkit` (`yarn up @peax/archkit`), then run sync at the root of the repository:
+
+```bash
+yarn archkit sync --check   # what would change
+yarn archkit sync
+yarn install && yarn archkit verify
+```
+
+sync writes what `init` would write today, as far as archkit owns it:
+
+| Files                                                          | What sync does                                                                                                  |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `biome-plugins/*`, `.prettierrc.json`, `commitlint.config.mjs` | Replaces them with archkit's                                                                                    |
+| `biome.json`, `.fallowrc.json`, every `tsconfig.json`          | Puts archkit's settings back. Settings the project added stay                                                   |
+| `.gitignore`, `.prettierignore`                                | Adds archkit's lines that are missing                                                                           |
+| `package.json`                                                 | Raises a tool below the version archkit was tested with                                                         |
+| `.husky/*`, `.github/workflows/verify.yml`                     | Adds them when missing. Shows how a changed one differs from archkit's, and replaces it only with `--overwrite` |
+
+It never touches `src/`. A finding that sync fixes says so.
+
 ## Deploying a backend to Vercel
 
 ```bash
@@ -199,8 +222,10 @@ templates or checks changed. The whole acceptance suite runs each night, and on 
 
 The package is `@peax/archkit` in `packages/checks`. To release it:
 
-1. Raise `version` in `packages/checks/package.json`, and run `yarn test:acceptance` once.
-2. Merge it to `main`.
+1. Raise `version` in `packages/checks/package.json` and in `.claude-plugin/plugin.json`: the skills and the package
+   are released together, and a test fails when the two differ.
+2. Run `yarn test:acceptance` once, or label the pull request `acceptance`.
+3. Merge it to `main`.
 
 `.github/workflows/publish.yml` then checks the code, publishes the version if npm doesn't have it yet, with
 provenance, and tags it `v<version>`. It needs no token: on npmjs.com, the package's trusted publisher is GitHub Actions,

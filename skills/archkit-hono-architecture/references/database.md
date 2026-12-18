@@ -34,7 +34,7 @@ Remove a column in two releases: first stop using it, then drop it. While deploy
 
 **A foreign key to another domain's table** can't be in the Drizzle table, because that needs an import from inside the other
 domain. Write it in SQL: `yarn drizzle-kit generate --custom --name session_belongs_to_user`. Add it as `NOT VALID` and
-validate it in a second migration, as in `examples/backend/drizzle`.
+validate it in a second migration, as in `${CLAUDE_PLUGIN_ROOT}/examples/backend/drizzle`.
 
 Give the role that runs migrations a `lock_timeout`, so that a waiting migration can't stop the whole site.
 
@@ -55,7 +55,7 @@ They can't be rolled back, so they never happen inside a transaction. Ask what h
 | Annoying at most (a notification)     | Call it after the commit. Log a failure and carry on                 |
 | Somebody loses money, access or trust | Save a job in the same transaction. A worker does it and tries again |
 
-The second is the outbox, as in `examples/backend/src/domains/job`. Copy all of it, because each part prevents a real outage:
+The second is the outbox, as in `${CLAUDE_PLUGIN_ROOT}/examples/backend/src/domains/job`. Copy all of it, because each part prevents a real outage:
 
 - `claimJob` counts the try and hides the job for a while. So one that always fails doesn't stop the others.
 - The handler runs outside any transaction, so a slow mail server holds no locks.

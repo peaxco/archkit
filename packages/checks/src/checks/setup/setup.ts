@@ -3,10 +3,12 @@ import path from 'node:path'
 
 import { z } from 'zod'
 
+import { copiedSkillsVersion, SKILLS_VERSION_FILE } from '../../commands/skills.ts'
 import { toResult } from '../../lib/findings.ts'
+import { ownVersionNumber, PACKAGE_ROOT } from '../../lib/ownFiles.ts'
 import { parseJson } from '../../lib/parseJson.ts'
 import { run } from '../../lib/run.ts'
-import { partsOf } from '../../lib/sharedConfigs.ts'
+import { orSync, partsOf } from '../../lib/sharedConfigs.ts'
 import { exemptPaths, isRepoRoot, repoParts, uncheckedWorkspaces } from '../../lib/workspace.ts'
 import type { CheckResult, Finding } from '../../lib/findings.ts'
 import type { Project } from '../../lib/project.ts'
@@ -19,6 +21,12 @@ import { checkTypescript } from './typescript.ts'
 const MINIMUM_NODE = 24
 
 const WORKFLOW = '.github/workflows/verify.yml'
+
+/** Files that init copies from archkit as they are. */
+const COPIES = [
+	['commitlint.config.mjs', 'configs/commitlint.mjs'],
+	['.prettierrc.json', 'configs/prettier.json'],
+] as const
 
 const packageSchema = z.looseObject({ packageManager: z.string().optional() })
 
@@ -86,12 +94,35 @@ function checkRepo(project: Project): Finding[] {
 		...checkSingleBiomeConfig(project.files),
 		...checkWorkspaces(project),
 	)
-	for (const file of ['commitlint.config.mjs', '.prettierrc.json']) {
+	for (const [file, source] of COPIES) {
+		const own = read(root, file)
 		if (!existsSync(path.join(root, file))) {
-			findings.push(finding(file, 'It is missing.', 'Copy it from the archkit template.'))
+			findings.push(finding(file, 'It is missing.', orSync('Copy it from the archkit template.')))
+		} else if (own !== readFileSync(path.join(PACKAGE_ROOT, source), 'utf8')) {
+			findings.push(
+				finding(file, "It differs from archkit's copy.", orSync(`Copy node_modules/@peax/archkit/${source}.`)),
+			)
 		}
 	}
-	return [...findings, ...checkGates(root), ...checkInstalledHooks(root)]
+	return [...findings, ...checkGates(root), ...checkInstalledHooks(root), ...checkSkillCopies(root)]
+}
+
+/** Copies of the skills from another archkit tell the agent about rules this one no longer has, or lack new ones. */
+function checkSkillCopies(root: string): Finding[] {
+	const copied = copiedSkillsVersion(root)
+	const installed = ownVersionNumber()
+	if (copied === null || copied === installed) {
+		return []
+	}
+	return [
+		{
+			rule: 'setup/skills-outdated',
+			file: SKILLS_VERSION_FILE,
+			line: 1,
+			message: `The skills in .claude are from archkit ${copied}, and this is ${installed}.`,
+			fix: 'Run yarn archkit skills.',
+		},
+	]
 }
 
 /** Without this, a new app would go unchecked and the report would still say that everything is fine. */
@@ -172,7 +203,9 @@ function checkInstalledHooks(root: string): Finding[] {
 function checkFallow(project: Project): Finding[] {
 	const raw = readJson(project.root, '.fallowrc.json')
 	if (raw === null) {
-		return [finding('.fallowrc.json', "It is missing or can't be read.", 'Copy it from the archkit template.')]
+		return [
+			finding('.fallowrc.json', "It is missing or can't be read.", orSync('Copy it from the archkit template.')),
+		]
 	}
 	return checkFallowConfig(raw, project.config.kind, exemptPaths(project), partsOf(project.config))
 }

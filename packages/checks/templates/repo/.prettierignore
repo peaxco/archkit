@@ -2,3 +2,6 @@
 dist
 # {{drizzle}}
 **/generated
+# Copies of archkit's skills, written by archkit skills
+.claude/archkit
+.claude/skills/archkit-*

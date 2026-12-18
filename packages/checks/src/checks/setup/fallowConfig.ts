@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util'
 
 import { z } from 'zod'
 
-import { absentFrom, describeAbsent, FALLOW_SOURCES, sharedFallow } from '../../lib/sharedConfigs.ts'
+import { absentFrom, describeAbsent, FALLOW_SOURCES, orSync, sharedFallow } from '../../lib/sharedConfigs.ts'
 import type { ProjectKind } from '../../lib/config.ts'
 import type { Finding } from '../../lib/findings.ts'
 import type { Part } from '../../lib/sharedConfigs.ts'
@@ -47,7 +47,7 @@ type Boundaries = NonNullable<FallowConfig['boundaries']>
 const FILE = '.fallowrc.json'
 
 /** Everything else must be archkit's, exactly: a mutation score of 0 or a higher complexity would hide problems quietly. */
-const OWN_SETTINGS = new Set([
+export const FALLOW_OWN_SETTINGS = new Set([
 	'$schema',
 	'boundaries',
 	'entry',
@@ -113,7 +113,7 @@ export function checkFallowConfig(
 
 /** archkit's settings are all there: the shared ones unchanged, the lists the project may grow with every item. */
 function checkShared(config: FallowConfig, shared: FallowConfig): Finding[] {
-	const isOwn = (at: string) => OWN_SETTINGS.has(at.split('.')[0] ?? '')
+	const isOwn = (at: string) => FALLOW_OWN_SETTINGS.has(at.split('.')[0] ?? '')
 	return absentFrom(shared, config)
 		.filter(absent => isOwn(absent.path))
 		.map(absent => {
@@ -124,9 +124,9 @@ function checkShared(config: FallowConfig, shared: FallowConfig): Finding[] {
 
 function checkSettings(config: FallowConfig, shared: FallowConfig): Finding[] {
 	const keys = new Set([...Object.keys(config), ...Object.keys(shared)])
-	const copy = `Set it as node_modules/@peax/archkit/${FALLOW_SOURCES} has it.`
+	const copy = orSync(`Set it as node_modules/@peax/archkit/${FALLOW_SOURCES} has it.`)
 	return [...keys]
-		.filter(key => !OWN_SETTINGS.has(key) && !isDeepStrictEqual(config[key], shared[key]))
+		.filter(key => !FALLOW_OWN_SETTINGS.has(key) && !isDeepStrictEqual(config[key], shared[key]))
 		.map(key => {
 			if (!(key in shared)) {
 				return problem(`"${key}" is not a setting of archkit's.`, `Remove it from ${FILE}.`)
@@ -193,7 +193,7 @@ function checkLevels({ rules }: FallowConfig, shared: FallowConfig): Finding[] {
 
 function checkBoundaries(boundaries: Boundaries | undefined, publicFiles: readonly string[]): Finding[] {
 	if (boundaries === undefined) {
-		return [problem('It has no boundaries.', 'Copy "boundaries" from the archkit template.')]
+		return [problem('It has no boundaries.', orSync('Copy "boundaries" from the archkit template.'))]
 	}
 	const isCovered =
 		boundaries.coverage?.requireAllFiles === true &&

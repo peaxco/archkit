@@ -7,7 +7,14 @@
 		"@peax/archkit/configs/biome.frontend.json",
 		"@peax/archkit/configs/biome.database.json"
 	],
-	"files": { "includes": ["!!packages/checks/templates", "!!packages/checks/acceptance/domains", "!!evals"] },
+	"files": {
+		"includes": [
+			"!!packages/checks/templates",
+			"!!packages/checks/acceptance/domains",
+			"!!evals",
+			"!!packages/checks/claude"
+		]
+	},
 	"overrides": [
 		{
 			"includes": ["examples/**"],

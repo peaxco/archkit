@@ -9,3 +9,4 @@ coverage/
 !.yarn/releases
 test-results/
 playwright-report/
+packages/checks/claude/

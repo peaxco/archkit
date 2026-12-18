@@ -8,6 +8,8 @@ import { listTests, testFacts } from './checks/testFacts/testFacts.ts'
 import { countVerdicts } from './checks/testFacts/verdicts.ts'
 import { verify } from './checks/verify/verify.ts'
 import { INIT_OPTIONS, init, layoutOf } from './commands/init.ts'
+import { copySkills, describeSkills } from './commands/skills.ts'
+import { describeSync, sync } from './commands/sync.ts'
 import { ConfigError } from './lib/config.ts'
 import { loadProject } from './lib/project.ts'
 import { describe, isFailure } from './lib/report.ts'
@@ -20,6 +22,10 @@ const HELP = `archkit <command>
   init --backend|--frontend         Start a project here [--name]
        --monorepo --backend --frontend  A monorepo with contracts and one or both apps
        --runtime node|cloudflare|vercel --database  For a backend: where it runs, and Postgres
+  sync [--check] [--overwrite]      Bring archkit's configs, plugins and versions up to this archkit.
+                                    --check only says what would change. --overwrite also replaces
+                                    hooks and the workflow, which sync otherwise only compares
+  skills [--check]                  Copy archkit's skills into .claude, for agents that load no plugins
 `
 
 const { values, positionals } = parseArgs({
@@ -31,6 +37,8 @@ const { values, positionals } = parseArgs({
 		name: { type: 'string', default: path.basename(process.cwd()) },
 		...INIT_OPTIONS,
 		help: { type: 'boolean', short: 'h', default: false },
+		check: { type: 'boolean', default: false },
+		overwrite: { type: 'boolean', default: false },
 	},
 })
 
@@ -63,6 +71,8 @@ function refuse(reason: string): number {
 const COMMANDS: Readonly<Record<string, (argument: string | undefined) => number>> = {
 	help,
 	init: start,
+	sync: syncProject,
+	skills: skillsOfProject,
 	verify: verifyAll,
 	'test-facts': factsAboutTests,
 	'test-verdicts': addUpVerdicts,
@@ -71,6 +81,26 @@ const COMMANDS: Readonly<Record<string, (argument: string | undefined) => number
 function main([command = 'help', argument]: readonly string[]): number {
 	const named = COMMANDS[values.help ? 'help' : command]
 	return named === undefined ? refuse(`Unknown command "${command}".\n\n${HELP}`) : named(argument)
+}
+
+function syncProject(): number {
+	const options = { check: values.check, overwrite: values.overwrite }
+	return print(describeSync(sync(process.cwd(), options), options))
+}
+
+function skillsOfProject(): number {
+	const options = { check: values.check }
+	return print(describeSkills(copySkills(process.cwd(), options), options))
+}
+
+/** Refusals go to stderr, everything else to stdout. */
+function print({ text, exitCode }: { readonly text: string; readonly exitCode: number }): number {
+	if (exitCode === 2) {
+		console.error(text)
+	} else {
+		console.log(text)
+	}
+	return exitCode
 }
 
 function help(): number {

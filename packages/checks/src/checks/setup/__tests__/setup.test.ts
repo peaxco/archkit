@@ -129,3 +129,11 @@ it('accepts the command in a step with more lines', () => {
 	const content = `- run: |\n      echo start\n      ${VERIFY} --ci # everything\n  continue-on-error: false\n`
 	expect(problems(BACKEND, { [file]: content }, file)).toEqual([])
 })
+
+it("notices copies of the skills from another version of archkit, and copies of archkit's configs that differ", () => {
+	const files = { '.claude/archkit/VERSION': '0.0.1\n', '.prettierrc.json': '{}\n' }
+	expect(problems(FRONTEND, files, '.claude/archkit/VERSION')).toEqual([
+		expect.stringContaining('from archkit 0.0.1'),
+	])
+	expect(problems(FRONTEND, files, '.prettierrc.json')).toEqual(["It differs from archkit's copy."])
+})
