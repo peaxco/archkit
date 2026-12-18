@@ -3,6 +3,14 @@
 Every release of `@peax/archkit`, newest first. A pull request that raises `version` in `package.json` adds its section
 here: CI fails without one.
 
+## 0.3.1 - 2026-12-18
+
+### Fixed
+
+- The `changes` check and `archkit test-facts` find removed tests before they are committed. When the tested code had moved to a
+  file that git didn't know yet, `verify` passed and CI failed after the commit. Tests that only moved to a new file are no
+  longer reported before the commit.
+
 ## 0.3.0 - 2026-12-18
 
 ### Added
