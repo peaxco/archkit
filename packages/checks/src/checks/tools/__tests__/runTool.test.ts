@@ -8,6 +8,8 @@ import { TOOLS } from '../catalog.ts'
 import { runCommand, runTool } from '../runTool.ts'
 
 const CHANGES = TOOLS.find(tool => tool.check === 'changes') ?? expect.unreachable('the catalog has no changes check')
+/** Reads what a stand-in for fallow prints. */
+const READ_CHANGES = { ...CHANGES, runWith: null }
 
 const READING = {
 	parse: null,
@@ -49,7 +51,7 @@ it('skips, as for a missing tool, when the command says that something outside t
 
 it('passes a change whose only weakening is in the fallow config, which the setup check guards', () => {
 	const line = 'weakened-tests:.fallowrc.json:0:added-suppression error -> warn,severity=error,kind=rule-severity'
-	expect(runCommand('changes', tmpdir(), 'sh', ['-c', `echo '${line}'; exit 1`], CHANGES)).toEqual({
+	expect(runCommand('changes', tmpdir(), 'sh', ['-c', `echo '${line}'; exit 1`], READ_CHANGES)).toEqual({
 		status: 'passed',
 		check: 'changes',
 	})
@@ -65,7 +67,7 @@ it('passes when what is left after the fallow config is a warning, such as an ad
 		tmpdir(),
 		'sh',
 		['-c', `printf '%s\\n' ${lines.map(l => `'${l}'`).join(' ')}; exit 1`],
-		CHANGES,
+		READ_CHANGES,
 	)
 	expect(result).toEqual({ status: 'passed', check: 'changes' })
 })
@@ -80,7 +82,7 @@ it('still fails on weakened tests', () => {
 		tmpdir(),
 		'sh',
 		['-c', `printf '%s\\n' ${lines.map(l => `'${l}'`).join(' ')}; exit 1`],
-		CHANGES,
+		READ_CHANGES,
 	)
 	expect(result).toMatchObject({
 		status: 'failed',

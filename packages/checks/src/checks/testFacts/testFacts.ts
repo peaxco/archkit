@@ -3,9 +3,11 @@ import { toResult } from '../../lib/findings.ts'
 import { findBase } from '../../lib/git.ts'
 import { isTestFile, sourceFiles } from '../../lib/project.ts'
 import { outputOf, run } from '../../lib/run.ts'
+import { runAudit } from '../tools/audit.ts'
 import { parseFallow } from '../tools/parsers.ts'
 import type { CheckResult, Finding } from '../../lib/findings.ts'
 import type { Project } from '../../lib/project.ts'
+import type { RunResult } from '../../lib/run.ts'
 
 import { fileFacts } from './fileFacts.ts'
 import { readTests } from './readTests.ts'
@@ -63,15 +65,15 @@ function changedFiles(root: string): ReadonlySet<string> {
 function fallowFacts(root: string): Finding[] {
 	const base = findBase(root)
 	const format = ['--format', 'compact', '--quiet']
-	const audit = base.status === 'found' ? runFallow(root, ['audit', ...format, '--base', base.commit]) : []
-	const found = [...runFallow(root, format), ...audit]
+	const audit =
+		base.status === 'found' ? readFallow(root, runAudit(root, ['audit', ...format, '--base', base.commit])) : []
+	const found = [...readFallow(root, run(root, 'fallow', format)), ...audit]
 	const unique = new Map(found.map(finding => [`${finding.rule}${finding.file}${finding.line}`, finding]))
 	return [...unique.values()].filter(({ rule }) => TEST_RULES.has(rule))
 }
 
 /** fallow also fails when it finds something. Failing without a finding means that it checked nothing. */
-function runFallow(root: string, args: readonly string[]): Finding[] {
-	const result = run(root, 'fallow', args)
+function readFallow(root: string, result: RunResult): Finding[] {
 	if (result.status === 'missing') {
 		return [notRun('it is not installed')]
 	}

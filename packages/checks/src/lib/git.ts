@@ -30,7 +30,7 @@ export function findBase(root: string): Base {
 	return notFound(NO_COMMIT.test(named) ? 'a main branch' : `ARCHKIT_BASE (${named})`)
 }
 
-function hasUncommittedWork(root: string): boolean {
+export function hasUncommittedWork(root: string): boolean {
 	return (outputOf(root, 'git', ['status', '--porcelain']) ?? '') !== ''
 }
 
