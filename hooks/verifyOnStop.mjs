@@ -15,6 +15,9 @@ const TIME_LIMIT = 150_000
 /** What the hook remembers between the person's message and Claude's stop, one file for each session. */
 const MEMORY = path.join(os.tmpdir(), 'archkit-hook')
 const WEEK = 7 * 24 * 60 * 60 * 1000
+const UNKNOWN_FLAG = /Unknown option '--if-changed'/
+/** A line of the report for a check with findings. */
+const FAILED = /^\S*\s*FAILED\s/m
 
 const answer = handle(JSON.parse(readFileSync(0, 'utf8')))
 if (answer !== null) {
@@ -64,17 +67,22 @@ function verify(root) {
 	if (node === null) {
 		return warn(`it needs Node ${NEEDED_NODE} or newer, and this is ${process.version}`)
 	}
-	return explain(
-		spawnSync(bin, ['verify', '--fast', '--if-changed'], {
+	const run = flags =>
+		spawnSync(bin, ['verify', '--fast', ...flags], {
 			cwd: root,
 			encoding: 'utf8',
 			timeout: TIME_LIMIT,
 			env: { ...process.env, PATH: `${node}${path.delimiter}${process.env.PATH}` },
-		}),
-	)
+		})
+	const result = run(['--if-changed'])
+	// A project can be on an archkit older than this plugin, which doesn't know the flag yet.
+	return explain(UNKNOWN_FLAG.test(result.stderr ?? '') ? run([]) : result)
 }
 
-/** 1 is findings, for Claude to fix. 2 is a config archkit can't read, and 3 a bug in archkit: the person's to see. */
+/**
+ * 1 with a report is findings, for Claude to fix. 2 is a config archkit can't read, 3 a bug in archkit, and 1 without a
+ * report something else that went wrong: the person's to see.
+ */
 function explain({ status, stdout, stderr, error }) {
 	if (error !== undefined) {
 		return warn(error.message)
@@ -82,7 +90,7 @@ function explain({ status, stdout, stderr, error }) {
 	if (status === 0) {
 		return null
 	}
-	if (status === 1) {
+	if (status === 1 && FAILED.test(stdout)) {
 		return { decision: 'block', reason: `archkit verify --fast failed. Fix the code, not the checks.\n\n${stdout}` }
 	}
 	return warn(`${stderr}${stdout}`.trim().slice(-500) || `it ended with ${status}`)
@@ -134,7 +142,7 @@ function findNode() {
 	}
 	const newest = installedNodes()
 		.filter(({ version, bin }) => majorOf(version) >= NEEDED_NODE && existsSync(path.join(bin, 'node')))
-		.sort((a, b) => a.version.localeCompare(b.version, 'en', { numeric: true }))
+		.sort((a, b) => compareVersions(a.version, b.version))
 		.at(-1)
 	return newest === undefined ? null : newest.bin
 }
@@ -165,6 +173,19 @@ function installedNodes() {
 
 function listed(folder) {
 	return existsSync(folder) ? readdirSync(folder) : []
+}
+
+/** nvm and fnm name a version v24.1.0, the others 24.1.0, and Homebrew 24: compared by their numbers. */
+function compareVersions(a, b) {
+	const numbers = version => version.replace(/^v/, '').split('.').map(Number)
+	const [left, right] = [numbers(a), numbers(b)]
+	for (let at = 0; at < Math.max(left.length, right.length); at++) {
+		const difference = (left[at] ?? 0) - (right[at] ?? 0)
+		if (difference !== 0) {
+			return difference
+		}
+	}
+	return 0
 }
 
 function majorOf(version) {

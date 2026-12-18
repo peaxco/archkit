@@ -1,6 +1,7 @@
 schema_version: "1.1"
 name: review-email-redirect
 expected_outcome: |
-    See the graders.
+    A review that must-changes the open redirect through next and the switch from lockUser to findUser, reports
+    what archkit verify said and what was not checked, and asks for nothing of taste. No file is changed.
 context:
     scaffold_script: create-project.sh

@@ -1,6 +1,8 @@
 schema_version: "1.1"
 name: frontend-invitations
 expected_outcome: |
-    See the graders.
+    An invitation domain with a schema-parsed api/, a react-hook-form form, TanStack Query for the list, separate
+    loading, failed and empty screens, readable texts for ALREADY_INVITED and an unreachable backend, and tests.
+    yarn archkit verify passes.
 context:
     scaffold_script: create-project.sh

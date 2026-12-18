@@ -130,9 +130,36 @@ it.each([
 
 it('leaves a config it cannot read as it is, and says so', () => {
 	const root = started('--frontend')
-	writeFileSync(path.join(root, '.fallowrc.json'), '{ // a comment\n}')
+	writeFileSync(path.join(root, '.fallowrc.json'), '{ "rules": ')
 	expect(run(root)).toMatchObject({ files: [{ file: '.fallowrc.json', outcome: { kind: 'unreadable' } }] })
-	expect(read(root, '.fallowrc.json')).toContain('// a comment')
+	expect(read(root, '.fallowrc.json')).toBe('{ "rules": ')
+})
+
+it('keeps the comments of a config, and shows the changes to make by hand instead', () => {
+	const root = started('--frontend')
+	setJson(root, 'tsconfig.json', ['compilerOptions', 'strict'], false)
+	edit(root, 'tsconfig.json', text => text.replace('"strict": false', '// the old SDK needs it\n\t\t"strict": false'))
+	const before = read(root, 'tsconfig.json')
+	const result = run(root)
+	expect(result).toMatchObject({
+		files: [
+			{
+				file: 'tsconfig.json',
+				outcome: {
+					kind: 'commented',
+					diff: expect.stringMatching(/-\s*"strict": false,?\n\+\s*"strict": true/),
+				},
+			},
+		],
+	})
+	expect(read(root, 'tsconfig.json')).toBe(before)
+	expect(describeSync(result, { check: true, overwrite: false }).exitCode).toBe(1)
+})
+
+it("says nothing about a config with comments that has all of archkit's settings", () => {
+	const root = started('--frontend')
+	edit(root, 'tsconfig.json', text => `// ours, "with: a string" /* not a comment\n${text}`)
+	expect(run(root)).toMatchObject({ files: [] })
 })
 
 it("adds archkit's missing list items in archkit's order, with the project's own after them", () => {

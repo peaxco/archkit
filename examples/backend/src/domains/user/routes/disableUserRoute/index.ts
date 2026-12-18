@@ -15,6 +15,6 @@ export const disableUserRoute = new Hono<AppEnv>().post(
 	validate('json', body),
 	async c => {
 		const input = { ...c.req.valid('param'), ...c.req.valid('json') }
-		return c.json(await disableUser(c.get('services'), input))
+		return c.json(await disableUser(c.get('caller'), c.get('services'), input))
 	},
 )

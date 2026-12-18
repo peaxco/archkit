@@ -7,8 +7,9 @@ import { z } from 'zod'
 
 import { BIOME_OWN_SETTINGS } from '../checks/setup/biomeConfig.ts'
 import { FALLOW_OWN_SETTINGS } from '../checks/setup/fallowConfig.ts'
+import { isSameText } from '../lib/lines.ts'
 import { readOwnJson } from '../lib/ownFiles.ts'
-import { parseJson } from '../lib/parseJson.ts'
+import { parseJson, parseJsonc } from '../lib/parseJson.ts'
 import { run } from '../lib/run.ts'
 import { toJsonText } from '../lib/sharedConfigs.ts'
 import { notReachable } from '../utils/notReachable.ts'
@@ -43,6 +44,8 @@ export type Outcome =
 	| { readonly kind: 'same' | 'added' | 'unreadable' }
 	| { readonly kind: 'updated'; readonly needsInstall: boolean }
 	| { readonly kind: 'differs'; readonly diff: string }
+	/** A config with comments, which a rewrite would lose. It lacks archkit's settings; the diff shows them. */
+	| { readonly kind: 'commented'; readonly diff: string }
 
 export type FileOptions = {
 	/** Only say what would change. */
@@ -63,14 +66,17 @@ export function syncFile(root: string, file: string, expected: string, options: 
 		return treatment === 'packages' ? { kind: 'same' } : write(full, expected, options, { kind: 'added' })
 	}
 	const actual = readFileSync(full, 'utf8')
+	if (treatment === 'merged' && parseJson(actual) === null) {
+		return commented(file, actual, expected)
+	}
 	const next = updated(treatment, file, actual, expected, options.overwrite)
 	if (next === null) {
 		return { kind: 'unreadable' }
 	}
-	if (next !== actual) {
+	if (!isSameText(next, actual)) {
 		return write(full, next, options, { kind: 'updated', needsInstall: treatment === 'packages' })
 	}
-	return treatment === 'projects' && actual !== expected
+	return treatment === 'projects' && !isSameText(actual, expected)
 		? { kind: 'differs', diff: diffOf(file, actual, expected) }
 		: { kind: 'same' }
 }
@@ -122,6 +128,22 @@ function write(file: string, text: string, { check }: FileOptions, outcome: Outc
 		writeFileSync(file, text)
 	}
 	return outcome
+}
+
+/**
+ * A config with comments is not rewritten: the comments would be lost, and they often say why a setting is there. What
+ * archkit's settings would change is shown instead, for a person to make by hand.
+ */
+function commented(file: string, actual: string, expected: string): Outcome {
+	const own = jsonObject.safeParse(parseJsonc(actual))
+	if (!own.success) {
+		return { kind: 'unreadable' }
+	}
+	const plain = toJsonText(own.data)
+	const merged = mergeJson(file, plain, expected)
+	return merged === null || merged === plain
+		? { kind: 'same' }
+		: { kind: 'commented', diff: diffOf(file, plain, merged) }
 }
 
 function mergeJson(file: string, actual: string, expected: string): string | null {

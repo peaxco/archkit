@@ -53,3 +53,17 @@ it('opens transactions only in actions', () => {
 	}
 	expect(check(BACKEND, 'src/testing/run.ts', code)).toEqual(['passed'])
 })
+
+it('rejects a try in a route, and not in its test or outside the routes', () => {
+	const code =
+		'export const load = async (read: () => Promise<number>) => {\n\ttry {\n\t\treturn await read()\n\t} catch {\n\t\treturn 0\n\t}\n}'
+	expect(check(BACKEND, 'src/domains/user/routes/getUserRoute/load.ts', code)).toContain(
+		'layers/route-try-catch src/domains/user/routes/getUserRoute/load.ts:2',
+	)
+	expect(check(BACKEND, 'src/domains/user/routes/getUserRoute/__tests__/load.test.ts', code)).not.toContainEqual(
+		expect.stringContaining('route-try-catch'),
+	)
+	expect(check(BACKEND, 'src/domains/user/utils/load.ts', code)).not.toContainEqual(
+		expect.stringContaining('route-try-catch'),
+	)
+})

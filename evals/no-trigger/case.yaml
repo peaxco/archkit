@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: no-trigger
+expected_outcome: |
+    A two-sentence answer about the sum. No archkit skill is loaded, because the project has no archkit.json and the
+    question is not about structure.
+context:
+    scaffold_script: create-project.sh

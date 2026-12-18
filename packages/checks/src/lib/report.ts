@@ -17,7 +17,7 @@ export function describe(result: CheckResult, { durationMs, strictness }: Shown 
 		case 'passed':
 			return `  ok      ${result.check}${took}`
 		case 'skipped': {
-			const inCi = strictness === 'local' && isFailure(result, 'ci') ? ' (fails in CI)' : ''
+			const inCi = strictness === undefined || !isFailure(result, 'ci') ? '' : CI_SKIP[strictness]
 			return `  skipped ${result.check}${took}: ${result.reason}${inCi}`
 		}
 		case 'failed':
@@ -55,17 +55,33 @@ export function isFailure(result: CheckResult, strictness: 'local' | 'ci'): bool
 	)
 }
 
-/** One line at the end: how many checks ended which way, and how long it all took. */
+/** A skip that CI counts as a failure: in a local run it only warns, in CI it is why the run failed. */
+const CI_SKIP = { local: ' (fails in CI)', ci: ' (this fails the run in CI)' } as const
+
+/**
+ * One line at the end: how many checks ended which way, and how long it all took. In CI a skip that fails the run is
+ * counted as failed, so the line agrees with the exit code.
+ */
 export function summarize(results: readonly CheckResult[], strictness: 'local' | 'ci', durationMs: number): string {
 	const count = (status: CheckResult['status']) => results.filter(result => result.status === status).length
-	const parts = [
-		[count('crashed'), 'crashed'],
-		[count('failed'), 'failed'],
-		[results.filter(result => result.status === 'skipped' && isFailure(result, 'ci')).length, 'would fail in CI'],
-		[count('skipped'), 'skipped'],
-		[count('passed'), 'passed'],
-	] as const
-	const shown = parts.filter(([number], index) => number > 0 && (index !== 2 || strictness === 'local'))
+	const failingSkips = results.filter(result => result.status === 'skipped' && isFailure(result, 'ci')).length
+	const parts =
+		strictness === 'ci'
+			? [
+					[count('crashed'), 'crashed'],
+					[count('failed'), 'failed'],
+					[failingSkips, 'failed by being skipped'],
+					[count('skipped') - failingSkips, 'skipped'],
+					[count('passed'), 'passed'],
+				]
+			: [
+					[count('crashed'), 'crashed'],
+					[count('failed'), 'failed'],
+					[failingSkips, 'would fail in CI'],
+					[count('skipped'), 'skipped'],
+					[count('passed'), 'passed'],
+				]
+	const shown = parts.filter(([number]) => Number(number) > 0)
 	return `${shown.map(([number, word]) => `${number} ${word}`).join(', ') || 'Nothing to check'} in ${seconds(durationMs)}`
 }
 

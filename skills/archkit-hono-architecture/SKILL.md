@@ -1,6 +1,6 @@
 ---
 name: archkit-hono-architecture
-description: How backend code is structured in projects with Hono, Drizzle and Zod that use archkit. Covers domains, routes, actions, models, permissions, transactions, errors, logging and tests. Use it before writing, moving, planning or reviewing any backend code in a project that has an archkit.json with kind "backend" (or a monorepo with one), even for a small change such as one endpoint, one query or one bug fix. Also use it to start a new Hono API, backend or server with this architecture.
+description: How backend code is structured in projects with Hono, Drizzle and Zod that use archkit. Covers domains, routes, actions, models, permissions, transactions, errors, logging and tests. Use it before writing, moving, planning or reviewing backend code in a project with Hono and an archkit.json, even for a small change such as one endpoint, one query or one bug fix. Also use it to start a new Hono API, backend or server with this architecture.
 ---
 
 # Backend architecture with Hono
@@ -13,13 +13,12 @@ good names, the right unions, who may do what, and tests that mean something.
 1. **Look first.** Read `archkit.json` and the domain you are about to change. `yarn fallow guard <files>` says
    which zones the files you will touch may import. In a project without `archkit.json`, ask
    before applying this structure. For a new project: `npx -y -p @peax/archkit archkit init --backend`, with
-   `--runtime cloudflare` or `vercel` and `--database` when it stores data (ask if the request doesn't say). Use npx,
-   not `yarn dlx`: Yarn refuses a release younger than a day, and older Yarn can't install TypeScript 7. A package
-   called just `archkit` is somebody else's.
+   `--runtime cloudflare` or `vercel` and `--database` when it stores data (ask if the request doesn't say). Why npx,
+   and what to run after an upgrade: `${CLAUDE_PLUGIN_ROOT}/rules/tooling.md`.
 2. **Decide the shape before the code:** which domain owns it, which states its data has, which errors can happen, and who
    may do it. If the request doesn't say who may do it, ask: a wrong guess is a security hole.
 3. **New domain?** Make `src/domains/<name>/` yourself, named in singular camelCase (`user`, `orderItem`). If another
-   domain exists, follow its shape. It needs at least a schema with a property test, an action, a route with its test,
+   domain exists, follow its shape. It needs at least a schema (with a property test when it holds a rule), an action, a route with its test,
    `routes/index.ts` joining the routes into `<name>Routes`, and `index.ts` with the domain's types; with a database, also
    its table and model. Mount `<name>Routes` in `src/app/mountRoutes.ts`.
 4. **Write it,** from the inside out: schema → model → action → route, with its tests.
@@ -90,6 +89,9 @@ gateway, a third has no callers to tell apart. Whatever the tool, when there are
   check, so the next person doesn't add a second one or think there is none.
 - **Each rule has a test** in which somebody who may not is refused.
 
+`${CLAUDE_PLUGIN_ROOT}/examples/backend` has all of it: `src/app/requireCaller.ts`, the `Caller` type in
+`src/types/caller.ts`, and `mayManageUser` used by the user's actions, with tests that refuse somebody else.
+
 ## Read when you need it
 
 | Question                                                                                   | File                                                                            |
@@ -101,7 +103,9 @@ gateway, a third has no callers to tell apart. Whatever the tool, when there are
 | What to test, which kind, where                                                            | `${CLAUDE_PLUGIN_ROOT}/rules/tests.md`                                          |
 | Commands, asking fallow, reviewing a change, skipped checks, suppressions, generated files | `${CLAUDE_PLUGIN_ROOT}/rules/tooling.md`                                        |
 | Tables, migrations, transactions, jobs, side effects                                       | `${CLAUDE_PLUGIN_ROOT}/skills/archkit-hono-architecture/references/database.md` |
-| Signing in, requests, logging, runtimes, no database                                       | `${CLAUDE_PLUGIN_ROOT}/skills/archkit-hono-architecture/references/app.md`      |
+| Signing in, requests, logging, following a request, runtimes, no database                  | `${CLAUDE_PLUGIN_ROOT}/skills/archkit-hono-architecture/references/app.md`      |
+| An endpoint that returns a list: paging, limits, order                                     | `${CLAUDE_PLUGIN_ROOT}/skills/archkit-hono-architecture/references/lists.md`    |
+| Running the jobs of the outbox on Node, Workers or Vercel                                  | `${CLAUDE_PLUGIN_ROOT}/skills/archkit-hono-architecture/references/jobs.md`     |
 
 A complete example that passes every check is in `${CLAUDE_PLUGIN_ROOT}/examples/backend/src/domains/`. `user` has three
 endpoints and states, `session` is used by `user`, and `job` is the outbox. Copy its style.

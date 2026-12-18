@@ -1,8 +1,9 @@
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { expect, it, onTestFinished, vi } from 'vitest'
 
+import { PACKAGE_ROOT } from '../../../lib/ownFiles.ts'
 import { deepMerge, sharedBiome, sharedPlugins } from '../../../lib/sharedConfigs.ts'
 import { BACKEND, createProject, FRONTEND } from '../../../testing/createProject.ts'
 import { createRepository } from '../../../testing/createRepository.ts'
@@ -136,4 +137,10 @@ it("notices copies of the skills from another version of archkit, and copies of 
 		expect.stringContaining('from archkit 0.0.1'),
 	])
 	expect(problems(FRONTEND, files, '.prettierrc.json')).toEqual(["It differs from archkit's copy."])
+})
+
+it("takes a copy of archkit's config with Windows line endings for the same file", () => {
+	const own = readFileSync(path.join(PACKAGE_ROOT, 'configs/commitlint.mjs'), 'utf8')
+	const files = { 'commitlint.config.mjs': own.replaceAll('\n', '\r\n') }
+	expect(problems(FRONTEND, files, 'commitlint.config.mjs')).toEqual([])
 })

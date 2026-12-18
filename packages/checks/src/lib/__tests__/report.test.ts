@@ -27,7 +27,7 @@ it('says how long a check took, and which local skips CI would fail', () => {
 	expect(describe(missing, { durationMs: 1234, strictness: 'local' })).toBe(
 		'  skipped secrets (1.2s): no gitleaks (fails in CI)',
 	)
-	expect(describe(missing, { strictness: 'ci' })).toBe('  skipped secrets: no gitleaks')
+	expect(describe(missing, { strictness: 'ci' })).toBe('  skipped secrets: no gitleaks (this fails the run in CI)')
 })
 
 it('adds up a run in one line', () => {
@@ -39,5 +39,5 @@ it('adds up a run in one line', () => {
 		{ status: 'skipped', check: 'e', cause: 'notApplicable', reason: 'r' },
 	]
 	expect(summarize(results, 'local', 23_456)).toBe('1 failed, 1 would fail in CI, 2 skipped, 2 passed in 23.5s')
-	expect(summarize(results, 'ci', 100)).toBe('1 failed, 2 skipped, 2 passed in 0.1s')
+	expect(summarize(results, 'ci', 100)).toBe('1 failed, 1 failed by being skipped, 1 skipped, 2 passed in 0.1s')
 })

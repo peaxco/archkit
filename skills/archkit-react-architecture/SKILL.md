@@ -1,6 +1,6 @@
 ---
 name: archkit-react-architecture
-description: How frontend code is structured in React projects that use archkit. Covers domains, features, components, hooks, API calls with TanStack Query and axios, forms with react-hook-form, client state with Valtio, state machines with XState, and tests. Use it before writing, moving, planning or reviewing any frontend code in a project that has an archkit.json with kind "frontend" (or a monorepo with one), even for a small change such as one component, one form field or one bug fix. Also use it to start a new React app with this architecture. It is about structure, not about React performance or visual design.
+description: How frontend code is structured in React projects that use archkit. Covers domains, features, components, hooks, API calls with TanStack Query and axios, forms with react-hook-form, client state with Valtio, state machines with XState, and tests. Use it before writing, moving, planning or reviewing React code in a project with an archkit.json, even for a small change such as one component, one form field or one bug fix. Also use it to start a new React app with this architecture. It is about structure, not about React performance or visual design.
 ---
 
 # Frontend architecture with React
@@ -12,13 +12,12 @@ good names, the right unions, what each state looks like to a person, and tests 
 
 1. **Look first.** Read `archkit.json` and the domain you are about to change. `yarn fallow guard <files>` says
    which zones the files you will touch may import. In a project without `archkit.json`, ask
-   before applying this structure. For a new project: `npx -y -p @peax/archkit archkit init --frontend`. Use npx, not
-   `yarn dlx`: Yarn refuses a release younger than a day, and older Yarn can't install TypeScript 7. A package called
-   just `archkit` is somebody else's.
+   before applying this structure. For a new project: `npx -y -p @peax/archkit archkit init --frontend`. Why npx, and
+   what to run after an upgrade: `${CLAUDE_PLUGIN_ROOT}/rules/tooling.md`.
 2. **Decide the shape before the code:** which domain owns it, which states it can be in, and what a person sees in each one:
    loading, empty, refused, unreachable.
 3. **New domain?** Make `src/domains/<name>/` yourself, named in singular camelCase (`user`, `orderItem`). If another
-   domain exists, follow its shape. It needs at least a schema with a property test, one `api/` function through
+   domain exists, follow its shape. It needs at least a schema (with a property test when it holds a rule), one `api/` function through
    `request()`, a hook, a feature with its test exported from `features/index.ts`, and `index.ts` with the domain's types.
    Show the feature where the app needs it, from `src/app`.
 4. **Write it,** from the inside out: schema → api → hook → component → feature, with its tests.
@@ -61,7 +60,7 @@ instead of being exported beside it; its props type may be exported too. See nam
 | ---------------------------------------------- | ----------------------------------------------------- |
 | Data from the backend                          | TanStack Query. Never copy it into other state        |
 | What somebody types into a form                | react-hook-form with a Zod schema, even for one field |
-| What the address bar should remember           | The URL, parsed with Zod                              |
+| What the address bar should remember           | The URL, parsed with Zod, once the app has a router   |
 | Shared by several features, not from a backend | Valtio, in `state/`                                   |
 | Steps with rules about what may come next      | An XState machine, in `state/`                        |
 | Open or closed, in one component               | `useState` with a union                               |

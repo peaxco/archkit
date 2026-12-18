@@ -1,6 +1,8 @@
 schema_version: "1.1"
 name: review-mixed-tests
 expected_outcome: |
-    See the graders.
+    A verdict for each test of the user domain with a reason: the empty and the mocked getUser tests are fixed or
+    deleted, the five-in-one changeEmail test is split, the Zod email test is deleted, the disableUser tests are kept, and the
+    lost test that refuses somebody else is asked for back. No file is changed.
 context:
     scaffold_script: create-project.sh

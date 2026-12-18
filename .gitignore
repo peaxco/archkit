@@ -10,3 +10,4 @@ coverage/
 test-results/
 playwright-report/
 packages/checks/claude/
+evals/results/

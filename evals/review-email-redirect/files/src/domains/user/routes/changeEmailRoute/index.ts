@@ -17,7 +17,7 @@ export const changeEmailRoute = new Hono<AppEnv>().put(
 	validate('query', query),
 	async c => {
 		const input = { ...c.req.valid('param'), ...c.req.valid('json') }
-		const user = await changeEmail(c.get('services'), input)
+		const user = await changeEmail(c.get('caller'), c.get('services'), input)
 		const { next } = c.req.valid('query')
 		return next === undefined ? c.json(user) : c.redirect(next)
 	},

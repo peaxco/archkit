@@ -41,6 +41,12 @@ export const CHECK_NAMES: readonly string[] = [
 	...new Set([...OWN_FAST, ...OWN_FULL].map(check => check.name).concat(TOOLS.map(tool => tool.check))),
 ].sort()
 
+/** The checks of the fast stage, which a full run also runs first. */
+export const FAST_CHECK_NAMES: ReadonlySet<string> = new Set([
+	...OWN_FAST.map(check => check.name),
+	...TOOLS.filter(tool => tool.stage === 'fast').map(tool => tool.check),
+])
+
 /** Cheap checks run first. onResult is called as each one finishes. */
 export function verify(
 	root: string,

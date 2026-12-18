@@ -10,5 +10,5 @@ const params = z.object({ id: z.uuid() })
 
 export const getUserRoute = new Hono<AppEnv>().get('/:id', validate('param', params), async c => {
 	const { id } = c.req.valid('param')
-	return c.json(await getUser(c.get('services'), id))
+	return c.json(await getUser(c.get('caller'), c.get('services'), id))
 })

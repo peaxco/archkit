@@ -41,7 +41,7 @@ export function describeSync(result: SyncResult, { check }: FileOptions): { text
 		return { text: result.reason, exitCode: 2 }
 	}
 	const lines = result.files.map(({ file, outcome }) => describeOutcome(file, outcome, check))
-	const changed = result.files.filter(({ outcome }) => outcome.kind === 'added' || outcome.kind === 'updated')
+	const changed = result.files.filter(({ outcome }) => ['added', 'updated', 'commented'].includes(outcome.kind))
 	const needsInstall = changed.some(({ outcome }) => outcome.kind === 'updated' && outcome.needsInstall)
 	if (changed.length === 0) {
 		lines.push("archkit's files are up to date.")
@@ -61,6 +61,8 @@ function describeOutcome(file: string, outcome: Outcome, check: boolean): string
 			return `  ${file} can't be read, so it was left as it is. Fix it, then run sync again.`
 		case 'differs':
 			return `  ${file} differs from archkit's, and was kept. --overwrite replaces it:\n${outcome.diff}\n`
+		case 'commented':
+			return `  ${file} has comments, which sync would lose, so it was left as it is. Make these changes by hand:\n${outcome.diff}\n`
 		case 'same':
 			return `  ${file} is up to date`
 		default:
