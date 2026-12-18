@@ -9,6 +9,12 @@ if (major < 24 || (major === 24 && minor < 15)) {
 	throw new Error(`archkit needs Node 24.15 or newer, and this is ${process.version}. Run: nvm use`)
 }
 
+// In a worktree, git tells its hooks which repository they belong to. The tests make repositories of their own, and with
+// these set, their git init and git commit would change archkit's.
+for (const name of Object.keys(process.env).filter(key => key.startsWith('GIT_'))) {
+	Reflect.deleteProperty(process.env, name)
+}
+
 export default defineConfig({
 	test: {
 		projects: [

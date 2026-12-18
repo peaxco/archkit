@@ -85,7 +85,7 @@ function quoted(arg: string): string {
 }
 
 /** A tool can fail without a line we recognise, such as a crash. The failure must still show. */
-function unparsed(check: string, alone: string, output: string): Finding {
+export function unparsed(check: string, alone: string, output: string): Finding {
 	return {
 		rule: `${check}/failed`,
 		file: '.',
@@ -96,7 +96,7 @@ function unparsed(check: string, alone: string, output: string): Finding {
 }
 
 /** A run that hangs, such as a test that waits for something that never comes. What it printed shows where. */
-function timedOut(check: string, alone: string, output: string, timeoutMs: number): Finding {
+export function timedOut(check: string, alone: string, output: string, timeoutMs: number): Finding {
 	return {
 		rule: `${check}/timed-out`,
 		file: '.',

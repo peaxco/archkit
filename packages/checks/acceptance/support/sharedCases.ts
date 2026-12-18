@@ -256,4 +256,27 @@ export const SHARED: readonly BrokenCase[] = [
 		['export const load = (name: string) => import(`./$', '{name}.ts`)'].join(''),
 		'layers/dynamic-import-path',
 	),
+	{
+		name: 'tests that no bug can make fail',
+		files: {
+			[`${USER}/schemas/__tests__/nothing.test.ts`]: [
+				"import { expect, it, vi } from 'vitest'",
+				'',
+				"import { userSchema } from '../userSchema.ts'",
+				'',
+				"vi.mock(import('../userSchema.ts'))",
+				'',
+				"it('reads a user', () => {",
+				'	userSchema.safeParse(null)',
+				'	expect(true).toBe(true)',
+				'})',
+				'',
+				"it.skipIf(true)('refuses a text', () => {",
+				"	expect(userSchema.safeParse('a').success).toBe(false)",
+				'})',
+				'',
+			].join('\n'),
+		},
+		expected: ['structure/always-skipped', 'structure/checks-a-constant', 'structure/fakes-own-code'],
+	},
 ]

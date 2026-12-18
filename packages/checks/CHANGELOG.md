@@ -3,6 +3,35 @@
 Every release of `@peax/archkit`, newest first. A pull request that raises `version` in `package.json` adds its section
 here: CI fails without one.
 
+## Unreleased
+
+After updating, run `yarn archkit sync`: `biome.json` gets new rules, and `setup` fails until it has them. `verify` can now
+fail on code and tests that passed before.
+
+### Added
+
+- `mutation/untested-refusal`: in changed code, a permission check that can be taken out without any test failing. It is an
+  `if` that throws `FORBIDDEN`, `UNAUTHENTICATED` or an error that `defineErrors` gives status 401 or 403. It fails
+  whatever the mutation score is. A check inside a shared helper counts as tested once one test sees it refuse.
+- `structure/fakes-own-code`: `vi.mock` or `vi.doMock` of our own code. `{ spy: true }` is allowed, because it keeps the
+  real one.
+- `structure/checks-a-constant`: a test that only checks values it writes out itself, such as `expect(true).toBe(true)`.
+- `structure/always-skipped`: `skipIf(true)` and `runIf(false)`.
+- Biome rules for a backend: `noAwaitInLoops`, outside tests and scripts.
+- Biome rules for a backend with a database: `noDrizzleDeleteWithoutWhere` and `noDrizzleUpdateWithoutWhere` outside tests,
+  and `noDrizzleDbObjectInsideTransaction`. They go by the names `db` and `tx`, so `services.db` is not seen.
+
+### Changed
+
+- Mutation testing in a backend also breaks code that reaches the database, which fallow leaves out by itself. That is
+  where the permission checks are. The score of a backend can move. Meanwhile its tests can't reach the network.
+- A mutation score that is too low is reported as `mutation/low-score`, with each change that no test noticed, and the
+  tests that failed before anything was changed as `mutation/test-left-out`.
+
+### Fixed
+
+- `test-facts` sees `vi.mock(import('./file.ts'))` as a fake of our own code.
+
 ## 0.3.1 - 2026-12-18
 
 ### Fixed

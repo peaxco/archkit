@@ -140,7 +140,7 @@ function factsAboutTests(): number {
 		return 0
 	}
 	console.log('Now breaking the code in small ways to see what the tests notice. This takes minutes.')
-	console.log(describe(survivorFacts(project.root)))
+	console.log(describe(survivorFacts(project)))
 	return 0
 }
 

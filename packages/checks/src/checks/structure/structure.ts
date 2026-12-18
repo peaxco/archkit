@@ -5,6 +5,7 @@ import type { Project } from '../../lib/project.ts'
 
 import { checkCopiedSchemas } from './copiedSchemas.ts'
 import { checkDomains } from './domainRules.ts'
+import { checkEmptyTests } from './emptyTests.ts'
 import { checkErrorCodes } from './errorCodes.ts'
 import { checkExports } from './exportRules.ts'
 import { checkFolderIndexes } from './folderIndexes.ts'
@@ -44,6 +45,7 @@ export function structure(project: Project): CheckResult {
 		...checkRepeatedTexts(project.root, app),
 		...checkSplitTests(project.root, files),
 		...checkTests(files, kind, folders.units),
+		...checkEmptyTests(project.root, sources.filter(isForTests)),
 		...checkLetterCase(project.files),
 		...checkHiddenCode(project),
 		...checkExports(project.root, production),

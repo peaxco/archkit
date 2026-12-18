@@ -43,7 +43,8 @@ Give the role that runs migrations a `lock_timeout`, so that a waiting migration
 Only actions open them. Throwing rolls everything back.
 
 - Read, decide and write in the same transaction, and lock what you read if you are about to change it.
-- Pass `tx` on to everything inside. A call that still uses `db` runs outside the transaction, and no tool notices.
+- Pass `tx` on to everything inside. A call that still uses `db` runs outside the transaction. Biome finds it by that name
+  only: nothing notices `services.db`, or `services` passed on instead of `{ ...services, db: tx }`.
 - Keep them short: no HTTP calls, no waiting.
 
 ## Emails and other calls to the outside

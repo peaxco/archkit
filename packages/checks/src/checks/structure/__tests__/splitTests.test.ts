@@ -53,7 +53,7 @@ it.each([
 	],
 	[
 		'a test that replaces a module',
-		{ 'price.test.ts': uses('../price.ts'), 'a.test.ts': `${uses('../price.ts')}\nvi.mock('../rates.ts')` },
+		{ 'price.test.ts': uses('../price.ts'), 'a.test.ts': `${uses('../price.ts')}\nvi.mock('rates')` },
 	],
 	[
 		'a test with an environment of its own',
@@ -68,7 +68,7 @@ it.each([
 })
 
 it('reports tests that replace the same module', () => {
-	const code = `${uses('../price.ts')}\nvi.mock('../rates.ts')`
+	const code = `${uses('../price.ts')}\nvi.mock('rates')`
 	expect(summary(check({ 'a.test.ts': code, 'b.test.ts': code }))).toEqual([
 		'structure/split-tests src/app/__tests__/a.test.ts:1',
 	])
