@@ -20,6 +20,7 @@
 		"low-signal-tests": "error",
 		"weakened-tests": "error",
 		"test-only-branch": "error",
+		"test-only-exports": "error",
 		"coverage-gaps": "error",
 		"added-suppression": "warn",
 		"require-suppression-reason": "error",
@@ -61,7 +62,7 @@
 				"name": "domains",
 				"patterns": ["src/domains/**"],
 				"autoDiscover": ["src/domains"],
-				"publicFiles": ["index.ts", "actions/index.ts", "routes/index.ts"]
+				"publicFiles": ["index.ts", "actions/index.ts", "routes/index.ts", "schemas/index.ts"]
 			},
 			{
 				"name": "app",

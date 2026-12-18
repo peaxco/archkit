@@ -15,8 +15,6 @@
 			"includes": [
 				"**/src/domains/*/components/**",
 				"**/src/domains/*/features/**",
-				"**/src/domains/*/hooks/**",
-				"**/src/domains/*/api/**",
 				"!**/index.ts",
 				"!**/__tests__/**"
 			],

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { webOriginSchema } from './lib/validation/webOriginSchema.ts'
+import { webOriginSchema } from './lib/validation/index.ts'
 
 const envSchema = z.object({
 	// {{databaseUrl}}

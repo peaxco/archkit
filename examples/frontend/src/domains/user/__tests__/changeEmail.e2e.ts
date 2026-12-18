@@ -1,7 +1,7 @@
 import { AxeBuilder } from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
-const USER = { id: 'b3f1c8e2-5d7a-4c1e-9a6b-2f8d0e4c7a11', email: 'old@example.com', status: 'active' }
+import { USER } from './support/user.ts'
 
 test('a person changes their address', async ({ page }) => {
 	await page.route(`**/user/${USER.id}`, route => route.fulfill({ json: USER }))

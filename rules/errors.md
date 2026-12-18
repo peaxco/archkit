@@ -11,7 +11,8 @@ code is the contract.
 
 ## Backend
 
-1. Each domain lists its errors once, with their status, in `constants/<domain>Error.ts`:
+1. Each domain lists its errors once, with their status, in its `constants.ts`, or in `constants/errors.ts` once constants are a
+   folder:
 
     ```ts
     export const userError = defineErrors({ USER_NOT_FOUND: 404, UNABLE_TO_UPDATE_DISABLED_USER: 409 })
@@ -21,6 +22,18 @@ code is the contract.
 3. `src/app/handleError.ts` is the only place that turns an error into a response. Routes have no `try`/`catch`.
 4. Everything that isn't an `AppError` becomes `INTERNAL_ERROR`, 500. The details go to the log, never to the client.
 5. Codes that any endpoint can answer with are in `commonError`. In a monorepo they come from `packages/contracts`.
+6. Never write the codes a second time, such as for an OpenAPI document: `archkit verify` reports such a list, because a new
+   error would be missing in it. `userError.codes` is the list. Shared code in `src/lib`
+   can't import a domain, so `src/app` puts the lists together: `routes/index.ts`, which only the app may import, passes
+   them on:
+
+    ```ts
+    // src/domains/user/routes/index.ts
+    export { userError } from '../constants.ts'
+
+    // src/app/errorCodes.ts
+    export const errorCodes = [...commonError.codes, ...userError.codes]
+    ```
 
 | Status | When                                                        |
 | ------ | ----------------------------------------------------------- |

@@ -19,6 +19,7 @@ const FALLOW_INFO = new Set([
 	'cyclomatic-population',
 	'file-score',
 	'hotspot',
+	'change-coupling',
 	'health-score',
 	'refactoring-target',
 	'coverage-gap-summary',
@@ -30,6 +31,10 @@ const UNTESTED: Readonly<Record<string, string>> = {
 	'untested-export': 'No test imports this export, so nothing checks it.',
 }
 const UNTESTED_FIX = 'Test the behaviour it is there for, through the public way in. If nothing needs it, delete it.'
+
+/** "exceeded=crap" or "exceeded=cyclomatic+crap": the score that complexity and untested code make together. */
+const OVER_CRAP = /exceeded=[^,]*crap/
+const DETAIL = /^([^:]*):.*\bcrap=([\d.]+)/
 
 export const parseTsc: Parser = output =>
 	matchLines(output, TSC_LINE, ([, file = '', line, code = '', message = '']) => ({
@@ -66,6 +71,18 @@ export const parseSquawk: Parser = output =>
 const isForReviewers = (rule: string, detail: string) =>
 	rule === 'added-suppression' && /(?:^|,)severity=warn(?:,|$)/.test(detail)
 
+/** An index.ts may name something that its own folder needs and only a test outside the folder imports. */
+const onlyTestsUse = (name: string, file: string) =>
+	file.endsWith('/index.ts')
+		? {
+				message: `Only tests use ${name} from this index.ts.`,
+				fix: "Move those tests into the folder's own __tests__, import the file itself there, and delete this line.",
+			}
+		: {
+				message: `Outside its own file, only tests use ${name}.`,
+				fix: 'If its file uses it, drop `export` and test it through the function that does. If not, delete it together with its tests, or use it: code for later is added with what calls it.',
+			}
+
 export const parseFallow: Parser = output =>
 	matchLines(output, FALLOW_LINE, ([, rule = '', file = '', line, detail = '']) => {
 		if (FALLOW_INFO.has(rule) || isForReviewers(rule, detail)) {
@@ -74,6 +91,14 @@ export const parseFallow: Parser = output =>
 		const untested = UNTESTED[rule]
 		if (untested !== undefined) {
 			return { rule: `fallow/${rule}`, file, line: Number(line ?? 1), message: untested, fix: UNTESTED_FIX }
+		}
+		if (rule === 'test-only-export') {
+			return {
+				rule: `fallow/${rule}`,
+				file,
+				line: Number(line ?? 1),
+				...onlyTestsUse(detail, file),
+			}
 		}
 		return {
 			rule: `fallow/${rule}`,
@@ -148,4 +173,23 @@ function matchLines(output: string, pattern: RegExp, toFinding: (match: RegExpEx
 
 function decodeGithub(text: string): string {
 	return text.replaceAll('%0A', ' ').replaceAll('%25', '%').replaceAll(/\s+/g, ' ').trim()
+}
+
+/** Only the functions over the CRAP limit: the other findings of fallow health are the fallow check's to report. */
+export const parseCrap: Parser = (output, root) => parseFallow(output, root).flatMap(toCrap)
+
+function toCrap({ file, line, message }: Finding): Finding[] {
+	if (!OVER_CRAP.test(message)) {
+		return []
+	}
+	const [, name = 'This function', score = '?'] = DETAIL.exec(message) ?? []
+	return [
+		{
+			rule: 'coverage/crap',
+			file,
+			line,
+			message: `${name} is complex for how little of it the tests run (CRAP ${score}, measured).`,
+			fix: 'Test the branches that no test runs yet, through the public way in, or split it into simpler functions.',
+		},
+	]
 }

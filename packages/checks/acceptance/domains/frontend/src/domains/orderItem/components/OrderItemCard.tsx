@@ -1,4 +1,4 @@
-import { notReachable } from '@/utils/notReachable.ts'
+import { notReachable } from '@/utils/index.ts'
 
 import type { OrderItem } from '../index.ts'
 

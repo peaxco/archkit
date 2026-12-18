@@ -1,10 +1,31 @@
 engine biome(1.0)
 language js(typescript, jsx)
 
-// A boolean that answers "which state is it in?" gets a third answer sooner or later.
-TsPropertySignatureTypeMember(name=$name, type_annotation=$type) as $member where {
-	// The field itself is a boolean, also in a union. A function that returns one is fine.
-	$type <: r":\s*(?:\|\s*)?(?:[\w\s'\".]+\|\s*)*(?:boolean|true|false)\s*(?:\|[\w\s'\".|]+)?",
-	$name <: r"(?:is|has|should|can|was|did|show|hide|enable|disable)[A-Z].*",
-	register_diagnostic(span=$member, message="This boolean field can grow a third value. Use a string union such as status: 'active' | 'disabled'. If it can truly never grow, suppress with a reason.", severity="error")
+or {
+	// A boolean that answers "which state is it in?" gets a third answer sooner or later.
+	TsPropertySignatureTypeMember(name=$name, type_annotation=$type) as $member where {
+		// The field itself is a boolean, also in a union. A function that returns one is fine.
+		$type <: r":\s*(?:\|\s*)?(?:[\w\s'\".]+\|\s*)*(?:boolean|true|false)\s*(?:\|[\w\s'\".|]+)?",
+		$reason = `$[name]Reason`,
+		or {
+			$name <: r"(?:is|has|should|can|was|did|show|hide|enable|disable)[A-Z].*",
+			// unavailable beside unavailableReason: nothing stops a reason without the state, or the state without one.
+			$member <: within or {
+				TsObjectType(members=$members),
+				TsInterfaceDeclaration(members=$members)
+			} where {
+				// within goes up to every type around it, so this picks the one that holds the field itself.
+				$members <: some $member,
+				$members <: some TsPropertySignatureTypeMember(name=$other) where { $other <: $reason }
+			}
+		},
+		register_diagnostic(span=$member, message="This boolean field can grow a third value, and it can disagree with a field beside it that says why. Use a string union, or one union member per state that carries its own fields: { status: 'active' } | { status: 'disabled'; reason: string }. If it can truly never grow, suppress with a reason.", severity="error")
+	},
+	// In the types of a domain, a boolean that may be missing has a third answer already. Options and props are left alone.
+	TsPropertySignatureTypeMember(type_annotation=$type) as $member where {
+		$filename <: r".*src/domains/[^/]+/(?:index\.ts|types/.*)",
+		$member <: r"(?:readonly\s+)?[\w$]+\s*\?\s*:[\s\S]*",
+		$type <: r":\s*boolean\s*(?:\|\s*undefined\s*)?",
+		register_diagnostic(span=$member, message="An optional boolean has three answers: true, false and missing. If missing means false, make the field required and write false. If it means something else, name it in a union, such as delivery: 'native' | 'token' | 'unknown'.", severity="error")
+	}
 }

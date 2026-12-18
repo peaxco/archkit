@@ -26,6 +26,8 @@ export type ExportedName = {
 	readonly line: number
 }
 
+type Comment = { readonly text: string; readonly line: number; readonly start: number; readonly end: number }
+
 export type ParsedFile = {
 	readonly file: string
 	readonly program: Program
@@ -37,7 +39,7 @@ export type ParsedFile = {
 	/** Lines of import() calls whose path is built while the code runs, so no rule can say what they import. */
 	readonly computedImports: readonly number[]
 	/** Without the slashes and stars around them. */
-	readonly comments: readonly { readonly text: string; readonly line: number }[]
+	readonly comments: readonly Comment[]
 	readonly lineAt: (offset: number) => number
 }
 
@@ -74,7 +76,7 @@ function parseSource(file: string, source: string): ParsedFile {
 		exports: exportedNames(module, lineAt),
 		exportsAll: allExported(module, lineAt),
 		computedImports: dynamic.computed.map(lineAt),
-		comments: comments.map(({ value, start }) => ({ text: value, line: lineAt(start) })),
+		comments: comments.map(({ value, start, end }) => ({ text: value, line: lineAt(start), start, end })),
 		lineAt,
 	}
 }
@@ -163,4 +165,17 @@ export function walk(root: Node, visit: (node: Node) => void, enters: (node: Nod
 
 function isNode(value: unknown): value is Node {
 	return typeof value === 'object' && value !== null && 'type' in value && typeof value.type === 'string'
+}
+
+const AROUND_VALUE: ReadonlySet<string> = new Set([
+	'ParenthesizedExpression',
+	'TSAsExpression',
+	'TSSatisfiesExpression',
+])
+
+/** The value in front of "as const" and "satisfies", and inside parentheses. */
+export function withoutType(node: Node): Node {
+	return AROUND_VALUE.has(node.type) && 'expression' in node && isNode(node.expression)
+		? withoutType(node.expression)
+		: node
 }

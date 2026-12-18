@@ -1,6 +1,6 @@
 import type { Services } from '@/types/services.ts'
 
-import { orderItemError } from '../constants/orderItemError.ts'
+import { orderItemError } from '../constants.ts'
 import { findOrderItem } from '../models/findOrderItem.ts'
 import type { OrderItem } from '../index.ts'
 

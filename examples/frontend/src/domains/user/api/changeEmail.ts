@@ -1,4 +1,4 @@
-import { request } from '@/lib/http/request.ts'
+import { request } from '@/lib/http/index.ts'
 
 import { userSchema } from '../schemas/userSchema.ts'
 import type { User } from '../index.ts'

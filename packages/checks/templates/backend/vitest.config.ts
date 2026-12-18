@@ -8,6 +8,7 @@ export default defineConfig({
 				test: {
 					name: 'unit',
 					include: ['src/**/__tests__/*.test.ts'],
+					exclude: ['**/*.live.test.ts'],
 					clearMocks: true,
 					restoreMocks: true,
 					testTimeout: 15_000,

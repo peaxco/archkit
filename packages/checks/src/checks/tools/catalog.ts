@@ -1,5 +1,7 @@
+import { parseFile } from '../../lib/ast.ts'
 import type { ProjectKind } from '../../lib/config.ts'
 import type { Finding } from '../../lib/findings.ts'
+import type { Project } from '../../lib/project.ts'
 import type { RunResult } from '../../lib/run.ts'
 
 import { parseBiome, parseFallow, parseFallowSecurity, parseGitleaks, parseTsc } from './parsers.ts'
@@ -34,9 +36,13 @@ export type Tool = {
 	readonly timeoutMinutes: number
 	/** Findings that another check already decides. They don't fail this one, and a run with only those passes. */
 	readonly guardedElsewhere: ((finding: Finding) => boolean) | null
+	/** Findings that ask for nothing in this project. They don't fail the check either. */
+	readonly excused: ((finding: Finding, project: Project) => boolean) | null
 }
 
 const CODE: readonly ProjectKind[] = ['backend', 'frontend', 'contracts']
+/** A live test is left out of the run, and a run that finds no test fails. */
+const UNIT_TEST = /(?<!\.live)\.test\.tsx?$/
 const DEFAULTS = {
 	stage: 'full',
 	parse: null,
@@ -48,11 +54,32 @@ const DEFAULTS = {
 	runAloneWith: 'yarn',
 	runWith: null,
 	guardedElsewhere: null,
+	excused: null,
 	timeoutMinutes: 15,
 } as const
 
 /** The checks a commit waits for. */
 const FAST_TIMEOUT = 5
+
+/**
+ * init gives a backend validate() and defineErrors(), and a frontend request(), which only a domain can use. Until the
+ * first one is there, they wait for it. After that, what no domain uses is dead code like any other.
+ */
+const UNUSED = new Set(['fallow/unused-export', 'fallow/unused-re-export', 'fallow/test-only-export'])
+const waitsForDomain = ({ rule, file }: Finding, { files }: Project) =>
+	UNUSED.has(rule) && file.startsWith('src/lib/') && !files.some(one => /^src\/domains\/.+\.tsx?$/.test(one))
+
+/** An index.ts that only passes names on has nothing to test. What it names is reported by itself. */
+const UNTESTED_CODE = new Set(['fallow/untested-file', 'fallow/untested-export'])
+const isOnlyList = ({ rule, file }: Finding, { root }: Project) =>
+	UNTESTED_CODE.has(rule) &&
+	/\/index\.tsx?$/.test(file) &&
+	parseFile(root, file).program.body.every(
+		statement => statement.type === 'ExportNamedDeclaration' && statement.source !== null,
+	)
+
+const isExcused = (finding: Finding, project: Project) =>
+	waitsForDomain(finding, project) || isOnlyList(finding, project)
 
 /** fallow 3.57 can't read back its own mutation cache: every second run would fail. */
 export const MUTATION = ['mutation', '--allow-dirty', '--no-cache', '--time-budget', '10m', '--quiet'] as const
@@ -113,6 +140,7 @@ export const TOOLS: readonly Tool[] = [
 		// Without --fail-on-issues, duplicated code is reported but passes. A file fallow can't parse is checked by nothing.
 		args: ['--format', 'compact', '--quiet', '--fail-on-issues', '--fail-on-parse-error'],
 		parse: parseFallow,
+		excused: isExcused,
 	},
 	{
 		...DEFAULTS,
@@ -130,6 +158,7 @@ export const TOOLS: readonly Tool[] = [
 		command: 'fallow',
 		args: ['audit', '--format', 'compact', '--quiet', ...AUDIT_GATES],
 		parse: parseFallow,
+		excused: isExcused,
 		compares: 'baseProject',
 		// fallow counts a lowered rule, a new override or entry in its config as weakened tests. The setup check already
 		// refuses a config that differs from archkit's, and an archkit upgrade that lowers a rule must pass.
@@ -151,7 +180,7 @@ export const TOOLS: readonly Tool[] = [
 		scope: CODE,
 		command: 'vitest',
 		args: ['run', '--project', 'unit'],
-		needs: /\.test\.tsx?$/,
+		needs: UNIT_TEST,
 		// With Node's coverage on, so that the coverage check needn't run them again.
 		runWith: runUnitTests,
 	},
@@ -162,7 +191,7 @@ export const TOOLS: readonly Tool[] = [
 		command: 'fallow',
 		args: MUTATION,
 		emptyRun: /Minimum score \d+%: not measured/,
-		needs: /\.test\.tsx?$/,
+		needs: UNIT_TEST,
 		compares: 'base',
 	},
 	{

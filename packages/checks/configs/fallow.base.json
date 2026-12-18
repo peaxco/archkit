@@ -18,6 +18,7 @@
 		"low-signal-tests": "error",
 		"weakened-tests": "error",
 		"test-only-branch": "error",
+		"test-only-exports": "error",
 		"coverage-gaps": "error",
 		"added-suppression": "warn",
 		"require-suppression-reason": "error",

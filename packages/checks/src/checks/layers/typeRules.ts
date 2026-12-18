@@ -5,6 +5,7 @@ import type { Finding } from '../../lib/findings.ts'
 import { checkDatabase } from './databaseRules.ts'
 import { watchGlobals } from './globalRules.ts'
 import { watchValues } from './uncheckedValues.ts'
+import { watchPackages } from './untypedPackages.ts'
 
 /** The rules that depend on what a value is, and not on what it's called. */
 export function checkTypes(root: string, files: readonly string[], { kind }: Config): Finding[] {
@@ -17,6 +18,7 @@ export function checkTypes(root: string, files: readonly string[], { kind }: Con
 		}
 		const checkGlobals = watchGlobals(types.checker, kind)
 		const checkValues = watchValues(types.checker, kind)
+		const checkPackages = watchPackages(types.checker)
 		return files.flatMap(file => {
 			const typed = types.read(file)
 			if (typed === null) {
@@ -25,6 +27,7 @@ export function checkTypes(root: string, files: readonly string[], { kind }: Con
 			return onePerLine([
 				...checkGlobals(typed),
 				...checkValues(typed),
+				...checkPackages(typed),
 				...(kind === 'backend' ? checkDatabase(typed) : []),
 			])
 		})

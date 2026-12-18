@@ -10,6 +10,13 @@ it('returns the one asked for', async () => {
 	expect(await response.json()).toEqual({ status: 'active', id: ID })
 })
 
+it('answers 404 with a code when there is none', async () => {
+	const { app } = await createTestApp()
+	const response = await app.request('/orderItem/0b9d3a52-6c1f-4e7b-8d24-5a3e9f1c7b60')
+	expect(response.status).toBe(404)
+	expect(await response.json()).toEqual({ code: 'ORDER_ITEM_NOT_FOUND' })
+})
+
 it('rejects an id that is not a UUID', async () => {
 	const { app } = await createTestApp()
 	const response = await app.request('/orderItem/42')
