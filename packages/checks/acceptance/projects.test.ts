@@ -61,7 +61,7 @@ it("brings a project that drifted from archkit's configs back with sync", () => 
 	const tsconfig = path.join(root, 'apps/api/tsconfig.json')
 	writeFileSync(tsconfig, readFileSync(tsconfig, 'utf8').replace('"strict": true', '"strict": false'))
 	expect(failures(root, 'fast')).toEqual(
-		expect.arrayContaining(['setup/biome biome.json', 'setup/config commitlint.config.mjs']),
+		expect.arrayContaining(['setup/biome biome.json', 'setup/copy-differs commitlint.config.mjs']),
 	)
 	run(root, 'yarn', ['archkit', 'sync'])
 	expect(failures(root, 'fast')).toEqual([])

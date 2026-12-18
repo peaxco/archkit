@@ -124,15 +124,17 @@ After that:
 
 Run them as `yarn archkit <command>`. In a monorepo, run `verify` at the root: it checks every workspace.
 
-| Command               | What it does                                                                    |
-| --------------------- | ------------------------------------------------------------------------------- |
-| `verify`              | Every check. Run it before you say that something is done                       |
-| `verify --fast`       | Leaves out tests, browsers and mutation testing. The commit hook runs it        |
-| `verify --json`       | The same report, as JSON                                                        |
-| `test-facts [--fast]` | Lists every test, and where to look in a review                                 |
-| `test-verdicts`       | Adds up a review: one `<verdict> <file>:<line>` per line on stdin               |
-| `sync [--check]`      | Brings archkit's configs, plugins and tool versions up to the installed archkit |
-| `skills [--check]`    | Copies archkit's skills into `.claude`, for agents that load no plugins         |
+| Command                      | What it does                                                                                  |
+| ---------------------------- | --------------------------------------------------------------------------------------------- |
+| `verify`                     | Every check. Run it before you say that something is done                                     |
+| `verify --fast`              | Leaves out tests, browsers and mutation testing. The commit hook runs it                      |
+| `verify --json`              | The same report, as JSON                                                                      |
+| `verify --only <checks>`     | Only these checks, such as `--only layers,types`, fast or not                                 |
+| `verify --fast --if-changed` | Nothing to do when no file changed since the fast checks last passed. The Claude hook runs it |
+| `test-facts [--fast]`        | Lists every test, and where to look in a review                                               |
+| `test-verdicts`              | Adds up a review: one `<verdict> <file>:<line>` per line on stdin                             |
+| `sync [--check]`             | Brings archkit's configs, plugins and tool versions up to the installed archkit               |
+| `skills [--check]`           | Copies archkit's skills into `.claude`, for agents that load no plugins                       |
 
 `test-facts` and `test-verdicts` run inside one app. In a monorepo, run them there as `yarn run -T archkit`, because
 archkit is installed at the root.
@@ -158,6 +160,13 @@ A check that can't run is reported as **skipped**, never as passed. In CI, a ski
 no commit to compare with counts as a failure. A tool that runs too long is stopped and reported as **timed out**: five
 minutes for the checks a commit waits for, fifteen for the others.
 
+Each check says how long it took, and the last line adds up the run, such as `1 failed, 14 passed in 23.4s`. On your
+machine, a skip that would fail in CI says `(fails in CI)`. Each finding names its rule, such as `setup/gate-missing` or
+`layers/dynamic-import-path`.
+
+`--json` prints `{ "schemaVersion": 1, "archkit", "stage", "durationMs", "projects": [...] }`, with each project's
+results, findings and the time each check took. A change that breaks readers of it raises `schemaVersion`.
+
 `verify` exits with:
 
 | Code | Meaning                                                                          |
@@ -166,6 +175,11 @@ minutes for the checks a commit waits for, fifteen for the others.
 | 1    | Something failed: the report says what                                           |
 | 2    | The project can't be read, such as an invalid `archkit.json`, or Node is too old |
 | 3    | A check crashed. That is a bug in archkit: the other checks still report         |
+
+When Claude stops after changing files, the plugin's hook runs `verify --fast --if-changed`. Findings send Claude back
+to fix them, once; if the checks still fail after that, you are told. A config archkit can't read, or a crash, is told
+to you and not to Claude. The hook finds a Node that is new enough in nvm, fnm, mise, asdf, Volta or Homebrew when
+Claude's own is older.
 
 ## Upgrading
 
