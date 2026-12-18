@@ -16,14 +16,23 @@ export function parseJsonc(text: string): unknown {
 	for (let at = 0; at < text.length; ) {
 		const end = text[at] === '"' ? stringEnd(text, at) : commentEnd(text, at)
 		if (end === null) {
-			plain += text[at]
+			plain = `${isClosing(text[at]) ? withoutLastComma(plain) : plain}${text[at]}`
 			at++
 		} else {
 			plain += text[at] === '"' ? text.slice(at, end) : ''
 			at = end
 		}
 	}
-	return parseJson(plain.replaceAll(/,(\s*[}\]])/g, '$1'))
+	return parseJson(plain)
+}
+
+function isClosing(char: string | undefined): boolean {
+	return char === '}' || char === ']'
+}
+
+function withoutLastComma(text: string): string {
+	const trimmed = text.trimEnd()
+	return trimmed.endsWith(',') ? trimmed.slice(0, -1) : text
 }
 
 /** The offset after the comment that starts at start, or null when none starts there. */

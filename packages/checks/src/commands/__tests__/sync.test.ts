@@ -158,7 +158,7 @@ it('keeps the comments of a config, and shows the changes to make by hand instea
 
 it("says nothing about a config with comments that has all of archkit's settings", () => {
 	const root = started('--frontend')
-	edit(root, 'tsconfig.json', text => text.replace('{', '{\n\t// ours, "with: a string" /* not a comment */'))
+	edit(root, 'tsconfig.json', text => `// ours, "with: a string" /* not a comment\n${text}`)
 	expect(run(root)).toMatchObject({ files: [] })
 })
 

@@ -72,16 +72,12 @@ export function run(
 	env: Readonly<Record<string, string | undefined>> = {},
 	timeoutMs?: number,
 ): RunResult {
-	const [file, fileArgs] =
-		timeoutMs === undefined
-			? [command, args]
-			: [process.execPath, ['-e', WATCHDOG, '--', String(timeoutMs), command, ...args]]
-	const result = spawnSync(file, fileArgs, {
+	const options = {
 		cwd: root,
-		encoding: 'utf8',
+		encoding: 'utf8' as const,
 		maxBuffer: 64 * 1024 * 1024,
 		timeout: timeoutMs === undefined ? DEFAULT_TIMEOUT_MS : timeoutMs + GRACE_MS,
-		killSignal: 'SIGKILL',
+		killSignal: 'SIGKILL' as const,
 		env: {
 			...process.env,
 			// Inherited, it would change what a build produces, and so the result of a check.
@@ -94,7 +90,11 @@ export function run(
 			FORCE_COLOR: '0',
 			NO_COLOR: '1',
 		},
-	})
+	}
+	const result =
+		timeoutMs === undefined
+			? spawnSync(command, args, options)
+			: spawnSync(process.execPath, ['-e', WATCHDOG, '--', String(timeoutMs), command, ...args], options)
 	return resultOf(command, result, timeoutMs ?? DEFAULT_TIMEOUT_MS)
 }
 
