@@ -1,4 +1,11 @@
 {
+	"linter": {
+		"rules": {
+			"performance": {
+				"noAwaitInLoops": "error"
+			}
+		}
+	},
 	"overrides": [
 		{
 			"includes": ["**/src/domains/*/actions/**", "!**/index.ts", "!**/__tests__/**"],
@@ -21,6 +28,16 @@
 				"rules": {
 					"style": {
 						"noDefaultExport": "off"
+					}
+				}
+			}
+		},
+		{
+			"includes": ["**/__tests__/**", "**/src/testing/**", "**/scripts/**"],
+			"linter": {
+				"rules": {
+					"performance": {
+						"noAwaitInLoops": "off"
 					}
 				}
 			}

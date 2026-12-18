@@ -3,6 +3,17 @@
 Every release of `@peax/archkit`, newest first. A pull request that raises `version` in `package.json` adds its section
 here: CI fails without one.
 
+## Unreleased
+
+After updating, run `yarn archkit sync`: `biome.json` gets new rules, and `setup` fails until it has them. `verify` can now
+fail on code that passed before.
+
+### Added
+
+- Biome rules for a backend: `noAwaitInLoops`, outside tests and scripts.
+- Biome rules for a backend with a database: `noDrizzleDeleteWithoutWhere` and `noDrizzleUpdateWithoutWhere` outside tests,
+  and `noDrizzleDbObjectInsideTransaction`. They go by the names `db` and `tx`, so `services.db` is not seen.
+
 ## 0.3.1 - 2026-12-18
 
 ### Fixed
