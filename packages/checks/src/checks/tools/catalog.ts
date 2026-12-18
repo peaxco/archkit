@@ -4,6 +4,7 @@ import type { Finding } from '../../lib/findings.ts'
 import type { Project } from '../../lib/project.ts'
 import type { RunResult } from '../../lib/run.ts'
 
+import { runAudit } from './audit.ts'
 import { parseBiome, parseFallow, parseFallowSecurity, parseGitleaks, parseTsc } from './parsers.ts'
 import { runUnitTests } from './unitTests.ts'
 import type { Parser } from './parsers.ts'
@@ -159,6 +160,7 @@ export const TOOLS: readonly Tool[] = [
 		args: ['audit', '--format', 'compact', '--quiet', ...AUDIT_GATES],
 		parse: parseFallow,
 		excused: isExcused,
+		runWith: runAudit,
 		compares: 'baseProject',
 		// fallow counts a lowered rule, a new override or entry in its config as weakened tests. The setup check already
 		// refuses a config that differs from archkit's, and an archkit upgrade that lowers a rule must pass.

@@ -17,7 +17,9 @@ type Repository = {
 export function createRepository(config: object, files: Readonly<Record<string, string>>): Repository {
 	const project = createProject(config, files)
 	const git = (...args: string[]) => {
-		const result = run(project.root, 'git', ['-c', 'user.name=T', '-c', 'user.email=t@example.com', ...args])
+		// The tests also run in a commit hook, which names the index of archkit's own repository.
+		const env = { GIT_INDEX_FILE: undefined }
+		const result = run(project.root, 'git', ['-c', 'user.name=T', '-c', 'user.email=t@example.com', ...args], env)
 		if (result.status === 'missing' || result.exitCode !== 0) {
 			throw new Error(`git ${args.join(' ')} failed`)
 		}
