@@ -1,0 +1,170 @@
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+
+import { expect, it } from 'vitest'
+
+import { checkBiomeConfig } from '../../checks/setup/biomeConfig.ts'
+import { createFolder } from '../../testing/createProject.ts'
+import { layoutFrom } from '../../testing/layoutFrom.ts'
+import { init } from '../init.ts'
+import { describeSync, sync } from '../sync.ts'
+import { isLower, restore } from '../syncFiles.ts'
+
+const started = (command: string) => {
+	const root = createFolder({})
+	init({ root, name: 'demo', layout: layoutFrom(command) })
+	return root
+}
+
+const read = (root: string, file: string) => readFileSync(path.join(root, file), 'utf8')
+const edit = (root: string, file: string, change: (text: string) => string) =>
+	writeFileSync(path.join(root, file), change(read(root, file)))
+/** Sets one value deep in a JSON file, making the objects on the way. */
+const setJson = (root: string, file: string, at: readonly string[], value: unknown) =>
+	edit(root, file, text => {
+		const json = JSON.parse(text)
+		const [last, ...way] = [...at].reverse()
+		let node = json
+		for (const key of way.reverse()) {
+			node[key] ??= {}
+			node = node[key]
+		}
+		node[last ?? ''] = value
+		return `${JSON.stringify(json, null, '\t')}\n`
+	})
+
+const run = (root: string, options: { check?: boolean; overwrite?: boolean } = {}) =>
+	sync(root, { check: options.check ?? false, overwrite: options.overwrite ?? false })
+
+/** "added file" or "updated file" for each change; the reason when sync refused. */
+const changed = (root: string, options: { check?: boolean; overwrite?: boolean } = {}) => {
+	const result = run(root, options)
+	if (result.status === 'refused') {
+		return [result.reason]
+	}
+	return result.files.flatMap(({ file, outcome }) =>
+		outcome.kind === 'added' || outcome.kind === 'updated' ? [`${outcome.kind} ${file}`] : [],
+	)
+}
+
+it.each(['--backend --database', '--frontend', '--monorepo --backend --frontend', '--backend --runtime cloudflare'])(
+	'changes nothing in a project that init just made: %s',
+	command => {
+		expect(changed(started(command), { check: true })).toEqual([])
+	},
+)
+
+it("puts archkit's settings back, keeps the project's own, and passes setup after", () => {
+	const root = started('--backend --database')
+	setJson(root, 'biome.json', ['linter', 'rules', 'style', 'noEnum'], 'off')
+	setJson(root, 'biome.json', ['linter', 'rules', 'performance', 'noBarrelFile'], 'error')
+	rmSync(path.join(root, '.husky/pre-commit'))
+	edit(root, 'commitlint.config.mjs', text => `${text}// changed\n`)
+	expect(changed(root, { check: true })).toEqual([
+		'added .husky/pre-commit',
+		'updated biome.json',
+		'updated commitlint.config.mjs',
+	])
+	expect(existsSync(path.join(root, '.husky/pre-commit'))).toBe(false)
+
+	changed(root)
+	const biome = JSON.parse(read(root, 'biome.json'))
+	expect(biome.linter.rules.style.noEnum).not.toBe('off')
+	expect(biome.linter.rules.performance.noBarrelFile).toBe('error')
+	expect(checkBiomeConfig(biome, [], file => read(root, file), ['backend', 'database'])).toEqual([])
+	expect(changed(root, { check: true })).toEqual([])
+})
+
+it('shows a hook the team changed, and replaces it only when asked', () => {
+	const root = started('--frontend')
+	edit(root, '.husky/pre-push', text => `${text}echo deploy\n`)
+	const result = run(root)
+	expect(result).toMatchObject({ files: [{ file: '.husky/pre-push', outcome: { kind: 'differs' } }] })
+	expect(describeSync(result, { check: false, overwrite: false })).toMatchObject({
+		text: expect.stringContaining('-echo deploy'),
+		exitCode: 0,
+	})
+	expect(read(root, '.husky/pre-push')).toContain('echo deploy')
+
+	expect(changed(root, { overwrite: true })).toEqual(['updated .husky/pre-push'])
+	expect(read(root, '.husky/pre-push')).not.toContain('echo deploy')
+})
+
+it('raises a version lower than the tested one, and leaves a higher one and the rest alone', () => {
+	const root = started('--backend')
+	setJson(root, 'package.json', ['devDependencies', '@biomejs/biome'], '^2.0.0')
+	setJson(root, 'package.json', ['devDependencies', 'husky'], '^99.0.0')
+	const result = run(root)
+	expect(result).toMatchObject({
+		files: [{ file: 'package.json', outcome: { kind: 'updated', needsInstall: true } }],
+	})
+	expect(describeSync(result, { check: false, overwrite: false }).text).toContain('Next: yarn install')
+	const { devDependencies } = JSON.parse(read(root, 'package.json'))
+	expect(devDependencies['@biomejs/biome']).not.toBe('^2.0.0')
+	expect(devDependencies['husky']).toBe('^99.0.0')
+	expect(devDependencies['@peax/archkit']).toMatch(/^portal:/)
+})
+
+it("adds archkit's missing lines to an ignore file, after the project's", () => {
+	const root = started('--backend')
+	edit(root, '.gitignore', text => `${text.replace('node_modules/\n', '')}my-notes/\n`)
+	changed(root)
+	expect(read(root, '.gitignore')).toMatch(/my-notes\/\n# Added by archkit sync\nnode_modules\/\n$/)
+})
+
+it("restores a workspace's tsconfig in a monorepo", () => {
+	const root = started('--monorepo --backend --frontend')
+	setJson(root, 'apps/api/tsconfig.json', ['compilerOptions', 'strict'], false)
+	expect(changed(root)).toEqual(['updated apps/api/tsconfig.json'])
+	expect(JSON.parse(read(root, 'apps/api/tsconfig.json')).compilerOptions.strict).toBe(true)
+})
+
+it.each([
+	['apps/api', 'Run sync at the root of the repository.'],
+	['packages/contracts', 'Run sync at the root of the repository.'],
+])('refuses to run in %s of a monorepo', (folder, reason) => {
+	const root = started('--monorepo --backend --frontend')
+	writeFileSync(path.join(root, '.git'), '')
+	expect(changed(path.join(root, folder))[0]).toContain(reason)
+})
+
+it('leaves a config it cannot read as it is, and says so', () => {
+	const root = started('--frontend')
+	writeFileSync(path.join(root, '.fallowrc.json'), '{ // a comment\n}')
+	expect(run(root)).toMatchObject({ files: [{ file: '.fallowrc.json', outcome: { kind: 'unreadable' } }] })
+	expect(read(root, '.fallowrc.json')).toContain('// a comment')
+})
+
+it("adds archkit's missing list items in archkit's order, with the project's own after them", () => {
+	expect(restore(['a', 'b', 'c'], ['b', 'mine'])).toEqual(['a', 'b', 'c', 'mine'])
+	expect(restore(['a', 'b'], ['mine', 'b', 'a'])).toEqual(['mine', 'b', 'a'])
+	expect(restore({ x: 1, y: { z: true } }, { y: { z: false, own: 1 }, own: 2 })).toEqual({
+		y: { z: true, own: 1 },
+		own: 2,
+		x: 1,
+	})
+})
+
+it.each([
+	['^2.0.0', '^2.6.11', true],
+	['^2.6.11', '^2.6.11', false],
+	['^3.0.0', '^2.6.11', false],
+	['~1.9.9', '^1.10.0', true],
+	['workspace:^', '^1.0.0', false],
+	['latest', '^1.0.0', false],
+])('%s is lower than %s: %s', (range, than, expected) => {
+	expect(isLower(range, than)).toBe(expected)
+})
+
+it('exits with 1 under --check when something would change, and 0 when all is up to date', () => {
+	const root = started('--frontend')
+	expect(describeSync(run(root, { check: true }), { check: true, overwrite: false })).toEqual({
+		text: "archkit's files are up to date.",
+		exitCode: 0,
+	})
+	rmSync(path.join(root, '.prettierrc.json'))
+	expect(describeSync(run(root, { check: true }), { check: true, overwrite: false })).toEqual({
+		text: '  .prettierrc.json would be added',
+		exitCode: 1,
+	})
+})

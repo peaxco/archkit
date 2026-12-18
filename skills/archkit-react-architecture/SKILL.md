@@ -53,7 +53,7 @@ Make only the folders you need.
 A feature uses another feature of its domain through that feature's `index.ts`.
 
 Each file exports one component, hook or value, named after the file. A component's parts hang on it (`MyList.Item`)
-instead of being exported beside it; its props type may be exported too. See names in `rules/boundaries.md`.
+instead of being exported beside it; its props type may be exported too. See names in `${CLAUDE_PLUGIN_ROOT}/rules/boundaries.md`.
 
 ## Where does this state go?
 

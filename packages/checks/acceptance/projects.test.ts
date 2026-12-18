@@ -3,7 +3,7 @@ import path from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
 
-import { addDomain, commit, exampleProject, failures, generate, removeGenerated } from './support/generate.ts'
+import { addDomain, commit, exampleProject, failures, generate, removeGenerated, run } from './support/generate.ts'
 import type { DomainKind } from './support/generate.ts'
 
 afterEach(removeGenerated)
@@ -51,4 +51,18 @@ it('notices that a column was renamed without a migration', () => {
 		readFileSync(table, 'utf8').replace('disabledReason: text(', "disabledReason: text('reason_off',"),
 	)
 	expect(failures(root, 'full')).toContain('generated/generator-failed archkit.json')
+})
+
+it("brings a project that drifted from archkit's configs back with sync", () => {
+	const root = generate('--monorepo --backend --frontend')
+	const biome = path.join(root, 'biome.json')
+	writeFileSync(biome, readFileSync(biome, 'utf8').replace('"noEnum": "error"', '"noEnum": "off"'))
+	writeFileSync(path.join(root, 'commitlint.config.mjs'), 'export default {}\n')
+	const tsconfig = path.join(root, 'apps/api/tsconfig.json')
+	writeFileSync(tsconfig, readFileSync(tsconfig, 'utf8').replace('"strict": true', '"strict": false'))
+	expect(failures(root, 'fast')).toEqual(
+		expect.arrayContaining(['setup/biome biome.json', 'setup/config commitlint.config.mjs']),
+	)
+	run(root, 'yarn', ['archkit', 'sync'])
+	expect(failures(root, 'fast')).toEqual([])
 })

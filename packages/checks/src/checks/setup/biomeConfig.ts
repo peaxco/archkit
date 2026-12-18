@@ -6,6 +6,7 @@ import {
 	absentFrom,
 	BIOME_SOURCES,
 	describeAbsent,
+	orSync,
 	PLUGINS_FOLDER,
 	sharedBiome,
 	sharedPlugins,
@@ -16,7 +17,17 @@ import type { JsonObject, Part } from '../../lib/sharedConfigs.ts'
 const FILE = 'biome.json'
 
 /** A project may add rules and settings for a language. All else must be archkit's, exactly. */
-const OWN_SETTINGS = new Set(['$schema', 'css', 'files', 'html', 'json', 'linter', 'overrides', 'plugins', 'root'])
+export const BIOME_OWN_SETTINGS = new Set([
+	'$schema',
+	'css',
+	'files',
+	'html',
+	'json',
+	'linter',
+	'overrides',
+	'plugins',
+	'root',
+])
 const OWN_OVERRIDES = new Set(['css', 'html', 'includes', 'json', 'linter', 'plugins'])
 
 const groupSchema = z.union([z.string(), z.record(z.string(), z.unknown())])
@@ -46,7 +57,7 @@ export function checkBiomeConfig(
 	const parsed = biomeSchema.safeParse(raw)
 	const object = z.record(z.string(), z.unknown()).safeParse(raw)
 	if (!parsed.success || !object.success) {
-		return [problem("It is missing or can't be read.", 'Copy it from a project that archkit init made.')]
+		return [problem("It is missing or can't be read.", orSync('Copy it from a project that archkit init made.'))]
 	}
 	if ('extends' in object.data) {
 		return [
@@ -59,7 +70,7 @@ export function checkBiomeConfig(
 	const config = parsed.data
 	const shared = sharedBiome(parts)
 	const changed = Object.keys(shared).filter(
-		key => !OWN_SETTINGS.has(key) && !isDeepStrictEqual(object.data[key], shared[key]),
+		key => !BIOME_OWN_SETTINGS.has(key) && !isDeepStrictEqual(object.data[key], shared[key]),
 	)
 	const isInChanged = (at: string) => changed.some(key => at === key || at.startsWith(`${key}.`))
 	const baseOverrides = z.array(z.unknown()).parse(shared['overrides'])
@@ -69,14 +80,14 @@ export function checkBiomeConfig(
 		...changed.map(key =>
 			problem(
 				key in object.data ? `"${key}" changes a shared setting.` : `"${key}" is missing.`,
-				`Set it as node_modules/@peax/archkit/${BIOME_SOURCES} has it.`,
+				orSync(`Set it as node_modules/@peax/archkit/${BIOME_SOURCES} has it.`),
 			),
 		),
 		...absent.map(one => {
 			const { message, fix } = describeAbsent(one, BIOME_SOURCES)
 			return problem(message, fix)
 		}),
-		...unknownSettings(config, new Set([...OWN_SETTINGS, ...Object.keys(shared)]), ''),
+		...unknownSettings(config, new Set([...BIOME_OWN_SETTINGS, ...Object.keys(shared)]), ''),
 		...disabled(raw, '')
 			.filter(at => !reported.has(at))
 			.map(at => problem(`"${at}" switches checks off.`, 'Remove it from biome.json.')),
@@ -101,7 +112,7 @@ function checkPlugins(readText: (file: string) => string, parts: readonly Part[]
 		.map(([name]) => ({
 			...problem(
 				`${PLUGINS_FOLDER}/${name} is not archkit's plugin.`,
-				'Copy it from node_modules/@peax/archkit/configs/grit.',
+				orSync('Copy it from node_modules/@peax/archkit/configs/grit.'),
 			),
 			file: `${PLUGINS_FOLDER}/${name}`,
 		}))

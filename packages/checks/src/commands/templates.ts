@@ -3,7 +3,7 @@ import path from 'node:path'
 
 import { z } from 'zod'
 
-import { PACKAGE_ROOT, readOwnJson } from '../lib/ownFiles.ts'
+import { ownVersionNumber, PACKAGE_ROOT, readOwnJson } from '../lib/ownFiles.ts'
 import { listFiles } from '../lib/project.ts'
 import { deepMerge } from '../lib/sharedConfigs.ts'
 
@@ -69,8 +69,7 @@ export function writeFiles(target: string, plan: FilePlan): string[] {
 /** How a new project refers to this package: the published version, or this checkout while it is local. */
 export function ownVersion(): string {
 	const isInstalled = PACKAGE_ROOT.includes(`${path.sep}node_modules${path.sep}`)
-	const { version } = z.object({ version: z.string() }).parse(readOwnJson('package.json'))
-	return isInstalled ? `^${version}` : `portal:${PACKAGE_ROOT}`
+	return isInstalled ? `^${ownVersionNumber()}` : `portal:${PACKAGE_ROOT}`
 }
 
 function fill(text: string, replacements: Replacements): string {
