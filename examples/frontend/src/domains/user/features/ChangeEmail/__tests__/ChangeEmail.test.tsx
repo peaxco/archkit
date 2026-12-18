@@ -7,9 +7,8 @@ import { API_URL } from '@/testing/API_URL.ts'
 import { renderWithQueries } from '@/testing/renderWithQueries.tsx'
 import { server } from '@/testing/server.ts'
 
+import { USER } from '../../../__tests__/support/user.ts'
 import { UserProfile } from '../../UserProfile/index.ts'
-
-const USER = { id: 'b3f1c8e2-5d7a-4c1e-9a6b-2f8d0e4c7a11', email: 'old@example.com', status: 'active' }
 
 const submit = async (email: string, response: () => Response) => {
 	server.use(

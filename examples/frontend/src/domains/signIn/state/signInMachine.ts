@@ -1,6 +1,6 @@
 import { assign, fromPromise, setup } from 'xstate'
 
-import { isWrongCode } from '../utils/isWrongCode.ts'
+import { isWrongCode } from '../utils/index.ts'
 
 type Context = { readonly email: string; readonly problem: 'none' | 'notSent' | 'wrongCode' | 'notChecked' }
 

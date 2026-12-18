@@ -2,10 +2,9 @@ import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { expect, it } from 'vitest'
 
-import { AppError } from '@/lib/errors/AppError.ts'
-import { commonError } from '@/lib/errors/commonError.ts'
+import { AppError, commonError } from '@/lib/errors/index.ts'
 import { createTestServices } from '@/testing/createTestServices.ts'
-import type { Logger } from '@/lib/logger/createLogger.ts'
+import type { Logger } from '@/lib/logger/index.ts'
 import type { AppEnv } from '@/types/appEnv.ts'
 
 import { handleError } from '../handleError.ts'

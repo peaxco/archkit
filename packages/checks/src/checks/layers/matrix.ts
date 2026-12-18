@@ -34,5 +34,8 @@ const CONTRACTS: Matrix = {
 
 export const MATRICES = { backend: BACKEND, frontend: FRONTEND, contracts: CONTRACTS } as const
 
-/** Folders whose index.ts is a domain's public code, and the only ones that may use another domain's code. */
+/**
+ * Folders whose index.ts is a domain's public code, and the only ones that may use another domain's code. What a domain
+ * lists in schemas/index.ts is public as well, for every folder that may use schemas.
+ */
 export const PUBLIC_CODE = { backend: 'actions', frontend: 'features', contracts: 'schemas' } as const

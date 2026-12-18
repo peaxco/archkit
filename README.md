@@ -143,14 +143,14 @@ archkit is installed at the root.
 
 ## What `verify` checks
 
-| Area      | `--fast`                                                                                              | The full run adds                                                                                                                             |
-| --------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Setup     | Node, Yarn, configs, gates, `.env.example`, workspaces                                                |                                                                                                                                               |
-| Structure | Folders, file names, where tests live, code without tests                                             |                                                                                                                                               |
-| Layers    | Who imports whom, queries outside models, requests outside `src/lib/http`                             |                                                                                                                                               |
-| Tools     | TypeScript, Biome, Prettier, fallow (with code no test imports), sherif in a monorepo, staged secrets | Unit tests, mutation testing, fallow's audit of the branch, new security candidates, complexity against measured coverage, secrets in history |
-| Backend   |                                                                                                       | Migrations (drizzle-kit and squawk), regenerated files                                                                                        |
-| Frontend  |                                                                                                       | End-to-end tests, screenshots, bundle size                                                                                                    |
+| Area      | `--fast`                                                                                                | The full run adds                                                                                                                             |
+| --------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Setup     | Node, Yarn, configs, gates, `.env.example`, `CODEOWNERS`, workspaces                                    |                                                                                                                                               |
+| Structure | Folders and their `index.ts`, files by topic, repeated code, where tests live, code without tests       |                                                                                                                                               |
+| Layers    | Who imports whom, and through which `index.ts`, queries outside models, requests outside `src/lib/http` |                                                                                                                                               |
+| Tools     | TypeScript, Biome, Prettier, fallow (with code no test imports), sherif in a monorepo, staged secrets   | Unit tests, mutation testing, fallow's audit of the branch, new security candidates, complexity against measured coverage, secrets in history |
+| Backend   |                                                                                                         | Migrations (drizzle-kit and squawk), regenerated files                                                                                        |
+| Frontend  |                                                                                                         | End-to-end tests, screenshots, bundle size                                                                                                    |
 
 fallow's audit fails a change that removes, skips or empties a test, or that makes code over a complexity limit more
 complex still; the setup check already refuses a rule or a threshold turned down. A suppression of one line with a reason
@@ -202,6 +202,8 @@ sync writes what `init` would write today, as far as archkit owns it:
 | `.gitignore`, `.prettierignore`                                | Adds archkit's lines that are missing                                                                             |
 | `package.json`                                                 | Raises a tool below the version archkit was tested with                                                           |
 | `.husky/*`, `.github/workflows/verify.yml`                     | Adds them when missing. Shows how a changed one differs from archkit's, and replaces it only with `--overwrite`   |
+
+A `tsconfig.json` with its own `module` or `moduleResolution` keeps both: which are right depends on what builds the app.
 
 It never touches `src/`. A finding that sync fixes says so.
 

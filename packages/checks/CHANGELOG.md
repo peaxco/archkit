@@ -3,12 +3,12 @@
 Every release of `@peax/archkit`, newest first. A pull request that raises `version` in `package.json` adds its section
 here: CI fails without one.
 
-## Unreleased
+## 0.3.0 - 2026-12-18
 
 ### Added
 
 - `archkit sync [--check] [--overwrite]` brings a project's configs, Biome plugins, hooks and tool versions up to the
-  installed archkit, and keeps the project's own settings.
+  installed archkit, and keeps the project's own settings, also another `module` and `moduleResolution` in `tsconfig.json`.
 - `archkit skills [--check]` copies the skills and rules of the installed archkit into `.claude`, for agents that load no
   plugins. `verify` reports copies from another version as `setup/skills-outdated`.
 - `verify --only <checks>` runs named checks. `verify --fast --if-changed` does nothing when no file changed since the
@@ -20,11 +20,58 @@ here: CI fails without one.
 - A check that throws is reported as `crashed`, the other checks still run, and `verify` exits with 3.
 - Tools that run too long are stopped, with every process they started, and reported as `<check>/timed-out`: 5 minutes
   for the fast checks, 15 for others.
+- `layers/folder-internals`: a folder with an `index.ts` is used through it, also by types and by tests of other folders. The
+  folder's own files and tests import each other directly, and so do the nearest tests of a folder that may have none. An
+  `index.ts` that a generator writes doesn't count. Inside a domain, `actions/`, `features/`, `routes/` and `schemas/` are exempt:
+  their `index.ts` is for the app and other domains.
+- `structure/missing-folder-index`: `utils/`, `hooks/`, `constants/`, `config/` and each folder of `src/lib/` have an
+  `index.ts`.
+- `structure/constants-place`, `structure/small-constants-file`, `structure/errors-file` and `structure/small-type-files`: a
+  domain's constants are in `constants.ts`, or in a folder split by topic with its errors in `errors.ts`, and neither constants
+  nor types get a file each.
+- A domain may use the schemas in another domain's `schemas/index.ts`, when it declares the dependency. `archkit sync` adds the
+  file to `publicFiles` in `.fallowrc.json`.
+- `structure/copied-schema`: a schema that two domains define under one name.
+- `structure/repeated-code`: a function, type or value that two files declare with the same code, too short for fallow to see.
+- `structure/many-small-files`: six or more files with one small thing each in a domain's `utils/`, `schemas/`, `models/`, `api/`,
+  `hooks/` or `state/`. `structure/small-constants-file` also looks at `src/testing`.
+- `structure/repeated-error-codes`: a list of domains' error codes, written by hand outside the domains.
+- `layers/hono-outside-routes`: Hono in a domain's folder other than `routes/`.
+- `layers/only-tests-read-it`: a field of a domain's constants that only tests read.
+- `layers/untyped-package`: a package whose type files can't find each other, so that everything it exports is `any`.
+- `structure/repeated-code` also looks at tests and their helpers, apart from the app's code. Code that uses something its file
+  declares differently, or imports from another module, is no copy.
+- `structure/repeated-text`: a sentence of 40 characters or more that three files of the app write out.
+- `structure/split-tests`: several test files about one source file that fit in one. Files with different `vi.mock` calls or
+  environments stay apart.
+- `.live.test.ts`: a test that calls a real service and runs only with `vitest.live.config.ts`. `setup/live-tests` checks that the
+  unit tests leave it out, and `structure/test-name` reports a test inside `__tests__/support/`.
+- `layers/only-tests-pass-it`: an option of a function that tests pass and the app never does.
+- `setup/code-owners`: a line in `CODEOWNERS` that matches no file.
+- The boolean plugins also report an optional boolean in a domain's types and schemas.
+- Code that two or more routes import may sit beside their folders in `routes/`.
+- `defineErrors` gives its `codes`, so that `src/app` can collect them and nobody lists them by hand.
+- `layers/only-tests-use-it`, and fallow's `test-only-exports` is on: a file or an export that only tests use fails. In a new
+  project, what `src/lib` exports may wait for the first domain. Generated code, web workers and `import.meta.glob` count as
+  use.
+- The boolean plugins also report a boolean beside the reason for it, such as `unavailable` with `unavailableReason`.
 - archkit says which Node it needs, and exits with 2, when started by an older one. A flag it doesn't know also exits
   with 2.
 
 ### Changed
 
+- A file is about one topic and may export several values, under any name. One value per file, named after it, is now only for
+  actions, components (every `.tsx`), features and routes.
+- Biome no longer wants a file in `hooks/` or `api/` named after an export. In an existing frontend, `archkit sync` adds the
+  new entry to `overrides` in `biome.json` and leaves the old one, which still names those two folders: delete it.
+- `setup/typescript` wants `scripts/` type checked. `archkit sync` adds it to `include` in `tsconfig.json`.
+- Templates: the unit tests leave out `*.live.test.ts`. In an existing project, add it to `exclude` in `vitest.config.ts` before
+  the first live test.
+- Templates: `src/lib/<folder>` has an `index.ts`, and its tests moved from `src/lib/__tests__/` to
+  `src/lib/<folder>/__tests__/`.
+- `archkit sync` updates a fallow zone in place. It used to add a second zone with the same name.
+- Which files change together, which fallow prints beside its findings, no longer counts as a failure when something else
+  fails.
 - `--json` prints `{ schemaVersion: 1, archkit, stage, durationMs, projects }` instead of the bare list of projects.
 - The setup check's findings have their own rule ids, such as `setup/gate-missing` and `setup/node-version`, in place of
   `setup/config`.

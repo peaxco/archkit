@@ -8,6 +8,7 @@ import { toResult } from '../../lib/findings.ts'
 import { isSameText } from '../../lib/lines.ts'
 import { ownVersionNumber, PACKAGE_ROOT } from '../../lib/ownFiles.ts'
 import { parseJson } from '../../lib/parseJson.ts'
+import { filesOfGit } from '../../lib/project.ts'
 import { run } from '../../lib/run.ts'
 import { orSync, partsOf } from '../../lib/sharedConfigs.ts'
 import { exemptPaths, isRepoRoot, repoParts, uncheckedWorkspaces } from '../../lib/workspace.ts'
@@ -15,8 +16,10 @@ import type { CheckResult, Finding } from '../../lib/findings.ts'
 import type { Project } from '../../lib/project.ts'
 
 import { checkBiomeConfig, checkSingleBiomeConfig } from './biomeConfig.ts'
+import { CODE_OWNERS, checkCodeOwners } from './codeOwners.ts'
 import { checkEnvironmentExample } from './environment.ts'
 import { checkFallowConfig } from './fallowConfig.ts'
+import { checkLiveTests } from './liveTests.ts'
 import { checkTypescript } from './typescript.ts'
 
 const MINIMUM_NODE = 24
@@ -38,7 +41,7 @@ export function setup(project: Project): CheckResult {
 		findings.push(...checkRepo(project))
 	}
 	if (config.kind !== 'monorepo') {
-		findings.push(...checkTypescript(project), ...checkFallow(project))
+		findings.push(...checkTypescript(project), ...checkFallow(project), ...checkLiveTests(project))
 	}
 	if (config.kind === 'backend' || config.kind === 'frontend') {
 		findings.push(...checkEnvironmentExample(root))
@@ -109,6 +112,7 @@ function checkRepo(project: Project): Finding[] {
 		),
 		...checkSingleBiomeConfig(project.files),
 		...checkWorkspaces(project),
+		...checkOwners(project),
 	)
 	for (const [file, source] of COPIES) {
 		const own = read(root, file)
@@ -126,6 +130,15 @@ function checkRepo(project: Project): Finding[] {
 		}
 	}
 	return [...findings, ...checkGates(root), ...checkInstalledHooks(root), ...checkSkillCopies(root)]
+}
+
+function checkOwners({ root, files }: Project): Finding[] {
+	const file = CODE_OWNERS.find(one => files.includes(one))
+	if (file === undefined) {
+		return []
+	}
+	// Outside git, what the checks read is all that is known.
+	return checkCodeOwners(file, read(root, file), [...filesOfGit(root), ...files])
 }
 
 /** Copies of the skills from another archkit tell the agent about rules this one no longer has, or lack new ones. */

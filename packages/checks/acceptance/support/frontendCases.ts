@@ -1,8 +1,19 @@
-import { readsEnvironment, ruleSwitchedOff, SHARED, STRAY_TEST, USER, unused } from './sharedCases.ts'
-import type { BrokenCase } from './sharedCases.ts'
+import {
+	liveTestWithoutConfig,
+	notOneValue,
+	readsEnvironment,
+	ruleSwitchedOff,
+	STRAY_TEST,
+	USER,
+	unused,
+} from './brokenCase.ts'
+import { SHARED } from './sharedCases.ts'
+import type { BrokenCase } from './brokenCase.ts'
 
 export const BROKEN_FRONTEND: readonly BrokenCase[] = [
 	...SHARED,
+	liveTestWithoutConfig(),
+	...notOneValue('components'),
 	ruleSwitchedOff(['frontend']),
 	readsEnvironment('import.meta.env'),
 	{ name: 'a test next to its source', files: STRAY_TEST, expected: ['structure/test-outside-tests-folder'] },
@@ -57,7 +68,7 @@ export const BROKEN_FRONTEND: readonly BrokenCase[] = [
 		'a component that loads its own data',
 		`${USER}/components/UserName.tsx`,
 		[
-			"import { useUser } from '../hooks/useUser.ts'",
+			"import { useUser } from '../hooks/index.ts'",
 			'',
 			'export function UserName({ id }: { readonly id: string }) {',
 			'	return <p>{useUser(id).status}</p>',

@@ -11,7 +11,7 @@ import { PACKAGE_ROOT, readOwnJson } from './ownFiles.ts'
  * archkit, and the setup checks compare its files with them.
  */
 
-const jsonObject = z.record(z.string(), z.json())
+export const jsonObject = z.record(z.string(), z.json())
 export type JsonObject = z.infer<typeof jsonObject>
 
 /** Where a project keeps the Biome plugins, next to biome.json. */
@@ -29,7 +29,7 @@ export const FALLOW_SOURCES = 'configs/fallow.*.json'
  * gets the parts of the apps it has, so a backend's configs say nothing about React or a database it doesn't have.
  */
 export type Part = 'backend' | 'frontend' | 'database'
-export const PARTS: readonly Part[] = ['backend', 'frontend', 'database']
+const PARTS: readonly Part[] = ['backend', 'frontend', 'database']
 
 /** The parts of one app, as its archkit.json describes it. */
 export function partsOf(config: { readonly kind: string; readonly database?: boolean }): Part[] {

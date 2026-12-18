@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 import { changeEmail } from '../api/changeEmail.ts'
-import { userKey } from '../constants/userKey.ts'
+import { userKey } from '../constants.ts'
 
 export function useChangeEmail(id: string) {
 	const queries = useQueryClient()

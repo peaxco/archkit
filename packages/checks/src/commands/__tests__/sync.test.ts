@@ -8,7 +8,6 @@ import { createFolder } from '../../testing/createProject.ts'
 import { layoutFrom } from '../../testing/layoutFrom.ts'
 import { init } from '../init.ts'
 import { describeSync, sync } from '../sync.ts'
-import { isLower, restore } from '../syncFiles.ts'
 
 const started = (command: string) => {
 	const root = createFolder({})
@@ -120,6 +119,22 @@ it("restores a workspace's tsconfig in a monorepo", () => {
 })
 
 it.each([
+	['both', { module: 'ESNext', moduleResolution: 'Bundler' }],
+	['one of them', { module: 'Preserve' }],
+])("keeps the project's own module settings when it has %s", (_name, modules) => {
+	const root = started('--backend')
+	const { module, moduleResolution, ...others } = JSON.parse(read(root, 'tsconfig.json')).compilerOptions
+	setJson(root, 'tsconfig.json', ['compilerOptions'], { ...others, ...modules })
+	expect(changed(root)).toEqual([])
+	setJson(root, 'tsconfig.json', ['compilerOptions'], { ...others, ...modules, strict: false })
+	expect(changed(root)).toEqual(['updated tsconfig.json'])
+	expect(JSON.parse(read(root, 'tsconfig.json')).compilerOptions).toEqual({ ...others, ...modules, strict: true })
+	setJson(root, 'tsconfig.json', ['compilerOptions'], others)
+	expect(changed(root)).toEqual(['updated tsconfig.json'])
+	expect(JSON.parse(read(root, 'tsconfig.json')).compilerOptions).toMatchObject({ module, moduleResolution })
+})
+
+it.each([
 	['apps/api', 'Run sync at the root of the repository.'],
 	['packages/contracts', 'Run sync at the root of the repository.'],
 ])('refuses to run in %s of a monorepo', (folder, reason) => {
@@ -160,27 +175,6 @@ it("says nothing about a config with comments that has all of archkit's settings
 	const root = started('--frontend')
 	edit(root, 'tsconfig.json', text => `// ours, "with: a string" /* not a comment\n${text}`)
 	expect(run(root)).toMatchObject({ files: [] })
-})
-
-it("adds archkit's missing list items in archkit's order, with the project's own after them", () => {
-	expect(restore(['a', 'b', 'c'], ['b', 'mine'])).toEqual(['a', 'b', 'c', 'mine'])
-	expect(restore(['a', 'b'], ['mine', 'b', 'a'])).toEqual(['mine', 'b', 'a'])
-	expect(restore({ x: 1, y: { z: true } }, { y: { z: false, own: 1 }, own: 2 })).toEqual({
-		y: { z: true, own: 1 },
-		own: 2,
-		x: 1,
-	})
-})
-
-it.each([
-	['^2.0.0', '^2.6.11', true],
-	['^2.6.11', '^2.6.11', false],
-	['^3.0.0', '^2.6.11', false],
-	['~1.9.9', '^1.10.0', true],
-	['workspace:^', '^1.0.0', false],
-	['latest', '^1.0.0', false],
-])('%s is lower than %s: %s', (range, than, expected) => {
-	expect(isLower(range, than)).toBe(expected)
 })
 
 it('exits with 1 under --check when something would change, and 0 when all is up to date', () => {

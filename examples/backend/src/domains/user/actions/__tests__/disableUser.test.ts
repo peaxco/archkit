@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 
 import { runNextJob } from '@/domains/job/actions/index.ts'
-import { listSessions, startSession } from '@/domains/session/actions/index.ts'
+import { identifyCaller, startSession } from '@/domains/session/actions/index.ts'
 import { createTestServices } from '@/testing/createTestServices.ts'
 
 import { userTable } from '../../models/userTable.ts'
@@ -15,15 +15,15 @@ const CALLER = { kind: 'user', userId: ID } as const
 const signedInUser = async () => {
 	const services = await createTestServices()
 	await services.db.insert(userTable).values({ id: ID, email: 'ada@example.com', status: 'active' })
-	await startSession(services, ID)
-	return services
+	const session = await startSession(services, ID)
+	return { services, token: session.id }
 }
 
 it('signs the user out and asks for the email', async () => {
-	const services = await signedInUser()
+	const { services, token } = await signedInUser()
 	const disabled = await disableUser(CALLER, services, { id: ID, reason: 'abuse' })
 	expect(await getUser(CALLER, services, ID)).toEqual(disabled)
-	expect(await listSessions(services, ID)).toEqual([])
+	expect(await identifyCaller(services, token)).toBeNull()
 	const emailed: string[] = []
 	const sendUserDisabledEmail = async ({ userId }: { userId: string }) => void emailed.push(userId)
 	await runNextJob(services, { sendUserDisabledEmail })
@@ -31,15 +31,15 @@ it('signs the user out and asks for the email', async () => {
 })
 
 it('changes nothing when a step fails', async () => {
-	const services = await signedInUser()
+	const { services, token } = await signedInUser()
 	await services.db.execute('drop table job')
 	await expect(disableUser(CALLER, services, { id: ID, reason: 'abuse' })).rejects.toThrow()
 	expect(await getUser(CALLER, services, ID)).toMatchObject({ status: 'active' })
-	expect(await listSessions(services, ID)).toHaveLength(1)
+	expect(await identifyCaller(services, token)).toEqual(CALLER)
 })
 
 it('refuses to disable twice', async () => {
-	const services = await signedInUser()
+	const { services } = await signedInUser()
 	await disableUser(CALLER, services, { id: ID, reason: 'abuse' })
 	const again = disableUser(CALLER, services, { id: ID, reason: 'userRequest' })
 	await expect(again).rejects.toMatchObject({ code: 'USER_ALREADY_DISABLED', status: 409 })
@@ -51,8 +51,8 @@ it('reports a user that does not exist', async () => {
 })
 
 it('refuses to disable somebody else, and leaves them signed in', async () => {
-	const services = await signedInUser()
+	const { services, token } = await signedInUser()
 	const attempt = disableUser({ kind: 'user', userId: OTHER }, services, { id: ID, reason: 'abuse' })
 	await expect(attempt).rejects.toMatchObject({ code: 'FORBIDDEN', status: 403 })
-	expect(await listSessions(services, ID)).toHaveLength(1)
+	expect(await identifyCaller(services, token)).toEqual(CALLER)
 })

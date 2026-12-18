@@ -32,7 +32,9 @@ export function runTool(tool: Tool, project: Project): CheckResult {
 		}
 		args.push('--base', base.commit)
 	}
-	return runCommand(check, project.root, tool.command, args, tool)
+	const isGuarded = (finding: Finding) =>
+		(tool.guardedElsewhere?.(finding) ?? false) || (tool.excused?.(finding, project) ?? false)
+	return runCommand(check, project.root, tool.command, args, { ...tool, guardedElsewhere: isGuarded })
 }
 
 type Reading = Pick<Tool, 'parse' | 'install' | 'emptyRun' | 'unavailable' | 'runAloneWith'> &

@@ -1,4 +1,4 @@
-import { ApiError } from '@/lib/http/ApiError.ts'
+import { ApiError } from '@/lib/http/index.ts'
 
 const MESSAGES: Readonly<Record<string, string>> = {
 	UNABLE_TO_UPDATE_DISABLED_USER: 'This account is disabled, so its address can’t be changed.',

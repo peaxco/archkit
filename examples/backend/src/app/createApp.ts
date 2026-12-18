@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 
-import { commonError } from '@/lib/errors/commonError.ts'
+import { commonError } from '@/lib/errors/index.ts'
 import type { AppEnv } from '@/types/appEnv.ts'
 import type { Services } from '@/types/services.ts'
 

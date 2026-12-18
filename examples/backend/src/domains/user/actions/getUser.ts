@@ -1,10 +1,10 @@
-import { commonError } from '@/lib/errors/commonError.ts'
+import { commonError } from '@/lib/errors/index.ts'
 import type { Caller } from '@/types/caller.ts'
 import type { Services } from '@/types/services.ts'
 
-import { userError } from '../constants/userError.ts'
+import { userError } from '../constants.ts'
 import { findUser } from '../models/findUser.ts'
-import { mayManageUser } from '../utils/mayManageUser.ts'
+import { mayManageUser } from '../utils/index.ts'
 import type { User } from '../index.ts'
 
 export async function getUser(caller: Caller, { db }: Services, id: string): Promise<User> {

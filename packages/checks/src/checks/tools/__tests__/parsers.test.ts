@@ -1,6 +1,14 @@
 import { expect, it } from 'vitest'
 
-import { parseBiome, parseFallow, parseFallowSecurity, parseGitleaks, parseSquawk, parseTsc } from '../parsers.ts'
+import {
+	parseBiome,
+	parseCrap,
+	parseFallow,
+	parseFallowSecurity,
+	parseGitleaks,
+	parseSquawk,
+	parseTsc,
+} from '../parsers.ts'
 
 const places = (findings: readonly { rule: string; file: string; line: number }[]) =>
 	findings.map(({ rule, file, line }) => `${rule} ${file}:${line}`)
@@ -106,5 +114,47 @@ it('reads secrets, and says for one in the history that deleting it is not enoug
 	expect(parseGitleaks(output, '/repo')).toMatchObject([
 		{ rule: 'secrets/github-pat', file: 'docs/a.yml', line: 4, message: 'This looks like a secret.' },
 		{ message: 'Commit a0147f7e8 has a secret here.', fix: expect.stringContaining('Replace it at its provider.') },
+	])
+})
+
+it('says what is wrong with an export that only tests use', () => {
+	expect(parseFallow('test-only-export:src/lib/a.ts:8:validate', '/app')).toEqual([
+		{
+			rule: 'fallow/test-only-export',
+			file: 'src/lib/a.ts',
+			line: 8,
+			message: 'Outside its own file, only tests use validate.',
+			fix: expect.stringContaining('drop `export` and test it through the function that does'),
+		},
+	])
+})
+
+it('asks to move the test when only a test outside the folder needs a line of its index.ts', () => {
+	expect(parseFallow('test-only-export:src/utils/index.ts:1:half', '/app')).toMatchObject([
+		{ message: 'Only tests use half from this index.ts.', fix: expect.stringContaining('Move those tests') },
+	])
+})
+
+it('leaves out which files change together: fallow prints it beside the findings, and it fails nothing', () => {
+	const line = 'change-coupling:src/app/a.ts:src/env.ts:degree=0.91,shared=5,commits_a=5,commits_b=6,strong=true'
+	expect(parseFallow(line, '/app')).toEqual([])
+})
+
+it('reports only the functions that measured coverage puts over the CRAP limit', () => {
+	const output = [
+		'health-score:100.0:A',
+		'high-complexity:src/a.ts:17:describeError:cyclomatic=7,cognitive=6,severity=moderate,exceeded=crap,crap=31.2',
+		'high-complexity:src/b.ts:4:parse:cyclomatic=18,cognitive=9,severity=high,exceeded=cyclomatic+crap,crap=40.0',
+		'high-complexity:src/c.ts:9:render:cyclomatic=16,cognitive=20,severity=high,exceeded=cyclomatic,crap=16.0',
+		'file-score:src/a.ts:mi=91.7,crap_max=31.2',
+	].join('\n')
+	expect(parseCrap(output, '/app')).toMatchObject([
+		{
+			rule: 'coverage/crap',
+			file: 'src/a.ts',
+			line: 17,
+			message: expect.stringMatching(/^describeError .*CRAP 31.2/),
+		},
+		{ rule: 'coverage/crap', file: 'src/b.ts', line: 4, message: expect.stringMatching(/^parse .*CRAP 40.0/) },
 	])
 })

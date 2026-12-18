@@ -44,7 +44,7 @@ function checkDomainEdge(edge: Edge, from: Location, to: DomainLocation): Findin
 		return []
 	}
 	if (from.domain !== to.domain) {
-		return checkCrossDomain(edge, from)
+		return checkCrossDomain(edge, from, to)
 	}
 	if (from.kind === 'domainRoot') {
 		return checkIndexImport(edge, to)
@@ -82,18 +82,34 @@ function checkIndexImport(edge: Edge, to: DomainLocation): Finding[] {
 	]
 }
 
-function checkCrossDomain(edge: Edge, from: DomainLocation): Finding[] {
+function checkCrossDomain(edge: Edge, from: DomainLocation, to: DomainLocation): Finding[] {
 	const home = PUBLIC_CODE[edge.kind]
 	if (edge.imported.kind === 'type' || (from.kind === 'domainFolder' && from.folder === home)) {
+		return []
+	}
+	if (isSharedSchema(to) && mayUseSchemas(edge.kind, from)) {
 		return []
 	}
 	return [
 		finding(edge, {
 			rule: 'layers/cross-domain-code',
-			message: `Only ${home}/ may use another domain's code.`,
+			message: `Only ${home}/ may use another domain's code, except for the schemas in its schemas/index.ts.`,
 			fix: `Call it from ${home}/ and pass the result down, or import just a type.`,
 		}),
 	]
+}
+
+/** A schema is a description, not behaviour, so a second copy of it is worse than a shared one. */
+function isSharedSchema(to: DomainLocation): boolean {
+	return to.kind === 'domainFolder' && to.folder === 'schemas' && to.rest.join('/') === 'index.ts'
+}
+
+/** Who may use the schemas of their own domain may use a shared one. */
+function mayUseSchemas(kind: Kind, from: DomainLocation): boolean {
+	if (from.kind !== 'domainFolder') {
+		return false
+	}
+	return from.folder === 'schemas' || (MATRICES[kind][from.folder]?.includes('schemas') ?? false)
 }
 
 function checkSiblingUnit(edge: Edge, from: DomainLocation, to: DomainLocation): Finding[] {

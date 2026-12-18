@@ -1,7 +1,7 @@
-import { notReachable } from '@/utils/notReachable.ts'
+import { notReachable } from '@/utils/index.ts'
 
 import { OneFieldForm } from '../../components/OneFieldForm.tsx'
-import { useSignIn } from '../../hooks/useSignIn.ts'
+import { useSignIn } from '../../hooks/index.ts'
 
 const PROBLEMS = {
 	none: null,

@@ -34,16 +34,20 @@ export function loadProject(root: string): Project {
  * that git ignores as a whole, everything on disk counts: an empty list would make every check pass.
  */
 function projectFiles(root: string): string[] {
+	const listed = filesOfGit(root)
+	if (!listed.includes(CONFIG_FILE)) {
+		return listFiles(root)
+	}
+	return listed.filter(file => !file.split('/').some(part => IGNORED_FOLDERS.has(part))).sort()
+}
+
+/** Everything that git has or would add, also in folders that no check reads, such as .yarn/releases. Empty without git. */
+export function filesOfGit(root: string): string[] {
 	const args = ['ls-files', '--cached', '--others', '--exclude-standard', '-z']
 	// During a commit this names a temporary index, relative to another folder.
 	const result = run(root, 'git', args, { GIT_INDEX_FILE: undefined })
 	const listed = result.status === 'finished' && result.exitCode === 0 ? result.stdout.split('\0') : []
-	if (!listed.includes(CONFIG_FILE)) {
-		return listFiles(root)
-	}
-	const isOurs = (file: string) =>
-		!file.split('/').some(part => IGNORED_FOLDERS.has(part)) && isFile(path.join(root, file))
-	return [...new Set(listed)].filter(isOurs).sort()
+	return [...new Set(listed)].filter(file => file !== '' && isFile(path.join(root, file)))
 }
 
 /** git also lists deleted files, links and other repositories inside this one. */
@@ -90,4 +94,9 @@ export function sourceFiles(project: Project): string[] {
 
 export function isTestFile(file: string): boolean {
 	return file.includes('/__tests__/')
+}
+
+/** Also the helpers of tests. */
+export function isForTests(file: string): boolean {
+	return isTestFile(file) || file.startsWith('src/testing/')
 }

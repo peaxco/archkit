@@ -11,13 +11,12 @@ import { isSameText } from '../lib/lines.ts'
 import { readOwnJson } from '../lib/ownFiles.ts'
 import { parseJson, parseJsonc } from '../lib/parseJson.ts'
 import { run } from '../lib/run.ts'
-import { toJsonText } from '../lib/sharedConfigs.ts'
+import { jsonObject, toJsonText } from '../lib/sharedConfigs.ts'
 import { notReachable } from '../utils/notReachable.ts'
+import type { JsonObject } from '../lib/sharedConfigs.ts'
 
-const json = z.json()
-type Json = z.infer<typeof json>
-const jsonObject = z.record(z.string(), json)
-type JsonObject = z.infer<typeof jsonObject>
+import { isLower } from './isLower.ts'
+import { restore } from './restore.ts'
 
 /**
  * How sync treats a file that init writes:
@@ -153,35 +152,32 @@ function mergeJson(file: string, actual: string, expected: string): string | nul
 	}
 	const isExact = EXACT[path.posix.basename(file)] ?? (() => false)
 	const merged: JsonObject = { ...own.data }
-	for (const [key, value] of Object.entries(jsonObject.parse(JSON.parse(expected)))) {
+	const archkits = jsonObject.parse(JSON.parse(expected))
+	const wanted = path.posix.basename(file) === 'tsconfig.json' ? withOwnModules(archkits, own.data) : archkits
+	for (const [key, value] of Object.entries(wanted)) {
 		merged[key] = isExact(key) ? value : restore(value, own.data[key])
 	}
 	return isDeepStrictEqual(merged, own.data) ? actual : toJsonText(merged)
 }
 
+/** How imports are resolved. They only work as a pair, so a project that sets one of them has chosen both. */
+const MODULE_SETTINGS = ['module', 'moduleResolution'] as const
+
 /**
- * archkit's settings put back into the project's: its values where they differ, its list items where they are missing.
- * Keys and items the project added stay. This is what setup checks, so a config after sync passes it.
+ * archkit's tsconfig without the module settings, when the project has its own. Which are right depends on what builds the
+ * app, and layers/untyped-package tells a project to change them.
  */
-export function restore(expected: Json, actual: Json | undefined): Json {
-	if (Array.isArray(expected)) {
-		if (!Array.isArray(actual)) {
-			return expected
-		}
-		const isComplete = expected.every(item => actual.some(one => isDeepStrictEqual(one, item)))
-		const added = actual.filter(one => !expected.some(item => isDeepStrictEqual(one, item)))
-		return isComplete ? actual : [...expected, ...added]
+function withOwnModules(archkits: JsonObject, own: JsonObject): JsonObject {
+	const wanted = jsonObject.safeParse(archkits['compilerOptions'])
+	const chosen = jsonObject.safeParse(own['compilerOptions'])
+	if (!wanted.success || !chosen.success || !MODULE_SETTINGS.some(name => name in chosen.data)) {
+		return archkits
 	}
-	const archkits = jsonObject.safeParse(expected)
-	const own = jsonObject.safeParse(actual)
-	if (!archkits.success || !own.success) {
-		return expected
+	const compilerOptions = { ...wanted.data }
+	for (const name of MODULE_SETTINGS) {
+		delete compilerOptions[name]
 	}
-	const merged: JsonObject = { ...own.data }
-	for (const [key, value] of Object.entries(archkits.data)) {
-		merged[key] = restore(value, own.data[key])
-	}
-	return merged
+	return { ...archkits, compilerOptions }
 }
 
 /** Lines of archkit's ignore file that the project's lacks, added at its end. Comments are left out. */
@@ -228,22 +224,6 @@ function withVersions(actual: string): string | null {
 		return actual
 	}
 	return `${JSON.stringify(next, null, /\n\t/.test(actual) ? '\t' : 2)}\n`
-}
-
-/** Compares the lowest version two ranges such as ^1.2.3 allow. Anything else, such as workspace:^, is left alone. */
-export function isLower(range: string, than: string): boolean {
-	const a = versionOf(range)
-	const b = versionOf(than)
-	if (a === null || b === null) {
-		return false
-	}
-	const index = a.findIndex((part, at) => part !== b[at])
-	return index !== -1 && (a[index] ?? 0) < (b[index] ?? 0)
-}
-
-function versionOf(range: string): number[] | null {
-	const match = /^[\^~]?(\d+)\.(\d+)\.(\d+)$/.exec(range.trim())
-	return match === null ? null : match.slice(1).map(Number)
 }
 
 /** A unified diff, from the project's file to archkit's. */

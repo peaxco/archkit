@@ -68,7 +68,12 @@ Ask of each change:
 4. **Can a state be wrong?** A boolean or an optional field that should be a union, data copied where it can go stale, two
    requests at the same time undoing each other's work.
 5. **Would the tests fail if it broke?** For a verdict on each test, follow `archkit-test-reviewer`.
-6. **Will the next person understand it?** A name that only makes sense to somebody who knows the code, or a rule broken
+6. **Is each topic in one place?** New files split the way the business does: not one per function, constant or type, and not
+   two topics in one file. The same type, schema or list of codes isn't written twice. An `index.ts` names only what is meant
+   for use outside its folder.
+7. **Is the text still true?** Read what the README, `docs/` and the comments say about what changed: commands, variables,
+   answers of the API, "there is no …". No script notices a sentence that became wrong.
+8. **Will the next person understand it?** A name that only makes sense to somebody who knows the code, or a rule broken
    with a suppression and no reason.
 
 ## 4. Write the review

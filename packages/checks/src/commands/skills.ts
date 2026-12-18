@@ -17,7 +17,7 @@ const BY_KIND = { backend: 'archkit-hono-architecture', frontend: 'archkit-react
 const REPOSITORY = 'https://github.com/peaxco/archkit'
 
 /** How the skills name the plugin's folder: a variable Claude Code fills in, written out here in two parts for linters. */
-export const PLUGIN_ROOT = ['$', '{CLAUDE_PLUGIN_ROOT}'].join('')
+const PLUGIN_ROOT = ['$', '{CLAUDE_PLUGIN_ROOT}'].join('')
 
 type SkillsResult =
 	| { readonly status: 'refused'; readonly reason: string }
@@ -87,7 +87,7 @@ function plan(skills: readonly string[]): Map<string, string> {
 }
 
 /** The plugin's links become the copies' paths, and the examples a link to this version's tag. */
-export function relinked(text: string, version: string): string {
+function relinked(text: string, version: string): string {
 	return text
 		.replaceAll(`${PLUGIN_ROOT}/rules/`, `${OWN}/rules/`)
 		.replaceAll(`${PLUGIN_ROOT}/skills/`, `${SKILLS}/`)

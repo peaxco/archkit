@@ -2,7 +2,7 @@ import { createMiddleware } from 'hono/factory'
 import { z } from 'zod'
 
 import { identifyCaller } from '@/domains/session/actions/index.ts'
-import { commonError } from '@/lib/errors/commonError.ts'
+import { commonError } from '@/lib/errors/index.ts'
 import type { AppEnv } from '@/types/appEnv.ts'
 
 const bearer = z

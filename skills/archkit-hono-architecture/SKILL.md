@@ -31,17 +31,20 @@ good names, the right unions, who may do what, and tests that mean something.
 ```
 src/domains/user/
   index.ts      types of the domain, nothing else
+  constants.ts  userError and other fixed values
   routes/       one folder per endpoint, named after its export (getUserRoute/), each with __tests__;
-                index.ts joins them into userRoutes
+                index.ts joins them into userRoutes; code that several routes share sits beside the folders
   actions/      what the system can do: disableUser, changeEmail; index.ts exports what other domains use
   models/       tables and queries: userTable, findUser, saveUser
-  schemas/      Zod schemas
-  constants/    userError and other fixed values
-  utils/        pure functions
+  schemas/      Zod schemas; index.ts lists those that other domains use
+  utils/        pure functions, without Hono; index.ts names what the other folders use
   types/        types that only this domain sees
 ```
 
 Imports go one way: `routes → actions → models → schemas → constants`. Make only the folders you need.
+
+One file per topic, and as few files as that takes: not one per constant, util or type. An action and a route each have their
+own. A folder with an `index.ts` is imported through it. See `${CLAUDE_PLUGIN_ROOT}/rules/boundaries.md`.
 
 | Folder    | Knows about                                      | Doesn't know about     |
 | --------- | ------------------------------------------------ | ---------------------- |
@@ -120,6 +123,7 @@ skill and the list below.
 Go through these before you finish:
 
 - Could any boolean or optional field you added be a union?
+- Is each topic in one file, and did you split only where the business does? Is something now written twice?
 - If the project has permissions: does each action that needs one check it first, and does a test prove that somebody
   else can't?
 - Is an email or an outside call made inside a transaction? It can't be rolled back: see `database.md`.

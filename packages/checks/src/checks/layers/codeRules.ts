@@ -5,6 +5,7 @@ import type { ProjectKind } from '../../lib/config.ts'
 import type { Finding } from '../../lib/findings.ts'
 
 import { ENVIRONMENT } from './globalRules.ts'
+import { checkHono } from './honoRule.ts'
 import { PUBLIC_CODE } from './matrix.ts'
 
 /** Its env has a type of its own in each project. The environment of Node and Vite is found by type, in globalRules.ts. */
@@ -17,6 +18,9 @@ export function checkCode(parsed: ParsedFile, kind: Kind): Finding[] {
 	const findings = [...checkEnvironmentImports(parsed), ...checkComputedImports(parsed)]
 	if (location.kind === 'domainRoot' && location.name === 'index.ts') {
 		findings.push(...checkTypesOnly(parsed))
+	}
+	if (kind === 'backend') {
+		findings.push(...checkHono(parsed))
 	}
 	if (location.kind !== 'domainFolder') {
 		return findings

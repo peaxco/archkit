@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import { createTestServices } from '@/testing/createTestServices.ts'
 import type { Services } from '@/types/services.ts'
 
-import { MAX_ATTEMPTS } from '../../constants/MAX_ATTEMPTS.ts'
+import { MAX_ATTEMPTS } from '../../constants.ts'
 import { jobTable } from '../../models/jobTable.ts'
 import { enqueueJob, runNextJob } from '../index.ts'
 import type { Job } from '../../index.ts'

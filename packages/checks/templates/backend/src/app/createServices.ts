@@ -1,5 +1,5 @@
-import { createLogger } from '@/lib/logger/createLogger.ts'
-import type { LogLevel } from '@/lib/logger/createLogger.ts'
+import { createLogger } from '@/lib/logger/index.ts'
+import type { LogLevel } from '@/lib/logger/index.ts'
 import type { Services } from '@/types/services.ts'
 
 type Settings = { readonly LOG_LEVEL: LogLevel }

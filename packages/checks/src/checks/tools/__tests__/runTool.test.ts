@@ -2,6 +2,7 @@ import { tmpdir } from 'node:os'
 
 import { expect, it } from 'vitest'
 
+import { createProject, FRONTEND } from '../../../testing/createProject.ts'
 import { createRepository } from '../../../testing/createRepository.ts'
 import { TOOLS } from '../catalog.ts'
 import { runCommand, runTool } from '../runTool.ts'
@@ -119,4 +120,26 @@ it('gives every tool a time limit, shorter for the ones a commit waits for', () 
 	for (const tool of TOOLS) {
 		expect(tool.timeoutMinutes).toBeLessThanOrEqual(tool.stage === 'fast' ? 5 : 15)
 	}
+})
+
+const WAITING = 'unused-re-export:src/lib/http/index.ts:2:request'
+const fallowSays = (line: string, files: Record<string, string>) => {
+	const fallow = TOOLS.find(tool => tool.check === 'fallow') ?? expect.unreachable('the catalog has no fallow check')
+	const tool = { ...fallow, command: 'sh', args: ['-c', `echo '${line}'; exit 1`] }
+	return runTool(tool, createProject(FRONTEND, files)).status
+}
+
+it('lets code in src/lib wait for the first domain, and nothing else', () => {
+	expect(fallowSays(WAITING, { 'src/domains/.gitkeep': '' })).toBe('passed')
+	expect(fallowSays(WAITING, { 'src/domains/user/index.ts': '' })).toBe('failed')
+	expect(fallowSays('unused-export:src/app/a.ts:2:a', {})).toBe('failed')
+	expect(fallowSays('unused-file:src/lib/a.ts', {})).toBe('failed')
+})
+
+it('wants no test of an index.ts that only passes names on', () => {
+	const line = 'untested-file:src/lib/a/index.ts'
+	const list = "export { a } from './a.ts'\nexport type { A } from './a.ts'"
+	expect(fallowSays(line, { 'src/lib/a/index.ts': list })).toBe('passed')
+	expect(fallowSays(line, { 'src/lib/a/index.ts': `${list}\nexport const b = 1` })).toBe('failed')
+	expect(fallowSays('untested-file:src/lib/a.ts', { 'src/lib/a.ts': list })).toBe('failed')
 })

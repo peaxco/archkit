@@ -67,8 +67,8 @@ const ENTRY_PATTERNS = new Set(['src/**/__tests__/*.e2e.ts', 'src/domains/*/{sch
 const ONE_FILE = /^[^*?[\]{}!]+\.\w+$/
 
 const PUBLIC_FILES = {
-	backend: ['index.ts', 'actions/index.ts', 'routes/index.ts'],
-	frontend: ['index.ts', 'features/index.ts'],
+	backend: ['index.ts', 'actions/index.ts', 'routes/index.ts', 'schemas/index.ts'],
+	frontend: ['index.ts', 'features/index.ts', 'schemas/index.ts'],
 } as const
 
 /**

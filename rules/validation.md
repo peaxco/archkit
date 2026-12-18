@@ -44,4 +44,4 @@ exactly the same variables (`archkit verify` compares them).
 - In the frontend everything in `env.ts` is public. The build fails when a variable is missing.
 - A script in `scripts/` that a person runs by hand, such as a smoke test of a deployment, is not the app: it reads its
   own variables from `process.env` and checks them with a schema. It is outside the boundary zones, and no test has to
-  import it.
+  import it. The type check does cover it: `scripts` is in `include` in `tsconfig.json`.

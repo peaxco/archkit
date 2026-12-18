@@ -1,6 +1,6 @@
 import type { Services } from '@/types/services.ts'
 
-import { MAX_ATTEMPTS } from '../constants/MAX_ATTEMPTS.ts'
+import { MAX_ATTEMPTS } from '../constants.ts'
 import { claimJob } from '../models/claimJob.ts'
 import { deleteJob } from '../models/deleteJob.ts'
 import { giveUpJob } from '../models/giveUpJob.ts'
@@ -14,6 +14,7 @@ type Outcome = 'idle' | 'finished' | 'failed' | 'givenUp'
  * after it worked, so it can run twice when the process dies in between: a handler must be safe to repeat, and done
  * within a minute.
  */
+// fallow-ignore-next-line test-only-export -- A worker calls this, and each runtime has its own: the example has none.
 export async function runNextJob({ db, log }: Services, handlers: JobHandlers): Promise<Outcome> {
 	const claimed = await claimJob(db)
 	if (claimed === null) {

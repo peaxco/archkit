@@ -1,4 +1,4 @@
-import { notReachable } from '@/utils/notReachable.ts'
+import { notReachable } from '@/utils/index.ts'
 
 /** What went wrong with a request: the backend said no, or it never answered. */
 type Failure =

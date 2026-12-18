@@ -1,7 +1,7 @@
 import { QueryCache, QueryClient } from '@tanstack/react-query'
 
-import { ApiError } from '../http/ApiError.ts'
-import { log } from '../logger/log.ts'
+import { ApiError } from '../http/index.ts'
+import { log } from '../logger/index.ts'
 
 const RETRIES = 2
 

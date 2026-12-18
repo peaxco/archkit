@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { BROKEN_BACKEND } from './support/backendCases.ts'
 import { BROKEN_FRONTEND } from './support/frontendCases.ts'
 import { exampleProject, failures, removeGenerated, run } from './support/generate.ts'
-import type { BrokenCase } from './support/sharedCases.ts'
+import type { BrokenCase } from './support/brokenCase.ts'
 
 describe.each([
 	['backend', BROKEN_BACKEND],

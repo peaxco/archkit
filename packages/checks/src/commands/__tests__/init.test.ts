@@ -51,7 +51,6 @@ it('writes a backend without a database unless asked', () => {
 	expect(written('--backend --database')).toEqual([
 		'archkit.json',
 		'drizzle.config.ts',
-		'src/db/__tests__/failedQuery.test.ts',
 		'src/db/connect.ts',
 		'src/db/db.ts',
 		'src/env.ts',

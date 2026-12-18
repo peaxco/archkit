@@ -1,7 +1,7 @@
-import { notReachable } from '@/utils/notReachable.ts'
+import { notReachable } from '@/utils/index.ts'
 
 import { OrderItemCard } from '../../components/OrderItemCard.tsx'
-import { useOrderItem } from '../../hooks/useOrderItem.ts'
+import { useOrderItem } from '../../hooks/index.ts'
 
 type Props = { readonly id: string }
 

@@ -15,6 +15,8 @@ it('accepts a backend domain with every allowed folder', () => {
 		'src/domains/user/routes/index.ts': '',
 		'src/domains/user/routes/disableUser/index.ts': '',
 		'src/domains/user/routes/disableUser/__tests__/disableUser.test.ts': '',
+		'src/domains/user/constants.ts': '',
+		'src/utils/index.ts': '',
 		'src/utils/notReachable.ts': '',
 		'src/db/client.ts': '',
 	}
@@ -42,7 +44,7 @@ it('rejects code grouped by kind outside domains', () => {
 })
 
 it('requires a camelCase name for each domain', () => {
-	expect(check(BACKEND, { 'src/domains/User/utils/a.ts': '' })).toEqual(['structure/folder-name src/domains/User:1'])
+	expect(check(BACKEND, { 'src/domains/User/models/a.ts': '' })).toEqual(['structure/folder-name src/domains/User:1'])
 })
 
 it('requires an index, tests and PascalCase for each feature', () => {
