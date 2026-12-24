@@ -154,28 +154,52 @@ function findRoot(start) {
 /**
  * A worktree without packages of its own finds those of the project around it, as Node does. In a shared folder such as
  * /tmp, any user of the machine can put an archkit, which would run as this user. So one that others can change is
- * passed over. The rule is that of packages/checks/src/lib/localBins.ts.
+ * passed over, unless it is the project's own. The rule is that of packages/checks/src/lib/localBins.ts.
  */
-function findBin(folder, trusted = trustedWriters(folder)) {
-	const bin = path.join(folder, BIN)
-	const places = [path.join(folder, 'node_modules'), path.dirname(bin), bin]
-	if (existsSync(bin) && places.every(place => isTrusted(place, trusted))) {
-		return bin
-	}
+function findBin(root) {
+	const trusted = trustedWriters(root)
+	const own = new Set(checkoutFolders(root))
+	const found = foldersUpFrom(root).find(folder => {
+		const bin = path.join(folder, BIN)
+		const places = [path.join(folder, 'node_modules'), path.dirname(bin), bin]
+		return (
+			existsSync(bin) &&
+			(places.every(place => isTrusted(place, trusted)) || (own.has(folder) && isClosed(folder, trusted)))
+		)
+	})
+	return found === undefined ? null : path.join(found, BIN)
+}
+
+function foldersUpFrom(folder) {
 	const parent = path.dirname(folder)
-	return parent === folder ? null : findBin(parent, trusted)
+	return parent === folder ? [folder] : [folder, ...foldersUpFrom(parent)]
+}
+
+/** The project, and what is around it up to the top of its git checkout, where a monorepo has its node_modules. */
+function checkoutFolders(root) {
+	const folders = foldersUpFrom(root)
+	const top = folders.findIndex(folder => existsSync(path.join(folder, '.git')))
+	return folders.slice(0, Math.max(top, 0) + 1)
 }
 
 /**
- * This user, root, and whoever can write to the project itself: they can already change what runs in it. null on
- * Windows, which has no such owners and modes.
+ * This user, root, and whoever can write to the project itself: they can already change what runs in it. The user's own
+ * group isn't enough: on macOS, every user of the machine is in the same one. null on Windows, which has no such owners
+ * and modes.
  */
 function trustedWriters(root) {
 	if (process.getuid === undefined) {
 		return null
 	}
-	// With umask 002, the default of many Linux systems, a user's own group can write to all of the user's files.
-	return new Set(['user 0', `user ${process.getuid()}`, `group ${process.getgid()}`, ...writersOf(statSync(root))])
+	return new Set(['user 0', `user ${process.getuid()}`, ...writersOf(statSync(root))])
+}
+
+/**
+ * Whether only trusted users can put something in this folder. A node_modules in it is then theirs, whatever its own
+ * owner and mode are: that of a container's volume can belong to a third user, or be open to everyone.
+ */
+function isClosed(folder, trusted) {
+	return writersOf(statSync(folder)).every(writer => writer !== 'others' && (trusted?.has(writer) ?? true))
 }
 
 /** Also looks at the owner of a link, who can point it at another place at any time. */

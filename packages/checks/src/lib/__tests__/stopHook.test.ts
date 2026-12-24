@@ -6,6 +6,7 @@ import {
 	mkdirSync,
 	readdirSync,
 	readFileSync,
+	rmSync,
 	symlinkSync,
 	utimesSync,
 	writeFileSync,
@@ -193,6 +194,33 @@ it.each(PLACES.flatMap(place => [[place, 'statSync'] as const, [place, 'lstatSyn
 		expect(existsSync(path.join(root, 'ran'))).toBe(false)
 	},
 )
+
+it('passes over an archkit around the project that a group can change, unless it can change the project too', () => {
+	const { shared, root } = projectBeside(FAILING)
+	chmodSync(path.join(shared, 'node_modules/.bin'), 0o775)
+	chmodSync(root, 0o755)
+	expect(stop(root)).toEqual(NOT_INSTALLED)
+	chmodSync(root, 0o775)
+	expect(stop(root)).toMatchObject({ decision: 'block' })
+})
+
+it("runs a project's own archkit when everyone can write to it, or a third user owns it, as with a container", () => {
+	const root = projectWith(FAILING)
+	const modules = path.join(root, 'node_modules')
+	expect(stop(root, {}, ownedByAnother(modules, 'lstatSync'))).toMatchObject({ decision: 'block' })
+	chmodSync(modules, 0o777)
+	expect(stop(root)).toMatchObject({ decision: 'block' })
+})
+
+it('takes the archkit at the top of the git checkout for its own, but not in a folder that everyone can write to', () => {
+	const { shared, root } = projectBeside(FAILING)
+	rmSync(path.join(root, '.git'), { recursive: true })
+	spawnSync('git', ['init', '-q'], { cwd: shared })
+	chmodSync(path.join(shared, 'node_modules'), 0o777)
+	expect(stop(root)).toMatchObject({ decision: 'block' })
+	chmodSync(shared, 0o777)
+	expect(stop(root)).toEqual(NOT_INSTALLED)
+})
 
 it("runs a project's own archkit where everything can be written by anyone, as on a Windows drive in WSL", () => {
 	const root = projectWith(FAILING)
