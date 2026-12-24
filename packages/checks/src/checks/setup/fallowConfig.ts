@@ -2,7 +2,14 @@ import { isDeepStrictEqual } from 'node:util'
 
 import { z } from 'zod'
 
-import { absentFrom, describeAbsent, FALLOW_SOURCES, orSync, sharedFallow } from '../../lib/sharedConfigs.ts'
+import {
+	absentFrom,
+	describeAbsent,
+	FALLOW_SOURCES,
+	LIBRARY_DOMAINS,
+	orSync,
+	sharedFallow,
+} from '../../lib/sharedConfigs.ts'
 import type { ProjectKind } from '../../lib/config.ts'
 import type { Finding } from '../../lib/findings.ts'
 import type { Part } from '../../lib/sharedConfigs.ts'
@@ -119,11 +126,7 @@ export function checkLibraryDomains(raw: unknown): Finding[] {
 	const parsed = fallowSchema.safeParse(raw)
 	// checkFallowConfig reports one with another shape.
 	return parsed.success
-		? checkBoundaries(
-				parsed.data.boundaries,
-				PUBLIC_FILES.library,
-				'node_modules/@peax/archkit/configs/fallow.library-domains.json',
-			)
+		? checkBoundaries(parsed.data.boundaries, PUBLIC_FILES.library, `node_modules/@peax/archkit/${LIBRARY_DOMAINS}`)
 		: []
 }
 

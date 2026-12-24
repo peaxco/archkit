@@ -10,13 +10,14 @@ In an empty folder:
 npx -y -p @peax/archkit archkit init --backend
 ```
 
-| Flags                                | You get                                                   |
-| ------------------------------------ | --------------------------------------------------------- |
-| `--backend`                          | One Hono service                                          |
-| `--frontend`                         | One React app                                             |
-| `--monorepo --backend --frontend`    | `apps/api`, `apps/web`, and `packages/contracts` for both |
-| `--runtime node\|cloudflare\|vercel` | Where a backend runs. `node` is the default               |
-| `--database`                         | Postgres with Drizzle, migrations and PGlite tests        |
+| Flags                                | You get                                                                           |
+| ------------------------------------ | --------------------------------------------------------------------------------- |
+| `--backend`                          | One Hono service                                                                  |
+| `--frontend`                         | One React app                                                                     |
+| `--monorepo --backend --frontend`    | `apps/api`, `apps/web`, and `packages/contracts` for both                         |
+| `--library --runs-in <place>`        | A package that others use, which runs `anywhere`, on a `server` or in a `browser` |
+| `--runtime node\|cloudflare\|vercel` | Where a backend runs. `node` is the default                                       |
+| `--database`                         | Postgres with Drizzle, migrations and PGlite tests                                |
 
 The project gets this package as a dev dependency, its configs written out in full, git hooks and a CI workflow.
 

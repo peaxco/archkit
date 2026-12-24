@@ -32,8 +32,8 @@ Keep the `"from": "domains"` line that is already there. Without it, every domai
 everything, with no warning.
 
 In a monorepo, an app never imports from another app, neither by path nor by package name. Schemas and error codes that
-both need are in `packages/contracts`, and code that both need is in a library, which says in its `archkit.json` where it runs:
-`{ "kind": "library", "runsIn": "anywhere" }`. A frontend can't use one that runs on a `server`.
+both need are in `packages/contracts`, and code that both need is in a library, which says where it runs.
+`libraries.md` has the rules for one.
 
 Neither files nor packages may import each other in a circle. Move what both need into a third one, or pass it in as an
 argument.
