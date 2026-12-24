@@ -11,6 +11,7 @@ import { run } from '../../lib/run.ts'
 import type { CheckResult, Finding } from '../../lib/findings.ts'
 import type { Project } from '../../lib/project.ts'
 
+import { browserTested } from './browserTested.ts'
 import { CODE } from './catalog.ts'
 import { LOADED, V8_FOLDER } from './coverageReport.ts'
 import { withUnitRun } from './unitTests.ts'
@@ -56,13 +57,13 @@ function measure(project: Project, unit: UnitRun | undefined): CheckResult {
 		return failed([notMeasured('vitest did not say what the unit tests ran.')])
 	}
 	addNotLoaded(project, loaded, unit.coverage)
-	return score(project.root, path.join(unit.coverage, V8_FOLDER))
+	return score(project, path.join(unit.coverage, V8_FOLDER))
 }
 
 /** fallow's scores, from a folder with V8's coverage. */
-function score(root: string, measured: string): CheckResult {
+function score(project: Project, measured: string): CheckResult {
 	const args = ['health', '--complexity', '--coverage', measured, '--format', 'json', '--quiet']
-	const health = run(root, 'fallow', args)
+	const health = run(project.root, 'fallow', args)
 	if (health.status === 'missing') {
 		return skipped(CHECK, 'toolMissing', 'fallow is not installed. Run: yarn install')
 	}
@@ -74,7 +75,10 @@ function score(root: string, measured: string): CheckResult {
 	if (summary.functions_analyzed > 0 && summary.istanbul_matched === 0) {
 		return failed([notMeasured('fallow found none of the functions in what the unit tests ran.')])
 	}
-	const over = findings.filter(({ exceeded }) => exceeded.includes('crap')).map(toFinding)
+	const elsewhere = browserTested(project)
+	const over = findings
+		.filter(({ exceeded, path: file }) => exceeded.includes('crap') && !elsewhere.has(file))
+		.map(toFinding)
 	return over.length === 0 ? { status: 'passed', check: CHECK } : failed(over)
 }
 

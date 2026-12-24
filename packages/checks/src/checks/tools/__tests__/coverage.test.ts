@@ -159,6 +159,21 @@ it('adds the prices', () => {
 	})
 })
 
+it('gives no score to what only the browser tests of a library run, and still scores the rest', () => {
+	const files = {
+		'src/price.ts': PRICE,
+		'src/one.ts': 'export const one = 1\n',
+		'src/__tests__/one.test.ts':
+			"import { expect, it } from 'vitest'\n\nimport { one } from '../one.ts'\n\nit('is one', () => {\n\texpect(one).toBe(1)\n})\n",
+		'src/__tests__/price.e2e.ts':
+			"import { test } from '@playwright/test'\n\nimport { priceOf } from '../price.ts'\n\ntest('has a price', () => {\n\tpriceOf('xs', true)\n})\n",
+	}
+	expect(measured(files)).toMatchObject({ status: 'passed' })
+	expect(measured({ ...files, 'src/fee.ts': PRICE })).toMatchObject({
+		findings: [{ rule: 'coverage/crap', file: 'src/fee.ts' }],
+	})
+})
+
 it.each([
 	['no report', 'exit 0'],
 	// Else every function would count as not run.

@@ -3,6 +3,18 @@
 Every release of `@peax/archkit`, newest first. A pull request that raises `version` in `package.json` adds its section
 here: CI fails without one.
 
+## 0.4.3 - 2026-12-25
+
+No config changed, so there is nothing new for `sync` to write.
+
+### Fixed
+
+- `coverage/crap` and `mutation/never-run` failed on code of a library that only its browser tests run, and said that no test
+  runs it. Only the unit tests are measured. A file that a `.e2e.ts` test of a library imports, itself or through other files,
+  and that no unit test imports in either way, is now left out of both. So nothing reports the branches in it that the browser
+  tests miss, or a function that they never call. Code that neither kind of test imports still fails, and nothing changes for
+  apps: their browser tests open pages and import no code.
+
 ## 0.4.2 - 2026-12-24
 
 `verify` can now fail on changes that passed before: see `mutation/never-run` and `coverage/crap`. No config changed, so there

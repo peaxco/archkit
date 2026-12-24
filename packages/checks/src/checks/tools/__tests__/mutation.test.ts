@@ -230,6 +230,20 @@ it('sees in what fallow really reports that no test runs the change', () => {
 	})
 })
 
+it('says nothing of a change that only a browser test runs, and still names the rest', () => {
+	const less = 'export const less = (n: number) => (n > 2 ? n - 1 : n)\n'
+	const change = {
+		'src/less.ts': less,
+		'src/__tests__/less.e2e.ts':
+			"import { test } from '@playwright/test'\n\nimport { less } from '../less.ts'\n\ntest('takes one', () => {\n\tless(3)\n})\n",
+	}
+	expect(workspace(change)).toMatchObject({ status: 'skipped', reason: 'Nothing in this change can be measured' })
+	const result = workspace({ ...change, 'src/index.ts': `export const one = 1\n${less}` })
+	const [finding] = result.status === 'failed' ? result.findings : []
+	expect(finding).toMatchObject({ rule: 'mutation/never-run', message: expect.stringContaining('src/index.ts:2') })
+	expect(finding?.message).not.toContain('src/less.ts')
+})
+
 it.each([
 	['only types', { 'src/index.ts': 'export const one = 1\nexport type One = typeof one\n' }],
 	[

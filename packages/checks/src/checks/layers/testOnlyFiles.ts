@@ -36,7 +36,8 @@ export function entriesOf(fallowConfig: unknown): readonly string[] {
 	return config.success ? config.data.entry : []
 }
 
-function reachable(imports: Imports, starts: readonly string[]): ReadonlySet<string> {
+/** The files that these lead to, and they themselves. */
+export function reachable(imports: Imports, starts: readonly string[]): ReadonlySet<string> {
 	const found = new Set<string>()
 	const waiting = [...starts]
 	for (let file = waiting.pop(); file !== undefined; file = waiting.pop()) {
