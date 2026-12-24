@@ -139,9 +139,9 @@ export function absentFrom(expected: unknown, actual: unknown, at = ''): Absent[
 	)
 }
 
-/** Said after a fix that archkit sync makes by itself. */
+/** Said after a fix that archkit sync makes by itself. With -T it also works in a workspace, where archkit isn't installed. */
 export function orSync(fix: string): string {
-	return `${fix} Or run yarn archkit sync, which does it for every config.`
+	return `${fix} Or let archkit do it for every config: yarn run -T archkit sync`
 }
 
 /** One way to say what is missing, for every config. */

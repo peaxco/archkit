@@ -5,7 +5,8 @@ import type { CheckResult, Finding } from '../../lib/findings.ts'
 import type { Project } from '../../lib/project.ts'
 
 import { CODE, UNIT_TEST } from './catalog.ts'
-import { describeMutant, runMutation, survivors } from './mutationReport.ts'
+import { listMutants, runMutation, survivors } from './mutationReport.ts'
+import { neverRun } from './neverRun.ts'
 import { untestedRefusals } from './refusals.ts'
 import { timedOut, unparsed } from './runTool.ts'
 import type { Mutant, MutationReport } from './mutationReport.ts'
@@ -13,7 +14,6 @@ import type { Mutant, MutationReport } from './mutationReport.ts'
 const CHECK = 'mutation'
 /** Not fallow's own command: that one would take permission checks out with the network within reach. */
 const ALONE = 'yarn archkit verify --only mutation'
-const MOST_LISTED = 20
 
 /** Coverage says what the tests run. This says what they notice: the changed code is broken in small ways. */
 export function mutation(project: Project): CheckResult {
@@ -46,6 +46,7 @@ function judge(project: Project, report: MutationReport, exitCode: number): Chec
 	const findings = [
 		...untestedRefusals(project, unnoticed),
 		...(status === 'fail' ? [lowScore(project.root, report, unnoticed)] : []),
+		...neverRun(project, report, unnoticed),
 	]
 	if (findings.length === 0 && exitCode !== 0) {
 		return toResult(CHECK, [unparsed(CHECK, ALONE, report.errors.map(({ message }) => message).join('\n'))])
@@ -69,18 +70,13 @@ function leftOut({ baseline_failures: failures }: MutationReport): Finding[] {
 
 function lowScore(root: string, report: MutationReport, unnoticed: readonly Mutant[]): Finding {
 	const { observed, threshold } = report.gate_outcomes['mutation-min-score']
-	const listed = unnoticed
-		.slice(0, MOST_LISTED)
-		.map(mutant => `${mutant.file}:${mutant.line}  ${describeMutant(root, mutant)}`)
-	const others = unnoticed.length - listed.length
 	return {
 		rule: 'mutation/low-score',
 		file: '.',
 		line: 1,
 		message: [
 			`The tests noticed ${Math.floor(observed ?? 0)}% of the ways archkit broke the changed code, and ${threshold}% is the least. Not noticed:`,
-			...listed,
-			...(others > 0 ? [`and ${others} more`] : []),
+			...listMutants(root, unnoticed),
 		].join('\n'),
 		fix: 'Add checks for the decisions among them. yarn archkit test-facts lists them all.',
 	}

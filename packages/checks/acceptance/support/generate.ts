@@ -28,7 +28,7 @@ const reportSchema = z.object({
 	),
 })
 
-const AUTHOR = ['-c', 'user.name=Test', '-c', 'user.email=test@example.com']
+export const AUTHOR = ['-c', 'user.name=Test', '-c', 'user.email=test@example.com']
 
 const generated = new Set<string>()
 
@@ -166,7 +166,8 @@ export function commit(root: string, message: string): void {
 }
 
 export function failures(root: string, stage: 'fast' | 'full'): string[] {
-	const args = ['archkit', 'verify', '--json', ...(stage === 'fast' ? ['--fast'] : [])]
+	// With -T it also works inside a workspace, where archkit isn't installed.
+	const args = ['run', '-T', 'archkit', 'verify', '--json', ...(stage === 'fast' ? ['--fast'] : [])]
 	const { stdout, stderr } = spawnSync('yarn', args, { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
 	if (!stdout.startsWith('{')) {
 		throw new Error(`verify gave no report:\n${stdout}\n${stderr}`)

@@ -3,6 +3,31 @@
 Every release of `@peax/archkit`, newest first. A pull request that raises `version` in `package.json` adds its section
 here: CI fails without one.
 
+## 0.4.1 - 2026-12-24
+
+`verify` can now fail on changes that passed before: see `mutation/never-run`. No config changed, so there is nothing new for
+`sync` to write.
+
+### Added
+
+- `archkit sync` inside a library of a monorepo: `cd <folder> && yarn run -T archkit sync`. It updates the library's
+  `.fallowrc.json`, `tsconfig.json` and tool versions, and nothing else in the repository. So a monorepo can move to archkit
+  one package at a time. At a root that `init` didn't make, `sync` still refuses, and now names this way.
+- `mutation/never-run`: a change with code to measure, of which no test runs any. Until now mutation testing was skipped for
+  it, as if there were nothing to measure. Helpers of tests are left out, and so is code that needs no test: what
+  `.fallowrc.json` excuses from `coverage-gaps`, such as `src/server.ts`.
+
+### Changed
+
+- Mutation testing measures only the new lines of a file that moved to a package from elsewhere in the repository, or that git
+  doesn't know yet after a move. Code that moved into another file still counts as new.
+- The fixes that `setup` names say `yarn run -T archkit sync`, which works at the root and in a library.
+
+### Fixed
+
+- `mutation/failed` on a change to only a workspace's `package.json`, or another file that the root of the monorepo has too.
+- `archkit sync` keeps the order of the fields in `package.json`.
+
 ## 0.4.0 - 2026-12-24
 
 After updating, run `yarn archkit sync`: `biome.json` and `.fallowrc.json` get new rules, and `setup` fails until they have
