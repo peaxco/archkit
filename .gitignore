@@ -11,3 +11,4 @@ test-results/
 playwright-report/
 packages/checks/claude/
 evals/results/
+.security-audit/

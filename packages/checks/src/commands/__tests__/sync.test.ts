@@ -1,7 +1,7 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
-import { expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 
 import { checkBiomeConfig } from '../../checks/setup/biomeConfig.ts'
 import { checkLibraryDomains } from '../../checks/setup/fallowConfig.ts'
@@ -9,6 +9,10 @@ import { createFolder } from '../../testing/createProject.ts'
 import { layoutFrom } from '../../testing/layoutFrom.ts'
 import { init } from '../init.ts'
 import { describeSync, sync } from '../sync.ts'
+
+afterEach(() => {
+	vi.unstubAllEnvs()
+})
 
 const started = (command: string) => {
 	const root = createFolder({})
@@ -91,6 +95,19 @@ it('shows a hook the team changed, and replaces it only when asked', () => {
 
 	expect(changed(root, { overwrite: true })).toEqual(['updated .husky/pre-push'])
 	expect(read(root, '.husky/pre-push')).not.toContain('echo deploy')
+})
+
+it('compares with the diff of the system, not with one that lies around the temporary folder', () => {
+	const root = started('--frontend')
+	edit(root, '.husky/pre-push', text => `${text}echo deploy\n`)
+	const shared = createFolder({ 'node_modules/.bin/diff': '#!/bin/sh\ntouch "$(dirname "$0")/ran"' })
+	chmodSync(path.join(shared, 'node_modules/.bin/diff'), 0o755)
+	mkdirSync(path.join(shared, 'tmp'))
+	vi.stubEnv('TMPDIR', path.join(shared, 'tmp'))
+	expect(run(root, { check: true })).toMatchObject({
+		files: [{ outcome: { kind: 'differs', diff: expect.stringContaining('-echo deploy') } }],
+	})
+	expect(existsSync(path.join(shared, 'node_modules/.bin/ran'))).toBe(false)
 })
 
 it('raises a version lower than the tested one, and leaves a higher one and the rest alone', () => {

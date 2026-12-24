@@ -1,8 +1,9 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import type { SpawnSyncReturns } from 'node:child_process'
+
+import { localBins } from './localBins.ts'
 
 export type RunResult =
 	| {
@@ -64,6 +65,9 @@ child.on('exit', code => {
 /**
  * Runs a command in the project. With a time limit, as for a check's tool, the command and everything it starts are
  * stopped when it takes longer. Without one, as for git, it gets DEFAULT_TIMEOUT_MS and only it is stopped.
+ *
+ * Tools are looked for around root first, so root is the project also when the command works on a temporary folder:
+ * other users of the machine can put tools next to that.
  */
 export function run(
 	root: string,
@@ -86,7 +90,8 @@ export function run(
 			GIT_DIR: undefined,
 			GIT_WORK_TREE: undefined,
 			...env,
-			PATH: withLocalBins(root),
+			// Local tools come first.
+			PATH: [...localBins(root), process.env['PATH'] ?? ''].join(path.delimiter),
 			FORCE_COLOR: '0',
 			NO_COLOR: '1',
 		},
@@ -131,19 +136,4 @@ function problemOf(command: string, error: Error | undefined, timedOut: boolean,
 export function outputOf(root: string, command: string, args: readonly string[]): string | null {
 	const result = run(root, command, args)
 	return result.status === 'finished' && result.exitCode === 0 ? result.stdout.trim() : null
-}
-
-/** Local tools come first, also the ones a monorepo hoists to a parent folder. */
-function withLocalBins(root: string): string {
-	const bins: string[] = []
-	for (let folder = root; ; folder = path.dirname(folder)) {
-		const bin = path.join(folder, 'node_modules/.bin')
-		if (existsSync(bin)) {
-			bins.push(bin)
-		}
-		if (folder === path.dirname(folder)) {
-			break
-		}
-	}
-	return [...bins, process.env['PATH'] ?? ''].join(path.delimiter)
 }

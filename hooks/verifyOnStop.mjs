@@ -5,15 +5,29 @@
  * Says nothing in projects without archkit. Plain JavaScript, because it may be started by an older Node.
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import {
+	existsSync,
+	lstatSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	renameSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
 const NEEDED_NODE = 24
 const BIN = 'node_modules/.bin/archkit'
 const TIME_LIMIT = 150_000
-/** What the hook remembers between the person's message and Claude's stop, one file for each session. */
-const MEMORY = path.join(os.tmpdir(), 'archkit-hook')
+/**
+ * What the hook remembers between the person's message and Claude's stop, one file for each session. Each user of the
+ * machine has a folder of their own, because the temporary folder can be shared. Windows has no user ids.
+ */
+const MEMORY = path.join(os.tmpdir(), `archkit-hook-${process.getuid?.() ?? os.userInfo().username}`)
 const WEEK = 7 * 24 * 60 * 60 * 1000
 const UNKNOWN_FLAG = /Unknown option '--if-changed'/
 /** A line of the report for a check with findings. */
@@ -34,7 +48,7 @@ function handle(input) {
 		remember(memory, changes(root))
 		return null
 	}
-	const before = existsSync(memory) ? readFileSync(memory, 'utf8') : ''
+	const before = isPrivate(MEMORY) && existsSync(memory) ? readFileSync(memory, 'utf8') : ''
 	if (changes(root) === before) {
 		return null
 	}
@@ -46,16 +60,43 @@ function handle(input) {
 	return answer
 }
 
-/** Also deletes what sessions of more than a week ago left. */
+/**
+ * Also deletes what sessions of more than a week ago left. Remembers nothing when somebody else made the folder: they
+ * could read what is written there, or turn it into a link to a file of this user. The stop then always checks.
+ */
 function remember(file, content) {
-	mkdirSync(MEMORY, { recursive: true })
+	if (!makePrivate(MEMORY)) {
+		return
+	}
 	for (const name of readdirSync(MEMORY)) {
 		const old = path.join(MEMORY, name)
 		if (Date.now() - (statSync(old, { throwIfNoEntry: false })?.mtimeMs ?? Date.now()) > WEEK) {
 			rmSync(old, { force: true })
 		}
 	}
-	writeFileSync(file, content)
+	// Renamed into place, so a stop never reads half a file, and nothing is written through a link.
+	const written = `${file}.${randomUUID()}`
+	writeFileSync(written, content, { flag: 'wx', mode: 0o600 })
+	renameSync(written, file)
+}
+
+function makePrivate(folder) {
+	try {
+		mkdirSync(folder, { recursive: true, mode: 0o700 })
+	} catch {
+		// Something else has its name, or the place can't be written to.
+		return false
+	}
+	return isPrivate(folder)
+}
+
+/** Whether it is a folder, not a link to one, that only this user can use. Windows keeps each user's files apart itself. */
+function isPrivate(folder) {
+	const stats = lstatSync(folder, { throwIfNoEntry: false })
+	if (stats === undefined || !stats.isDirectory()) {
+		return false
+	}
+	return process.getuid === undefined || (stats.uid === process.getuid() && (stats.mode & 0o077) === 0)
 }
 
 function verify(root) {
@@ -110,14 +151,43 @@ function findRoot(start) {
 	return existsSync(path.join(start, 'archkit.json')) ? start : null
 }
 
-/** A worktree without packages of its own finds those of the project around it, as Node does. */
-function findBin(folder) {
+/**
+ * A worktree without packages of its own finds those of the project around it, as Node does. In a shared folder such as
+ * /tmp, any user of the machine can put an archkit, which would run as this user. So one that others can change is
+ * passed over. The rule is that of packages/checks/src/lib/localBins.ts.
+ */
+function findBin(folder, trusted = trustedWriters(folder)) {
 	const bin = path.join(folder, BIN)
-	if (existsSync(bin)) {
+	const places = [path.join(folder, 'node_modules'), path.dirname(bin), bin]
+	if (existsSync(bin) && places.every(place => isTrusted(place, trusted))) {
 		return bin
 	}
 	const parent = path.dirname(folder)
-	return parent === folder ? null : findBin(parent)
+	return parent === folder ? null : findBin(parent, trusted)
+}
+
+/**
+ * This user, root, and whoever can write to the project itself: they can already change what runs in it. null on
+ * Windows, which has no such owners and modes.
+ */
+function trustedWriters(root) {
+	if (process.getuid === undefined) {
+		return null
+	}
+	// With umask 002, the default of many Linux systems, a user's own group can write to all of the user's files.
+	return new Set(['user 0', `user ${process.getuid()}`, `group ${process.getgid()}`, ...writersOf(statSync(root))])
+}
+
+/** Also looks at the owner of a link, who can point it at another place at any time. */
+function isTrusted(file, trusted) {
+	return (
+		trusted === null ||
+		[`user ${lstatSync(file).uid}`, ...writersOf(statSync(file))].every(writer => trusted.has(writer))
+	)
+}
+
+function writersOf({ uid, gid, mode }) {
+	return [`user ${uid}`, ...(mode & 0o020 ? [`group ${gid}`] : []), ...(mode & 0o002 ? ['others'] : [])]
 }
 
 /** Every file that isn't committed, with the time it was last written. Empty when there are none. */
