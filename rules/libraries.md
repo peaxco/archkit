@@ -49,6 +49,13 @@ folders of a domain are `actions`, `models`, `api`, `state`, `schemas`, `utils`,
 has what other domains may use, and only the files right in `src/` gather from several domains. Run `yarn archkit sync` after
 adding the first domain: it puts the boundaries into `.fallowrc.json`.
 
+## End-to-end tests
+
+A library that runs in a browser can have them, as `*.e2e.ts` in a `__tests__` folder. Add `@playwright/test` and a
+`playwright.config.ts` as a frontend has. When you add such a library to a monorepo without a frontend, run
+`yarn archkit sync --overwrite` once: `verify.yml` then installs a browser in CI. Look at the changes first with
+`yarn archkit sync --check --overwrite`, because `--overwrite` also replaces what the team changed in the hooks and that file.
+
 ## Circles
 
 Neither files nor packages may need each other in a circle, and no comment can excuse one. A dev dependency counts too. Either:

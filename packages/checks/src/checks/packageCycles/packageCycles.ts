@@ -55,10 +55,17 @@ function readPackages(root: string): ReadonlyMap<string, Package> {
 	return new Map(
 		read.map(({ file, source, manifest }) => {
 			const { name, dependencies, devDependencies, optionalDependencies, peerDependencies } = manifest
-			const named = { ...dependencies, ...devDependencies, ...optionalDependencies, ...peerDependencies }
-			return [name, { name, file, source, uses: Object.keys(named).filter(one => own.has(one)) }]
+			const uses = [dependencies, devDependencies, optionalDependencies, peerDependencies]
+				.flatMap(Object.entries)
+				.filter(([one, range]) => own.has(one) && !isPublished(range))
+			return [name, { name, file, source, uses: uses.map(([one]) => one) }]
 		}),
 	)
+}
+
+/** Yarn takes "npm:1.0.0" from the registry, also when a workspace has that name. That copy is built already. */
+function isPublished(range: unknown): boolean {
+	return typeof range === 'string' && range.startsWith('npm:')
 }
 
 /** One cycle for each package that no cycle found before goes through, as short as there is. */

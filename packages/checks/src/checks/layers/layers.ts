@@ -5,7 +5,7 @@ import { parseFile } from '../../lib/ast.ts'
 import { skipped, toResult } from '../../lib/findings.ts'
 import { parseJsonc } from '../../lib/parseJson.ts'
 import { isGenerated, isTestFile, sourceFiles } from '../../lib/project.ts'
-import { publicFiles } from '../../lib/publicFiles.ts'
+import { entryPoints } from '../../lib/publicFiles.ts'
 import { foldersFor } from '../structure/folders.ts'
 import type { CheckResult, Finding } from '../../lib/findings.ts'
 import type { Project } from '../../lib/project.ts'
@@ -25,16 +25,20 @@ import type { Imports } from './testOnlyFiles.ts'
 
 const CHECK = 'layers'
 
+/** For an app, whose files are not for others. */
+const NO_ENTRIES = { published: new Set<string>(), scripts: new Set<string>() }
+
 export function layers(project: Project): CheckResult {
 	const { config } = project
 	if (config.kind === 'monorepo') {
 		return skipped(CHECK, 'notApplicable', 'Checked in each workspace')
 	}
 	const { kind } = config
-	const published = kind === 'library' ? publicFiles(project.root) : new Set<string>()
-	if (published === null) {
+	const entries = kind === 'library' ? entryPoints(project.root) : NO_ENTRIES
+	if (entries === null) {
 		return skipped(CHECK, 'toolMissing', "fallow can't list what this library makes public. Run: yarn fallow list")
 	}
+	const { published } = entries
 	const resolve = createResolver(project.root)
 	const checkLeaving = createLeavingCheck(project.root, config)
 	// What a generator writes into an index.ts is not the team's choice, so it keeps nobody out.
@@ -63,7 +67,7 @@ export function layers(project: Project): CheckResult {
 	return toResult(CHECK, [
 		...findings,
 		// Contracts are used by the apps beside them.
-		...(kind === 'contracts' ? [] : checkTestOnly(project, resolve, published)),
+		...(kind === 'contracts' ? [] : checkTestOnly(project, resolve, entries)),
 		...checkTypes(project.root, production, config),
 	])
 }
@@ -71,12 +75,12 @@ export function layers(project: Project): CheckResult {
 function checkTestOnly(
 	project: Project,
 	resolve: ReturnType<typeof createResolver>,
-	published: ReadonlySet<string>,
+	{ published, scripts }: NonNullable<ReturnType<typeof entryPoints>>,
 ): Finding[] {
 	const { root, config } = project
 	const users = usersOf(project)
 	return [
-		...checkTestOnlyFiles(importsOf(project, resolve), [...fallowEntries(root), ...published]),
+		...checkTestOnlyFiles(importsOf(project, resolve), [...fallowEntries(root), ...published, ...scripts]),
 		...(config.kind === 'library' ? [] : checkTestOnlyFields(root, users)),
 		...checkTestOnlyOptions(root, users, published),
 	].filter(({ file }) => !isGenerated(config, file))

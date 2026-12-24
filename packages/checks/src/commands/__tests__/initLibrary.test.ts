@@ -1,12 +1,14 @@
 import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { expect, it } from 'vitest'
 
+import { run as runTool } from '../../lib/run.ts'
 import { createFolder } from '../../testing/createProject.ts'
 import { layoutFrom } from '../../testing/layoutFrom.ts'
 import { init } from '../init.ts'
+import { sync } from '../sync.ts'
 
 it('starts a library as a project of its own, with the DOM only for one in a browser', () => {
 	const typesOf = (runsIn: string) => {
@@ -102,4 +104,58 @@ it('runs the tests that its rules allow, with JSX too', () => {
 	const include = /include: \['(.+)'\]/.exec(config)?.[1] ?? ''
 	expect(path.matchesGlob('src/__tests__/banner.test.tsx', include)).toBe(true)
 	expect(path.matchesGlob('src/money/__tests__/price.test.ts', include)).toBe(true)
+})
+
+const readIn = (root: string, file: string) => readFileSync(path.join(root, file), 'utf8')
+const STEP = 'Install Chrome for end-to-end tests'
+
+it('gets a browser in CI, and ignores what its tests write, only when it runs in one', () => {
+	const filesOf = (runsIn: string) => {
+		const root = createFolder({})
+		init({ root, name: 'demo', layout: layoutFrom(`--library --runs-in ${runsIn}`) })
+		return [readIn(root, '.github/workflows/verify.yml'), readIn(root, '.gitignore')]
+	}
+	expect(filesOf('browser')).toEqual([
+		expect.stringContaining(STEP),
+		expect.stringContaining('test-results/\nplaywright-report/\n'),
+	])
+	expect(filesOf('server').join('')).not.toMatch(/playwright|# \{\{/i)
+})
+
+it('installs a browser only once the library has Playwright', () => {
+	const root = createFolder({})
+	init({ root, name: 'demo', layout: layoutFrom('--library --runs-in browser') })
+	const command = /run: (if \[.+; fi)$/m.exec(readIn(root, '.github/workflows/verify.yml'))?.[1] ?? 'exit 9'
+	const run = () => spawnSync('sh', ['-c', command], { cwd: root, encoding: 'utf8' })
+	expect(run()).toMatchObject({ status: 0, stdout: '' })
+	mkdirSync(path.join(root, 'node_modules/playwright'), { recursive: true })
+	writeFileSync(path.join(root, 'node_modules/playwright/cli.js'), "console.info(process.argv.slice(2).join(' '))")
+	expect(run()).toMatchObject({ status: 0, stdout: 'install --with-deps chromium\n' })
+})
+
+it('lets sync give the browser to a monorepo without a frontend, and nothing twice to one that has it', () => {
+	const outcomes = (apps: string) => {
+		const root = createFolder({})
+		init({ root, name: 'demo', layout: layoutFrom(`--monorepo ${apps}`) })
+		init({ root, name: 'widget', layout: layoutFrom('--library --runs-in browser') })
+		const result = sync(root, { check: false, overwrite: true })
+		const steps = readIn(root, '.github/workflows/verify.yml').split(STEP).length - 1
+		return [result.status === 'synced' ? result.files.map(({ file }) => file) : [], steps]
+	}
+	expect(outcomes('--backend')).toEqual([['.github/workflows/verify.yml', '.gitignore'], 1])
+	expect(outcomes('--backend --frontend')).toEqual([[], 1])
+})
+
+it("starts fallow at a library's end-to-end tests, so that it doesn't call them unused", () => {
+	const root = createFolder({})
+	init({ root, name: 'demo', layout: layoutFrom('--library --runs-in browser') })
+	const test = 'src/__tests__/open.e2e.ts'
+	writeFileSync(path.join(root, test), "import { clamp } from '../clamp.ts'\nclamp(1, 0, 1)\n")
+	const unused = () => {
+		const result = runTool(root, 'fallow', ['dead-code', '--unused-files', '--format', 'compact', '--quiet'])
+		return result.status === 'finished' ? result.output : ''
+	}
+	expect(unused()).not.toContain(test)
+	writeFileSync(path.join(root, '.fallowrc.json'), '{}')
+	expect(unused()).toContain(test)
 })

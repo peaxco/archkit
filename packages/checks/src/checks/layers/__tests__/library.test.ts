@@ -100,10 +100,21 @@ it('lets the helpers of its tests use Node, because that is where tests run', ()
 
 it("doesn't take a file for public because a script of the library runs it", () => {
 	const files = {
-		'package.json': JSON.stringify({ exports: './src/index.ts', scripts: { build: 'node src/build/index.ts' } }),
-		'src/index.ts': "import { build } from './build/build.ts'\nexport const a = build",
-		'src/build/index.ts': "export { build } from './build.ts'",
-		'src/build/build.ts': 'export const build = 1',
+		'package.json': JSON.stringify({ exports: './src/index.ts', scripts: { gen: 'node src/tables/index.ts' } }),
+		'src/index.ts': "import { gen } from './tables/gen.ts'\nexport const a = gen",
+		'src/tables/index.ts': "export { gen } from './gen.ts'",
+		'src/tables/gen.ts': 'export const gen = 1',
 	}
 	expect(check(files)).toEqual(['layers/folder-internals src/index.ts:1'])
+})
+
+it('takes a tested program for used when a script of the library runs it', () => {
+	const files = {
+		'src/index.ts': 'export const a = 1',
+		'src/tables/write.ts': 'export const write = () => 1\nwrite()',
+		'src/tables/__tests__/write.test.ts': "import { write } from '../write.ts'\nwrite()",
+	}
+	const manifest = (scripts: object) => ({ 'package.json': JSON.stringify({ exports: './src/index.ts', scripts }) })
+	expect(check({ ...files, ...manifest({ gen: 'node src/tables/write.ts' }) })).toEqual(['passed'])
+	expect(check({ ...files, ...manifest({}) })).toEqual(['layers/only-tests-use-it src/tables/write.ts:1'])
 })

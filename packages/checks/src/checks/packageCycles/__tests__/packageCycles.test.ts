@@ -53,6 +53,22 @@ it('still finds a cycle through a package.json with something odd in it', () => 
 	])
 })
 
+it('leaves out a version from the registry, unless the workspace is needed too', () => {
+	const cycles = (a: object) => {
+		const files = {
+			'package.json': '{ "workspaces": ["packages/*"] }',
+			'packages/a/package.json': JSON.stringify({ name: 'a', ...a }),
+			'packages/b/package.json': '{ "name": "b", "dependencies": { "a": "workspace:*" } }',
+		}
+		return summary(packageCycles(createProject({ kind: 'monorepo' }, files)))
+	}
+	const devDependencies = { a: 'npm:1.0.0', b: 'npm:^1.0.0' }
+	expect(cycles({ devDependencies })).toEqual(['passed'])
+	expect(cycles({ devDependencies, peerDependencies: { b: 'workspace:*' } })).toEqual([
+		'packageCycles/cycle packages/a/package.json:1',
+	])
+})
+
 it('has nothing to look at in a single app', () => {
 	expect(summary(packageCycles(createProject(BACKEND, {})))).toEqual(['skipped'])
 })

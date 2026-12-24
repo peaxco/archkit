@@ -109,6 +109,13 @@ const BROWSER_STEP = `            - name: Install Chrome for end-to-end tests
               run: node node_modules/playwright/cli.js install --with-deps chromium
 `
 
+/** A new library has no end-to-end tests, and no Playwright until it gets the first one. */
+const BROWSER_STEP_IF_USED = `            - name: Install Chrome for end-to-end tests
+              run: if [ -f node_modules/playwright/cli.js ]; then node node_modules/playwright/cli.js install --with-deps chromium; fi
+`
+
+const BROWSER_IGNORES = 'test-results/\nplaywright-report/\n'
+
 /** Where the repository's own files name an app: a runtime's local files, a frontend's browser tests and file types. */
 const APP_LINES: Readonly<Record<LineKey, string>> = {
 	ignores: '# {{appIgnores}}\n',
@@ -120,19 +127,20 @@ const APP_LINES: Readonly<Record<LineKey, string>> = {
 const LINE_KEYS = ['ignores', 'browserStep', 'reactEditors', 'cssEditor', 'extensions'] as const
 type LineKey = (typeof LINE_KEYS)[number]
 
-type RepoApp = Runtime | 'frontend'
+type RepoApp = Runtime | 'frontend' | 'browserLibrary'
 
 const LINES_OF: Readonly<Record<RepoApp, Partial<Record<LineKey, string>>>> = {
 	node: {},
 	cloudflare: { ignores: '.wrangler/\n.dev.vars*\n', extensions: ',jsonc' },
 	vercel: { ignores: '.vercel/\n' },
 	frontend: {
-		ignores: 'test-results/\nplaywright-report/\n',
+		ignores: BROWSER_IGNORES,
 		browserStep: BROWSER_STEP,
 		reactEditors: EDITOR('typescriptreact') + EDITOR('javascriptreact'),
 		cssEditor: EDITOR('css'),
 		extensions: ',tsx,css',
 	},
+	browserLibrary: { ignores: BROWSER_IGNORES, browserStep: BROWSER_STEP_IF_USED },
 }
 
 function repoApps(layout: Layout): RepoApp[] {
@@ -142,15 +150,20 @@ function repoApps(layout: Layout): RepoApp[] {
 		case 'frontend':
 			return ['frontend']
 		case 'library':
-			return []
+			return browserLibrary(layout)
 		case 'monorepo':
 			return [
 				...(layout.backend === null ? [] : [layout.backend.runtime]),
-				...(layout.frontend ? ['frontend' as const] : []),
+				// A frontend's lines do for the libraries beside it too.
+				...(layout.frontend ? ['frontend' as const] : browserLibrary(layout)),
 			]
 		default:
 			return notReachable(layout)
 	}
+}
+
+function browserLibrary(layout: Layout): 'browserLibrary'[] {
+	return [...librariesOf(layout).values()].some(({ runsIn }) => runsIn === 'browser') ? ['browserLibrary'] : []
 }
 
 /** What the repository's own files say, from the apps it has. */
