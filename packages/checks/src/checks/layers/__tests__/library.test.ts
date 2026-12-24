@@ -88,3 +88,22 @@ it('applies the rules of domains to the ones it has, and none outside them', () 
 		'layers/cross-domain-code src/domains/tax/utils/tax.ts:1',
 	])
 })
+
+it('lets the helpers of its tests use Node, because that is where tests run', () => {
+	const files = {
+		'src/index.ts': 'export const a = 1',
+		'src/testing/fixture.ts': "import { join } from 'node:path'\nexport const fixture = () => join('a', 'b')",
+		'src/__tests__/index.test.ts': "import { fixture } from '../testing/fixture.ts'\nfixture()",
+	}
+	expect(check(files)).toEqual(['passed'])
+})
+
+it("doesn't take a file for public because a script of the library runs it", () => {
+	const files = {
+		'package.json': JSON.stringify({ exports: './src/index.ts', scripts: { build: 'node src/build/index.ts' } }),
+		'src/index.ts': "import { build } from './build/build.ts'\nexport const a = build",
+		'src/build/index.ts': "export { build } from './build.ts'",
+		'src/build/build.ts': 'export const build = 1',
+	}
+	expect(check(files)).toEqual(['layers/folder-internals src/index.ts:1'])
+})

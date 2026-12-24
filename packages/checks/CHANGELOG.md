@@ -13,7 +13,7 @@ them. `verify` can now fail on code and tests that passed before.
 - A kind for packages that others use: `{ "kind": "library", "runsIn": "anywhere" }` in `archkit.json`, or `"server"` or
   `"browser"`. Its folders are its own; `src/domains` is optional and follows the rules of domains where it exists. `init` and
   `sync` don't know this kind yet.
-- For a library: `setup/package-exports` wants `exports` in `package.json`, `layers/environment` refuses every environment
+- For a library: `setup/typescript` refuses the DOM's types unless it runs in a `browser`, `setup/package-exports` wants `exports` in `package.json`, `layers/environment` refuses every environment
   variable, `layers/server-only-module` refuses Node's modules unless it runs on a `server`, and tests outside `src/` are
   reported.
 - `layers/library-runs-elsewhere`: code that uses a library made for another place, such as a frontend that imports one for

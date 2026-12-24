@@ -53,3 +53,13 @@ it('lets a public file gather what others may use, by name and only from the lib
 		'structure/export-from-elsewhere src/two.ts:1',
 	])
 })
+
+it('asks for an index.ts in a folder of helpers only inside a domain', () => {
+	const files = {
+		'package.json': JSON.stringify({ exports: { './price': './src/utils/price.ts' } }),
+		'src/utils/price.ts': 'export const price = 1',
+		'src/lib/round/round.ts': 'export const round = 1',
+		'src/domains/tax/utils/rate.ts': 'export const rate = 1',
+	}
+	expect(check(files)).toEqual(['structure/missing-folder-index src/domains/tax/utils:1'])
+})

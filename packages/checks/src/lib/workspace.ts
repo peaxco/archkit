@@ -63,7 +63,10 @@ export function workspaceFolders(root: string): string[] {
 	}
 	// A package.json that can't be read is reported by setup. Here it only means that no workspace can be found.
 	const parsed = manifestSchema.safeParse(parseJson(readFileSync(manifest, 'utf8')))
-	const patterns = (parsed.data?.workspaces ?? []).map(pattern => pattern.replace(/\/$/, ''))
+	// "./packages/*" and "packages/*/" mean the same as "packages/*".
+	const patterns = (parsed.data?.workspaces ?? []).map(pattern =>
+		pattern.replace(/^(!?)\.\//, '$1').replace(/\/$/, ''),
+	)
 	// Yarn leaves out what a pattern with "!" in front names.
 	const left = patterns.filter(pattern => pattern.startsWith('!')).map(pattern => pattern.slice(1))
 	return globSync(

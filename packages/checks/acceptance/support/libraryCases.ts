@@ -97,7 +97,8 @@ export const BROKEN_LIBRARY: readonly BrokenCase[] = [
 	{
 		name: 'a library that does not say what is public',
 		files: { [`${PRICING}/package.json`]: manifest('pricing', {}) },
-		expected: [...LISTS_NOTHING, 'setup/package-exports'],
+		// Then only the test of src/index.ts uses what that file names.
+		expected: [...LISTS_NOTHING, 'layers/only-tests-use-it', 'setup/package-exports'],
 	},
 	{
 		name: 'a frontend that uses a library for servers',

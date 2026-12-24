@@ -33,7 +33,8 @@ excuse them.
 ## Cost
 
 - Nobody checks that a free folder makes sense. That is for a review.
-- Only imports of Node's modules are noticed in a library that runs anywhere. Its globals, such as `Buffer`, are not.
+- In a library that runs anywhere, the DOM's types are refused and so are imports of Node's modules. Node's globals, such as
+  `Buffer`, are not noticed.
 - When a build gives a public file another name than it has in `src`, fallow can't find it from `exports`. Name it in `entry`
   in `.fallowrc.json`.
 - A dev dependency counts as one that closes a circle, also when only a test needs it. Such a test belongs in the package that

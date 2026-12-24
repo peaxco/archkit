@@ -42,6 +42,17 @@ it('leaves out a folder that Yarn leaves out', () => {
 	expect(summary(monorepo({ a: ['b'], b: ['a'] }, 'dependencies', ['packages/*', '!packages/b']))).toEqual(['passed'])
 })
 
+it('still finds a cycle through a package.json with something odd in it', () => {
+	const files = {
+		'package.json': '{ "workspaces": ["./packages/*"] }',
+		'packages/a/package.json': '{ "name": "a", "dependencies": { "b": "workspace:*" } }',
+		'packages/b/package.json': '{ "name": "b", "dependencies": { "a": 1 }, "peerDependencies": null }',
+	}
+	expect(summary(packageCycles(createProject({ kind: 'monorepo' }, files)))).toEqual([
+		'packageCycles/cycle packages/a/package.json:1',
+	])
+})
+
 it('has nothing to look at in a single app', () => {
 	expect(summary(packageCycles(createProject(BACKEND, {})))).toEqual(['skipped'])
 })

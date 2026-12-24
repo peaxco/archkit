@@ -47,7 +47,7 @@ export function setup(project: Project): CheckResult {
 	if (config.kind === 'backend' || config.kind === 'frontend') {
 		findings.push(...checkEnvironmentExample(root))
 	}
-	if (config.kind === 'frontend') {
+	if (config.kind === 'frontend' || config.kind === 'library') {
 		findings.push(...checkPlaywright(root))
 	}
 	if (config.kind === 'library') {

@@ -2,6 +2,7 @@ import { existsSync, realpathSync } from 'node:fs'
 import path from 'node:path'
 
 import { hasConfig, loadConfig, placeOf } from '../../lib/config.ts'
+import { isForTests } from '../../lib/project.ts'
 import type { ImportedModule, ParsedFile } from '../../lib/ast.ts'
 import type { Config, Place } from '../../lib/config.ts'
 import type { Finding } from '../../lib/findings.ts'
@@ -32,14 +33,18 @@ export function createLeavingCheck(root: string, config: Config): (parsed: Parse
 			return null
 		}
 		const problem = problemWith(specifier, loadConfig(owner), placeOf(config))
-		// A type is gone before anything runs.
-		return problem?.rule === ELSEWHERE && kind === 'type' ? null : problem
+		return problem?.rule === ELSEWHERE && !runsWithLibrary(file, kind) ? null : problem
 	}
 	return ({ file, imports }) =>
 		imports.flatMap(imported => {
 			const text = problemOf(file, imported)
 			return text === null ? [] : [{ ...text, file, line: imported.line }]
 		})
+}
+
+/** A type is gone before anything runs, and tests and their helpers run in Node. */
+function runsWithLibrary(file: string, kind: ImportedModule['kind']): boolean {
+	return kind !== 'type' && !isForTests(file)
 }
 
 function problemWith(specifier: string, other: Config, ownPlace: Place): Text | null {
