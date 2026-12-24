@@ -1,5 +1,15 @@
 import { spawnSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, utimesSync, writeFileSync } from 'node:fs'
+import {
+	chmodSync,
+	existsSync,
+	lstatSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	symlinkSync,
+	utimesSync,
+	writeFileSync,
+} from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
@@ -19,14 +29,19 @@ function projectWith(script: string): string {
 	return root
 }
 
-function stop(cwd: string, input: object = {}): unknown {
+function stop(cwd: string, input: object = {}, env: Readonly<Record<string, string>> = {}): unknown {
 	const event = { hook_event_name: 'Stop', session_id: path.basename(cwd), cwd, ...input }
-	const result = spawnSync('node', [HOOK], { encoding: 'utf8', input: JSON.stringify(event) })
+	const result = spawnSync('node', [HOOK], {
+		encoding: 'utf8',
+		input: JSON.stringify(event),
+		env: { ...process.env, ...env },
+	})
 	expect(result).toMatchObject({ status: 0, stderr: '' })
 	return result.stdout === '' ? 'silent' : JSON.parse(result.stdout)
 }
 
-const ask = (cwd: string) => stop(cwd, { hook_event_name: 'UserPromptSubmit' })
+const ask = (cwd: string, env: Readonly<Record<string, string>> = {}) =>
+	stop(cwd, { hook_event_name: 'UserPromptSubmit' }, env)
 
 const FAILING = 'echo "FAILED layers"; exit 1'
 
@@ -70,8 +85,8 @@ it('tells the person, not Claude, when archkit crashes', () => {
 })
 
 it('keeps what it remembers in one folder, and deletes what is older than a week', () => {
-	const memory = path.join(os.tmpdir(), 'archkit-hook')
-	mkdirSync(memory, { recursive: true })
+	const memory = path.join(os.tmpdir(), `archkit-hook-${process.getuid?.()}`)
+	mkdirSync(memory, { recursive: true, mode: 0o700 })
 	const old = path.join(memory, `old-${process.pid}`)
 	writeFileSync(old, '')
 	utimesSync(old, new Date('2020-01-01'), new Date('2020-01-01'))
@@ -130,4 +145,137 @@ it('says so when the packages are not installed', () => {
 	const root = createFolder({ 'archkit.json': '{}' })
 	spawnSync('git', ['init', '-q'], { cwd: root })
 	expect(stop(root)).toEqual({ systemMessage: expect.stringContaining('Run yarn install') })
+})
+
+/** Makes the hook see one file as made by another user, which a test can't do for real. */
+function ownedByAnother(file: string, by: 'statSync' | 'lstatSync'): Record<string, string> {
+	const code = `
+		import fs, { existsSync } from 'node:fs'
+		import { syncBuiltinESMExports } from 'node:module'
+		const real = fs.${by}
+		fs.${by} = (file, ...rest) => {
+			const stats = real(file, ...rest)
+			if (file === ${JSON.stringify(file)} && stats !== undefined) stats.uid += 1
+			return stats
+		}
+		syncBuiltinESMExports()`
+	return { NODE_OPTIONS: `--import=data:text/javascript,${encodeURIComponent(code)}` }
+}
+
+/** A project without packages, in a folder that has an archkit in its node_modules. */
+function projectBeside(script: string): { shared: string; root: string } {
+	const shared = createFolder({ [BIN]: `#!/bin/sh\n${script}`, 'project/archkit.json': '{}' })
+	chmodSync(path.join(shared, BIN), 0o755)
+	const root = path.join(shared, 'project')
+	spawnSync('git', ['init', '-q'], { cwd: root })
+	return { shared, root }
+}
+
+const NOT_INSTALLED = { systemMessage: expect.stringContaining('Run yarn install') }
+const PLACES = ['node_modules', 'node_modules/.bin', BIN]
+
+it('runs an archkit around the project when only this user can change it', () => {
+	expect(stop(projectBeside(FAILING).root)).toMatchObject({ decision: 'block' })
+})
+
+it.each(PLACES)('passes over an archkit around the project when anyone can write to its %s', place => {
+	const { shared, root } = projectBeside('touch ran')
+	chmodSync(path.join(shared, place), 0o777)
+	expect(stop(root)).toEqual(NOT_INSTALLED)
+	expect(existsSync(path.join(root, 'ran'))).toBe(false)
+})
+
+it.each(PLACES.flatMap(place => [[place, 'statSync'] as const, [place, 'lstatSync'] as const]))(
+	'passes over an archkit around the project when another user owns its %s, by %s',
+	(place, by) => {
+		const { shared, root } = projectBeside('touch ran')
+		expect(stop(root, {}, ownedByAnother(path.join(shared, place), by))).toEqual(NOT_INSTALLED)
+		expect(existsSync(path.join(root, 'ran'))).toBe(false)
+	},
+)
+
+it("runs a project's own archkit where everything can be written by anyone, as on a Windows drive in WSL", () => {
+	const root = projectWith(FAILING)
+	for (const place of ['.', ...PLACES]) {
+		chmodSync(path.join(root, place), 0o777)
+	}
+	expect(stop(root)).toMatchObject({ decision: 'block' })
+})
+
+/** A temporary folder with the hook's folder in it as another user could have left it. */
+function memoryIn(temporary: string): string {
+	return path.join(temporary, `archkit-hook-${process.getuid?.()}`)
+}
+
+it('keeps what it remembers from other users of the machine', () => {
+	const TMPDIR = createFolder({})
+	ask(projectWith(FAILING), { TMPDIR })
+	const memory = memoryIn(TMPDIR)
+	const modes = [memory, ...readdirSync(memory).map(name => path.join(memory, name))].map(
+		file => lstatSync(file).mode & 0o777,
+	)
+	expect(modes).toEqual([0o700, 0o600])
+})
+
+it('replaces a link where it remembers a session, and leaves the file behind it alone', () => {
+	const TMPDIR = createFolder({ decoy: 'original' })
+	const root = projectWith(FAILING)
+	const session = path.join(memoryIn(TMPDIR), path.basename(root))
+	mkdirSync(memoryIn(TMPDIR), { mode: 0o700 })
+	symlinkSync(path.join(TMPDIR, 'decoy'), session)
+	ask(root, { TMPDIR })
+	expect(readFileSync(path.join(TMPDIR, 'decoy'), 'utf8')).toBe('original')
+	expect(readFileSync(session, 'utf8')).toContain('archkit.json')
+})
+
+const FOREIGN: ReadonlyArray<readonly [string, (memory: string) => Record<string, string>]> = [
+	[
+		'that others can write to',
+		memory => {
+			mkdirSync(memory)
+			chmodSync(memory, 0o777)
+			return {}
+		},
+	],
+	[
+		'of another user',
+		memory => {
+			mkdirSync(memory, { mode: 0o700 })
+			return ownedByAnother(memory, 'lstatSync')
+		},
+	],
+	[
+		'that is a link',
+		memory => {
+			mkdirSync(`${memory}-elsewhere`, { mode: 0o700 })
+			symlinkSync(`${memory}-elsewhere`, memory)
+			return {}
+		},
+	],
+	[
+		'that is a file',
+		memory => {
+			writeFileSync(memory, '')
+			return {}
+		},
+	],
+]
+
+it.each(FOREIGN)('neither writes to nor believes a folder %s', (_name, make) => {
+	const TMPDIR = createFolder({})
+	const root = projectWith(FAILING)
+	const memory = memoryIn(TMPDIR)
+	const env = { TMPDIR, ...make(memory) }
+	const isFolder = existsSync(memory) && !lstatSync(memory).isFile()
+	expect(ask(root, env)).toBe('silent')
+	expect(isFolder ? readdirSync(memory) : []).toEqual([])
+
+	// What the hook would remember itself, as somebody else could write it there to have the checks skipped.
+	const own = createFolder({})
+	ask(root, { TMPDIR: own })
+	if (isFolder) {
+		const session = path.basename(root)
+		writeFileSync(path.join(memory, session), readFileSync(path.join(memoryIn(own), session)))
+	}
+	expect(stop(root, {}, env)).toMatchObject({ decision: 'block' })
 })

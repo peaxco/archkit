@@ -54,10 +54,14 @@ function fillSnapshot(root: string, copy: string): boolean {
 	if (gitOutput(root, ['add', '--all', ':/'], intoCopy) === null) {
 		return false
 	}
+	// Started in the project, not in the copy: run looks for git around that folder first.
+	const inCopy = ['-C', copy]
 	const tree = gitOutput(root, ['write-tree'], intoCopy)
 	const commit =
-		tree === null ? null : gitOutput(copy, [...AUTHOR, 'commit-tree', tree, '-p', head, '-m', 'snapshot'])
-	return commit !== null && gitOutput(copy, ['reset', '-q', '--hard', commit]) !== null
+		tree === null
+			? null
+			: gitOutput(root, [...inCopy, ...AUTHOR, 'commit-tree', tree, '-p', head, '-m', 'snapshot'])
+	return commit !== null && gitOutput(root, [...inCopy, 'reset', '-q', '--hard', commit]) !== null
 }
 
 const AUTHOR = ['-c', 'user.name=archkit', '-c', 'user.email=archkit@localhost'] as const

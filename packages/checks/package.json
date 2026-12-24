@@ -29,7 +29,7 @@
 	"scripts": {
 		"build": "rm -rf dist && tsc -p tsconfig.build.json && chmod +x dist/cli.js && sh scripts/copyClaude.sh",
 		"prepack": "yarn build",
-		"release": "sh scripts/release.sh",
+		"pack:npm": "sh scripts/pack.sh",
 		"typecheck": "tsc -p .",
 		"test": "vitest run --project unit",
 		"test:acceptance": "yarn build && vitest run --project acceptance",
