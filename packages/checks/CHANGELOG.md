@@ -26,6 +26,7 @@ here: CI fails without one.
 ### Fixed
 
 - `mutation/failed` on a change to only a workspace's `package.json`, or another file that the root of the monorepo has too.
+- `archkit sync` keeps the order of the fields in `package.json`.
 
 ## 0.4.0 - 2026-12-24
 

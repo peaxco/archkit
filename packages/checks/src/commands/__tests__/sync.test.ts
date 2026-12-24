@@ -208,6 +208,7 @@ it('syncs one library in its own folder, and writes nothing else in the reposito
 	for (const [key, value] of Object.entries(own)) {
 		setJson(library, 'package.json', [key], value)
 	}
+	const keys = Object.keys(JSON.parse(read(library, 'package.json')))
 	const updates = ['updated .fallowrc.json', 'updated package.json', 'updated tsconfig.json']
 	expect(changed(library, { check: true }).sort()).toEqual(updates)
 	expect(JSON.parse(read(library, 'tsconfig.json')).compilerOptions.strict).toBe(false)
@@ -229,6 +230,7 @@ it('syncs one library in its own folder, and writes nothing else in the reposito
 	})
 	const manifest = JSON.parse(read(library, 'package.json'))
 	expect(manifest).toMatchObject(own)
+	expect(Object.keys(manifest)).toEqual(keys)
 	expect(manifest.devDependencies.vitest).not.toBe('^4.0.0')
 })
 
