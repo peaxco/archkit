@@ -1,0 +1,5 @@
+{
+	"extends": "@peax/archkit/configs/tsconfig.node.json",
+	"compilerOptions": { "lib": ["ES2024", "DOM", "DOM.Iterable"] },
+	"include": ["src", "scripts", "*.config.ts"]
+}

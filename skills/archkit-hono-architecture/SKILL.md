@@ -101,6 +101,7 @@ gateway, a third has no callers to tell apart. Whatever the tool, when there are
 | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
 | Unions, booleans, `notReachable`, where a type goes                                        | `${CLAUDE_PLUGIN_ROOT}/rules/types.md`                                          |
 | Using another domain, new domain or not, names                                             | `${CLAUDE_PLUGIN_ROOT}/rules/boundaries.md`                                     |
+| Working in a library, or sharing code between apps                                         | `${CLAUDE_PLUGIN_ROOT}/rules/libraries.md`                                      |
 | Error codes and HTTP statuses                                                              | `${CLAUDE_PLUGIN_ROOT}/rules/errors.md`                                         |
 | Outside data, shared contracts, environment                                                | `${CLAUDE_PLUGIN_ROOT}/rules/validation.md`                                     |
 | What to test, which kind, where                                                            | `${CLAUDE_PLUGIN_ROOT}/rules/tests.md`                                          |

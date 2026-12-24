@@ -31,11 +31,17 @@ const refusal = (command: string) => {
 }
 
 it.each([
-	['', 'Say what to start: --backend, --frontend, or --monorepo with one or both.'],
+	['', 'Say what to start: --backend, --frontend, --library, or --monorepo with one or both apps.'],
 	['--backend --frontend', 'A backend and a frontend together need --monorepo.'],
 	['--monorepo', 'Say what the monorepo holds: --backend, --frontend or both.'],
 	['--frontend --database', '--runtime and --database are for a backend: add --backend.'],
 	['--frontend --runtime vercel', '--runtime and --database are for a backend: add --backend.'],
+	['--runs-in server', '--runs-in is for a library: add --library.'],
+	['--library', 'Say where the library runs: --runs-in anywhere, --runs-in server, --runs-in browser.'],
+	[
+		'--library --runs-in server --backend',
+		'--library goes only with --runs-in and --name. In a monorepo, run it at the root for each library.',
+	],
 	['--backend --runtime workers', '"workers" is not a runtime. Use node, cloudflare, vercel.'],
 ])('refuses init %j', (command, reason) => {
 	expect(refusal(command)).toBe(reason)

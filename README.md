@@ -66,15 +66,16 @@ old names, without `archkit-` (`hono-architecture`, `test-reviewer`), are left: 
 
 Pick a shape:
 
-| Flags                                  | You get                                                   |
-| -------------------------------------- | --------------------------------------------------------- |
-| `--backend`                            | One Hono service                                          |
-| `--frontend`                           | One React app                                             |
-| `--monorepo --backend --frontend`      | `apps/api`, `apps/web`, and `packages/contracts` for both |
-| `--monorepo --backend` or `--frontend` | One app, with `packages/contracts` for its clients        |
-| `--runtime node\|cloudflare\|vercel`   | Where a backend runs. `node` is the default               |
-| `--database`                           | Postgres with Drizzle, migrations and PGlite tests        |
-| `--name <kebab-case>`                  | The project's name. The folder's name is the default      |
+| Flags                                  | You get                                                                   |
+| -------------------------------------- | ------------------------------------------------------------------------- |
+| `--backend`                            | One Hono service                                                          |
+| `--frontend`                           | One React app                                                             |
+| `--monorepo --backend --frontend`      | `apps/api`, `apps/web`, and `packages/contracts` for both                 |
+| `--monorepo --backend` or `--frontend` | One app, with `packages/contracts` for its clients                        |
+| `--library --runs-in <place>`          | A package that others use. `<place>` is `anywhere`, `server` or `browser` |
+| `--runtime node\|cloudflare\|vercel`   | Where a backend runs. `node` is the default                               |
+| `--database`                           | Postgres with Drizzle, migrations and PGlite tests                        |
+| `--name <kebab-case>`                  | The project's name. The folder's name is the default                      |
 
 Without `--database`, a backend keeps no state and nothing in the project mentions Drizzle or Postgres.
 
@@ -98,6 +99,8 @@ After that:
 - **A push** builds the project first, so a frontend needs its `.env`: copy `.env.example`.
 - **VS Code**: install the recommended Biome and Prettier extensions, and reload the window after the first
   `yarn install`. Until then, the extensions use a global Biome and TypeScript and show errors the project doesn't have.
+- **A library** in a monorepo: run `yarn archkit init --library --runs-in anywhere --name <name>` at its root. It writes
+  `packages/<name>` and nothing else. Then run `yarn install`, and add the library to each app that uses it.
 - **New domains** are written by hand, or by Claude with the skills. `verify` checks each one.
 
 ## What a project gets

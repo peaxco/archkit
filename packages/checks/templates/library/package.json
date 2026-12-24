@@ -1,0 +1,16 @@
+{
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"scripts": {
+		"typecheck": "tsc -p .",
+		"test": "vitest run --project unit"
+	},
+	"devDependencies": {
+		"@types/node": "^24.0.0",
+		"fallow": "",
+		"typescript": "",
+		"vite": "",
+		"vitest": ""
+	}
+}

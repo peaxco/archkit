@@ -1,9 +1,10 @@
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { expect, it } from 'vitest'
 
 import { checkBiomeConfig } from '../../checks/setup/biomeConfig.ts'
+import { checkLibraryDomains } from '../../checks/setup/fallowConfig.ts'
 import { createFolder } from '../../testing/createProject.ts'
 import { layoutFrom } from '../../testing/layoutFrom.ts'
 import { init } from '../init.ts'
@@ -46,12 +47,15 @@ const changed = (root: string, options: { check?: boolean; overwrite?: boolean }
 	)
 }
 
-it.each(['--backend --database', '--frontend', '--monorepo --backend --frontend', '--backend --runtime cloudflare'])(
-	'changes nothing in a project that init just made: %s',
-	command => {
-		expect(changed(started(command), { check: true })).toEqual([])
-	},
-)
+it.each([
+	'--backend --database',
+	'--frontend',
+	'--monorepo --backend --frontend',
+	'--backend --runtime cloudflare',
+	'--library --runs-in browser',
+])('changes nothing in a project that init just made: %s', command => {
+	expect(changed(started(command), { check: true })).toEqual([])
+})
 
 it("puts archkit's settings back, keeps the project's own, and passes setup after", () => {
 	const root = started('--backend --database')
@@ -109,6 +113,18 @@ it("adds archkit's missing lines to an ignore file, after the project's", () => 
 	edit(root, '.gitignore', text => `${text.replace('node_modules/\n', '')}my-notes/\n`)
 	changed(root)
 	expect(read(root, '.gitignore')).toMatch(/my-notes\/\n# Added by archkit sync\nnode_modules\/\n$/)
+})
+
+it('keeps the configs of each library current, and guards its domains once it has some', () => {
+	const root = started('--monorepo --backend')
+	init({ root, name: 'pricing', layout: layoutFrom('--library --runs-in anywhere') })
+	expect(changed(root)).toEqual([])
+	setJson(root, 'packages/pricing/tsconfig.json', ['compilerOptions', 'strict'], false)
+	mkdirSync(path.join(root, 'packages/pricing/src/domains/tax'), { recursive: true })
+	writeFileSync(path.join(root, 'packages/pricing/src/domains/tax/index.ts'), 'export type Tax = number\n')
+	expect(changed(root)).toEqual(['updated packages/pricing/.fallowrc.json', 'updated packages/pricing/tsconfig.json'])
+	expect(checkLibraryDomains(JSON.parse(read(root, 'packages/pricing/.fallowrc.json')))).toEqual([])
+	expect(changed(root)).toEqual([])
 })
 
 it("restores a workspace's tsconfig in a monorepo", () => {

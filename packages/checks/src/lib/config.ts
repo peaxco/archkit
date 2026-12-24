@@ -23,7 +23,7 @@ const shared = {
 	generators: z.array(generator).default([]),
 }
 
-const PLACES = ['anywhere', 'server', 'browser'] as const
+export const PLACES = ['anywhere', 'server', 'browser'] as const
 export type Place = (typeof PLACES)[number]
 
 const configSchema = z.discriminatedUnion('kind', [

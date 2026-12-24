@@ -19,6 +19,8 @@ export const PLUGINS_FOLDER = 'biome-plugins'
 
 export const BIOME_BASE = 'configs/biome.base.json'
 export const FALLOW_BASE = 'configs/fallow.base.json'
+/** What keeps the domains of a library apart, for one that has some. */
+export const LIBRARY_DOMAINS = 'configs/fallow.library-domains.json'
 
 /** Where a setup message sends the reader: the base, or the part of an app that has the setting. */
 export const BIOME_SOURCES = 'configs/biome.*.json'

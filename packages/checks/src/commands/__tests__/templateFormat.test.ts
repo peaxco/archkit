@@ -38,6 +38,8 @@ it.each([
 	'--monorepo --backend --frontend --database',
 	'--monorepo --backend --runtime vercel',
 	'--monorepo --frontend',
+	'--library --runs-in anywhere',
+	'--library --runs-in browser',
 ])('init %s is formatted, with its imports sorted', command => {
 	const root = createFolder({})
 	expect(init({ root, name: 'demo', layout: layoutFrom(command) })).toMatchObject({ status: 'created' })
