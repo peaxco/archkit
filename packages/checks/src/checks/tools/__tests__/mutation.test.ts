@@ -15,8 +15,14 @@ const CODE = "// é\nif (!may(caller)) {\n\tthrow commonError('FORBIDDEN')\n}\nn
 const STARTUP = 'src/server.ts'
 const HELPER = 'src/testing/setup.ts'
 
-type Gate = { readonly status: string; readonly observed?: number; readonly coverage?: number | null }
-type Mutant = { readonly code: string; readonly to: string; readonly status: string; readonly file?: string }
+type Gate = { readonly status: string; readonly observed?: number }
+type Mutant = {
+	readonly code: string
+	readonly to: string
+	readonly status: string
+	readonly file?: string
+	readonly within?: string
+}
 
 /** A repository whose fallow prints this, and leaves what it was called with in the report. */
 function repository(config: object, print: string) {
@@ -35,12 +41,7 @@ function repository(config: object, print: string) {
 	return project
 }
 
-function reports(
-	{ coverage = 1, ...gate }: Gate,
-	mutants: readonly Mutant[],
-	exitCode = 0,
-	failures: readonly object[] = [],
-) {
+function reports(gate: Gate, mutants: readonly Mutant[], exitCode = 0, failures: readonly object[] = []) {
 	const report = {
 		mutants: mutants.map(mutant => {
 			const start = Buffer.byteLength(CODE.slice(0, CODE.indexOf(mutant.code)))
@@ -49,13 +50,13 @@ function reports(
 				line: CODE.slice(0, CODE.indexOf(mutant.code)).split('\n').length,
 				status: mutant.status,
 				span: [start, start + Buffer.byteLength(mutant.code)],
+				function_span: mutant.within === 'other' ? [0, 3] : [3, 9],
 				change: { to: mutant.to },
 				covering_tests: ['a.test.ts::works'],
 			}
 		}),
 		baseline_failures: failures,
 		errors: [{ message: 'the tests fail before anything was changed' }],
-		summary: { coverage },
 		gate_outcomes: { 'mutation-min-score': { threshold: 70, ...gate } },
 	}
 	const print = `cat <<'REPORT'\n${JSON.stringify(report)}\nREPORT\nexit ${exitCode}`
@@ -63,6 +64,7 @@ function reports(
 }
 
 const PASSED = { status: 'pass', observed: 88 }
+const NOT_RUN = { code: "'FORBIDDEN'", to: "''", status: 'no_coverage' }
 const GUARD = { code: '!may(caller)', to: 'false', status: 'survived' }
 
 it('passes when the tests notice enough', () => {
@@ -76,7 +78,11 @@ it('fails on a permission check that no test sees refuse, also with a good score
 			{ rule: 'mutation/untested-refusal', file: ACTION, line: 2, message: expect.stringContaining('took') },
 		],
 	})
-	expect(reports(PASSED, [{ ...GUARD, status: 'no_coverage' }])).toMatchObject({
+	const partlyRun = [
+		{ ...NOT_RUN, status: 'killed' },
+		{ ...GUARD, status: 'no_coverage' },
+	]
+	expect(reports(PASSED, partlyRun)).toMatchObject({
 		findings: [{ rule: 'mutation/untested-refusal', message: expect.stringContaining('No test runs') }],
 	})
 })
@@ -109,16 +115,15 @@ it('names the tests that could not count, but only when something went unnoticed
 })
 
 it('lists twenty of them and counts the others', () => {
-	const many = Array.from({ length: 23 }, () => ({ code: "'FORBIDDEN'", to: "''", status: 'no_coverage' }))
+	const many = Array.from({ length: 23 }, () => ({ code: "'FORBIDDEN'", to: "''", status: 'survived' }))
 	const result = reports({ status: 'fail', observed: 1 }, many, 1)
 	const [finding] = result.status === 'failed' ? result.findings : []
 	expect(finding?.message.split('\n')).toHaveLength(22)
 	expect(finding?.message).toContain('and 3 more')
 })
 
-const NOT_RUN = { code: "'FORBIDDEN'", to: "''", status: 'no_coverage' }
 /** As fallow answers when no test runs a line of the change: there is no score, so no gate. */
-const UNTESTED = { status: 'skipped', coverage: 0 }
+const UNTESTED = { status: 'skipped' }
 
 it('fails when no test runs any of the changed code, and lists it', () => {
 	const result = reports(UNTESTED, [NOT_RUN])
@@ -139,12 +144,26 @@ it('says nothing about code that needs no test, and still names the rest', () =>
 	expect(finding?.message.split('\n')).toHaveLength(2)
 })
 
-it('leaves code that no test runs to the score, once tests run some of the change', () => {
-	expect(reports({ ...PASSED, coverage: 0.1 }, [NOT_RUN])).toMatchObject({ status: 'passed' })
+it('fails on a function that no test runs beside one that is tested, and names it once', () => {
+	const tested = { ...GUARD, status: 'killed' }
+	const missed = { ...NOT_RUN, within: 'other' }
+	expect(reports(PASSED, [tested, missed])).toMatchObject({ findings: [{ rule: 'mutation/never-run' }] })
+	const unnoticed = { code: "'FORBIDDEN'", to: "'x'", status: 'survived' }
+	const result = reports({ status: 'fail', observed: 50 }, [tested, unnoticed, missed], 1)
+	const messages =
+		result.status === 'failed' ? result.findings.map(({ message }) => message.split('\n').slice(1)) : []
+	expect(messages).toEqual([[expect.stringContaining("→ `'x'`")], [expect.stringContaining("→ `''`")]])
 })
 
+it.each(['killed', 'survived', 'timeout', 'pending'])(
+	'leaves the rest of a function to the score, once a test runs some of it: %s',
+	status => {
+		expect(reports(PASSED, [{ ...NOT_RUN, to: "'x'", status }, NOT_RUN])).toMatchObject({ status: 'passed' })
+	},
+)
+
 it('skips a change without anything to break', () => {
-	expect(reports({ status: 'skipped', coverage: null }, [])).toMatchObject({
+	expect(reports({ status: 'skipped' }, [])).toMatchObject({
 		status: 'skipped',
 		cause: 'notApplicable',
 	})

@@ -18,6 +18,8 @@ const mutantSchema = z.object({
 	status: z.string(),
 	/** In bytes, from the top of the file. */
 	span: z.tuple([z.number(), z.number()]),
+	/** Of the function around it, in bytes. None outside every function. */
+	function_span: z.tuple([z.number(), z.number()]).nullish(),
 	change: z.object({ to: z.string() }),
 	covering_tests: z.array(z.string()).default([]),
 })
@@ -27,8 +29,6 @@ const reportSchema = z.object({
 	/** Tests that failed before anything was changed. fallow goes on without them. */
 	baseline_failures: z.array(z.object({ file: z.string(), test_id: z.string(), message: z.string() })).default([]),
 	errors: z.array(z.object({ message: z.string() })).default([]),
-	/** The part of the mutants that a test runs, from 0 to 1. None when nothing could be measured. */
-	summary: z.object({ coverage: z.number().nullish() }),
 	gate_outcomes: z.object({
 		'mutation-min-score': z.object({
 			status: z.string(),

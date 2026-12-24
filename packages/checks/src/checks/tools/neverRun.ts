@@ -19,29 +19,38 @@ const fallowSchema = z.object({
 })
 
 /**
- * Changed code of which no test runs a line. fallow's score is about the code that tests do run, so without any it has
- * none, and its gate is skipped as if there were nothing to measure.
+ * Changed code in a function of which no test runs any changed line. fallow leaves it out of the score, which is about what
+ * the tests do run, so a new function without a test would pass beside a tested one. A function that a test runs in part is
+ * left to the score.
  */
-export function neverRun(project: Project, { summary }: MutationReport, unnoticed: readonly Mutant[]): Finding[] {
-	if (summary.coverage !== 0) {
-		return []
-	}
+export function neverRun(project: Project, { mutants }: MutationReport, unnoticed: readonly Mutant[]): Mutant[] {
+	const run = new Set(mutants.filter(({ status }) => !NOT_RUN.has(status)).map(functionOf))
 	const excused = withoutTests(project.root)
-	const missed = unnoticed.filter(
-		({ file }) => !isForTests(file) && !excused.some(glob => path.matchesGlob(file, glob)),
+	return unnoticed.filter(
+		mutant =>
+			mutant.status === 'no_coverage' &&
+			!run.has(functionOf(mutant)) &&
+			!isForTests(mutant.file) &&
+			!excused.some(glob => path.matchesGlob(mutant.file, glob)),
 	)
-	if (missed.length === 0) {
-		return []
+}
+
+export function describeNeverRun(root: string, missed: readonly Mutant[]): Finding {
+	return {
+		rule: 'mutation/never-run',
+		file: '.',
+		line: 1,
+		message: ['No test runs this changed code:', ...listMutants(root, missed)].join('\n'),
+		fix: UNTESTED_FIX,
 	}
-	return [
-		{
-			rule: 'mutation/never-run',
-			file: '.',
-			line: 1,
-			message: ['No test runs any of the changed code:', ...listMutants(project.root, missed)].join('\n'),
-			fix: UNTESTED_FIX,
-		},
-	]
+}
+
+/** Every other status means that a test runs the code. fallow prunes what it never tries, such as dead code. */
+const NOT_RUN = new Set(['no_coverage', 'pruned'])
+
+/** Two functions can have the same name, so by its place. Code outside every function counts as one for each file. */
+function functionOf({ file, function_span: span }: Mutant): string {
+	return `${file}:${span?.join('-') ?? ''}`
 }
 
 /** Files that need no test, such as the one that starts the server: .fallowrc.json turns their coverage gaps off. */

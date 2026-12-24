@@ -128,6 +128,9 @@ it('keeps one library of a monorepo current, and wants its changed code to be ru
 
 	writeFileSync(path.join(library, 'src/clamp.ts'), CLAMP_WITH_LIMITS)
 	expect(failures(library, 'full')).toEqual(['mutation/never-run .'])
+	// Also beside a change that the tests do run.
+	writeFileSync(path.join(library, 'src/clamp.ts'), CLAMP_WITH_LIMITS.replace(SHORT_CLAMP, LONG_CLAMP))
+	expect(failures(library, 'full')).toEqual(['mutation/never-run .'])
 	const test = path.join(library, 'src/__tests__/clamp.test.ts')
 	writeFileSync(test, `${readFileSync(test, 'utf8')}${LIMITS_TEST}`)
 	expect(failures(library, 'full')).toEqual([])
@@ -142,6 +145,12 @@ export function clamp(value: number, min: number, max: number): number {
 clamp.between = (value: number, one: number, other: number): number =>
 	one > other ? clamp(value, other, one) : clamp(value, one, other)
 `
+
+const SHORT_CLAMP = 'return Math.min(Math.max(value, min), max)'
+const LONG_CLAMP = `if (value < min) {
+		return min
+	}
+	return value > max ? max : value`
 
 const LIMITS_TEST = `
 it.each([
