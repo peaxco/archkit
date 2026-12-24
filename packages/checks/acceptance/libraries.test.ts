@@ -3,7 +3,7 @@ import path from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
 
-import { AUTHOR, addLibrary, failures, generate, removeGenerated, run } from './support/generate.ts'
+import { AUTHOR, addLibrary, exampleProject, failures, generate, removeGenerated, run } from './support/generate.ts'
 
 afterEach(removeGenerated)
 
@@ -65,6 +65,19 @@ it('scores a complex function by what the unit tests really ran of it', () => {
 	expect(failures(library, 'full')).toEqual([])
 	writeFileSync(test, priceOfTest(PRICES.slice(0, 1)))
 	expect(failures(library, 'full')).toContain('coverage/crap src/priceOf.ts')
+})
+
+it('measures a change that only property tests run', () => {
+	const library = path.join(exampleProject('library'), 'packages/pricing/src')
+	for (const test of [
+		'__tests__/index.test.ts',
+		'money/__tests__/formatPrice.test.ts',
+		'domains/tax/actions/__tests__/addTax.test.ts',
+	]) {
+		rmSync(path.join(library, test))
+	}
+	// formatPrice() has no test left. fallow only gets to say so when it finds the property test again.
+	expect(failures(path.dirname(library), 'full')).toContain('mutation/never-run .')
 })
 
 /** So complex that fallow's guess fails it even when it is tested well. */

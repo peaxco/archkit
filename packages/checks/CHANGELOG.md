@@ -36,6 +36,9 @@ is nothing new for `sync` to write.
   Node writes down what they ran, and Node has no source maps for code that Vite compiled. archkit now measures inside
   vitest's workers, still without a coverage package. A function that the tests run well passes, and one that they barely run
   fails. Code that no unit test loads counts as not run. When nothing was measured, `coverage/failed` says so.
+- `mutation/failed` with "executes no tests in a mutant run", by chance or whenever only property tests run the change.
+  `@fast-check/vitest` puts a new random seed in each test's name, so fallow didn't find the test again. While archkit breaks
+  code, property tests now have one fixed seed, unless the project sets its own. The `tests` check keeps the random ones.
 - `mutation/failed` on a change to only a workspace's `package.json`, or another file that the root of the monorepo has too.
 - `archkit sync` keeps the order of the fields in `package.json`, and the `lib` of a library's `tsconfig.json` when `setup`
   accepts it.

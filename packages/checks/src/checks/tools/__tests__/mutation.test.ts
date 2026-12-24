@@ -186,6 +186,9 @@ it('breaks code around a database only in a backend, and keeps its tests off the
 	}
 	expect(messageFor(BACKEND)).toMatch(/--allow-side-effects.*--import=file:.*configs\/offline\.mjs/)
 	expect(messageFor(FRONTEND)).not.toMatch(/side-effects|offline/)
+	expect([BACKEND, FRONTEND].map(messageFor)).toEqual(
+		Array.from({ length: 2 }, () => expect.stringMatching(/--import=file:.*configs\/propertySeed\.mjs/)),
+	)
 })
 
 it('skips what it has nothing to say about', () => {
