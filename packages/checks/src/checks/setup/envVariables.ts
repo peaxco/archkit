@@ -1,5 +1,5 @@
-import { isIdentifier, isVariableDeclaration } from 'typescript/unstable/ast/is'
-import { TypeFlags } from 'typescript/unstable/sync'
+import { isIdentifier, isVariableDeclaration } from 'typescript/ast/is'
+import { TypeFlags } from 'typescript/sync'
 
 import { memberType, withTypes } from '../../lib/types.ts'
 import type { Checker, Type } from '../../lib/types.ts'

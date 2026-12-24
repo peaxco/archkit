@@ -1,4 +1,4 @@
-import { SyntaxKind } from 'typescript/unstable/ast'
+import { SyntaxKind } from 'typescript/ast'
 import {
 	isArrowFunction,
 	isBinaryExpression,
@@ -12,9 +12,9 @@ import {
 	isPrefixUnaryExpression,
 	isPropertyAccessExpression,
 	isReturnStatement,
-} from 'typescript/unstable/ast/is'
-import { SignatureKind, TypeFlags } from 'typescript/unstable/sync'
-import type { BinaryExpression, CallExpression, NewExpression } from 'typescript/unstable/ast'
+} from 'typescript/ast/is'
+import { SignatureKind, TypeFlags } from 'typescript/sync'
+import type { BinaryExpression, CallExpression, NewExpression } from 'typescript/ast'
 
 import type { Node, Type, TypedFile } from '../../lib/types.ts'
 

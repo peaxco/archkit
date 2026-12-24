@@ -2,7 +2,7 @@
 
 ## Decision
 
-Projects use TypeScript 7, the native compiler. archkit's type rules ask it through `typescript/unstable/sync`, and
+Projects use TypeScript 7, the native compiler. archkit's type rules ask it through `typescript/sync`, and
 `package.json` names one exact version.
 
 ## Why
@@ -14,5 +14,6 @@ Projects use TypeScript 7, the native compiler. archkit's type rules ask it thro
 
 ## Cost
 
-- The API is called unstable: an upgrade can break archkit's type rules, so the version is pinned and raised on purpose.
+- The API still changes between minor versions: 7.1 renamed its paths and replaced the call that opens a project. An
+  upgrade can break archkit's type rules, so the version is pinned and raised on purpose.
 - Older Yarn, such as the one Corepack runs outside a project, can't install it. That is why projects start with `npx`.
