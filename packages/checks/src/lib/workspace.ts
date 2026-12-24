@@ -9,6 +9,7 @@ import { partsOf } from './sharedConfigs.ts'
 import type { Project } from './project.ts'
 import type { Part } from './sharedConfigs.ts'
 
+const nameSchema = z.looseObject({ name: z.string() })
 const manifestSchema = z.looseObject({
 	workspaces: z
 		.union([z.array(z.string()), z.looseObject({ packages: z.array(z.string()) }).transform(one => one.packages)])
@@ -55,24 +56,48 @@ export function repoParts(project: Project): Part[] {
 	return [...new Set(configs.flatMap(config => partsOf(config)))]
 }
 
+type Patterns = { readonly included: readonly string[]; readonly excluded: readonly string[] }
+
+/** "workspaces" in package.json. Yarn leaves out what a pattern with "!" in front names. */
+function workspacePatterns(root: string): Patterns {
+	const manifest = path.join(root, 'package.json')
+	// A package.json that can't be read is reported by setup. Here it only means that no workspace can be found.
+	const text = existsSync(manifest) ? readFileSync(manifest, 'utf8') : ''
+	const parsed = manifestSchema.safeParse(parseJson(text))
+	const patterns = (parsed.data?.workspaces ?? []).map(pattern => pattern.replace(/\/$/, ''))
+	return {
+		included: patterns.filter(pattern => !pattern.startsWith('!')),
+		excluded: patterns.filter(pattern => pattern.startsWith('!')).map(pattern => pattern.slice(1)),
+	}
+}
+
+/** Whether Yarn takes this folder for a workspace, also before it is there. */
+export function isInWorkspaces(root: string, folder: string): boolean {
+	const { included, excluded } = workspacePatterns(root)
+	const matches = (pattern: string) => path.matchesGlob(folder, pattern)
+	return included.some(matches) && !excluded.some(matches)
+}
+
 /** Every workspace of a monorepo, whether archkit checks it or not, relative to its root. */
 export function workspaceFolders(root: string): string[] {
-	const manifest = path.join(root, 'package.json')
-	if (!existsSync(manifest)) {
-		return []
-	}
-	// A package.json that can't be read is reported by setup. Here it only means that no workspace can be found.
-	const parsed = manifestSchema.safeParse(parseJson(readFileSync(manifest, 'utf8')))
-	const patterns = (parsed.data?.workspaces ?? []).map(pattern => pattern.replace(/\/$/, ''))
-	// Yarn leaves out what a pattern with "!" in front names.
-	const left = patterns.filter(pattern => pattern.startsWith('!')).map(pattern => pattern.slice(1))
+	const { included, excluded } = workspacePatterns(root)
 	return globSync(
-		patterns.filter(pattern => !pattern.startsWith('!')).map(pattern => `${pattern}/package.json`),
+		included.map(pattern => `${pattern}/package.json`),
 		{ cwd: root, exclude: ['**/node_modules'] },
 	)
 		.map(file => path.dirname(file).replaceAll(path.sep, '/'))
-		.filter(folder => !left.some(pattern => path.matchesGlob(folder, pattern)))
+		.filter(folder => !excluded.some(pattern => path.matchesGlob(folder, pattern)))
 		.sort()
+}
+
+/** The scope that the packages of this monorepo have in their names, as in @demo/contracts, or null without one. */
+export function scopeOf(root: string): string | null {
+	const scopes = workspaceFolders(root).flatMap(folder => {
+		const manifest = nameSchema.safeParse(parseJson(readFileSync(path.join(root, folder, 'package.json'), 'utf8')))
+		return /^@([^/]+)\//.exec(manifest.data?.name ?? '')?.[1] ?? []
+	})
+	const counts = [...Map.groupBy(scopes, scope => scope)].sort(([, a], [, b]) => b.length - a.length)
+	return counts[0]?.[0] ?? null
 }
 
 /** Folders that Yarn installs, but that no check looks at. */

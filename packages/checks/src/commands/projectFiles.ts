@@ -1,0 +1,253 @@
+import path from 'node:path'
+
+import { readOwnJson } from '../lib/ownFiles.ts'
+import { jsonObject, LIBRARY_DOMAINS, partsOf, toJsonText } from '../lib/sharedConfigs.ts'
+import { notReachable } from '../utils/notReachable.ts'
+import type { Place } from '../lib/config.ts'
+import type { Part } from '../lib/sharedConfigs.ts'
+
+import { inlineConfigs } from './inlineConfigs.ts'
+import { ownVersion, planFiles } from './templates.ts'
+import type { FilePlan } from './templates.ts'
+
+export const RUNTIMES = ['node', 'cloudflare', 'vercel'] as const
+
+type Runtime = (typeof RUNTIMES)[number]
+
+export type Backend = { readonly runtime: Runtime; readonly database: boolean }
+
+/** domains: whether it has a src/domains, whose domains fallow has to keep apart. */
+export type Library = { readonly runsIn: Place; readonly domains: 'some' | 'none' }
+
+/** What init writes: one app or library, or a monorepo with contracts and one or both apps. */
+export type Layout =
+	| { readonly kind: 'backend'; readonly backend: Backend }
+	| { readonly kind: 'frontend' }
+	| { readonly kind: 'library'; readonly library: Library }
+	| {
+			readonly kind: 'monorepo'
+			readonly backend: Backend | null
+			readonly frontend: boolean
+			/** Those that are there already, by folder. init adds them one at a time. */
+			readonly libraries: ReadonlyMap<string, Library>
+	  }
+
+/** Every file init writes for this layout, with archkit's configs written out. sync compares a project with it. */
+export function expectedFiles(layout: Layout, name: string): FilePlan {
+	return withLibraryDomains(
+		layout,
+		inlineConfigs(planProject(layout, name), folder => partsIn(layout, folder)),
+	)
+}
+
+/** The files of a library that is added to a monorepo. */
+export function libraryFiles(library: Library, scope: string, folder: string): FilePlan {
+	return inlineConfigs(planLibrary(library, scope, folder))
+}
+
+/** Only a library may do without domains, so only a library's config depends on whether it has some. */
+function withLibraryDomains(layout: Layout, plan: FilePlan): FilePlan {
+	const domains = jsonObject.parse(readOwnJson(LIBRARY_DOMAINS))
+	return new Map(
+		[...plan].map(([file, text]) => {
+			const isGuarded =
+				path.posix.basename(file) === '.fallowrc.json' &&
+				librariesOf(layout).get(path.posix.dirname(file))?.domains === 'some'
+			return [file, isGuarded ? toJsonText({ ...jsonObject.parse(JSON.parse(text)), ...domains }) : text]
+		}),
+	)
+}
+
+function librariesOf(layout: Layout): ReadonlyMap<string, Library> {
+	switch (layout.kind) {
+		case 'library':
+			return new Map([['.', layout.library]])
+		case 'monorepo':
+			return layout.libraries
+		case 'backend':
+		case 'frontend':
+			return new Map()
+		default:
+			return notReachable(layout)
+	}
+}
+
+/** The parts of archkit's configs that a folder's configs get: its own app's, or every app's at the repository root. */
+function partsIn(layout: Layout, folder: string): Part[] {
+	const { backend, frontend } = appParts(layout)
+	const byFolder: Readonly<Record<string, Part[]>> = {
+		'.': [...backend, ...frontend],
+		'apps/api': backend,
+		'apps/web': frontend,
+	}
+	return byFolder[folder] ?? []
+}
+
+type AppParts = { readonly backend: Part[]; readonly frontend: Part[] }
+
+function appParts(layout: Layout): AppParts {
+	const backend = (chosen: Backend | null) =>
+		chosen === null ? [] : partsOf({ kind: 'backend', database: chosen.database })
+	switch (layout.kind) {
+		case 'backend':
+			return { backend: backend(layout.backend), frontend: [] }
+		case 'frontend':
+			return { backend: [], frontend: partsOf({ kind: 'frontend' }) }
+		case 'library':
+			return { backend: [], frontend: [] }
+		case 'monorepo':
+			return { backend: backend(layout.backend), frontend: layout.frontend ? partsOf({ kind: 'frontend' }) : [] }
+		default:
+			return notReachable(layout)
+	}
+}
+
+const EDITOR = (language: string) => `\t"[${language}]": {\n\t\t"editor.defaultFormatter": "biomejs.biome"\n\t},\n`
+
+/** In a monorepo Playwright is at the top, and "yarn playwright" works only inside the app that asks for it. */
+const BROWSER_STEP = `            - name: Install Chrome for end-to-end tests
+              run: node node_modules/playwright/cli.js install --with-deps chromium
+`
+
+/** Where the repository's own files name an app: a runtime's local files, a frontend's browser tests and file types. */
+const APP_LINES: Readonly<Record<LineKey, string>> = {
+	ignores: '# {{appIgnores}}\n',
+	browserStep: '            # {{browserStep}}\n',
+	reactEditors: '\t// {{reactEditors}}\n',
+	cssEditor: '\t// {{cssEditor}}\n',
+	extensions: '{{lintedExtensions}}',
+}
+const LINE_KEYS = ['ignores', 'browserStep', 'reactEditors', 'cssEditor', 'extensions'] as const
+type LineKey = (typeof LINE_KEYS)[number]
+
+type RepoApp = Runtime | 'frontend'
+
+const LINES_OF: Readonly<Record<RepoApp, Partial<Record<LineKey, string>>>> = {
+	node: {},
+	cloudflare: { ignores: '.wrangler/\n.dev.vars*\n', extensions: ',jsonc' },
+	vercel: { ignores: '.vercel/\n' },
+	frontend: {
+		ignores: 'test-results/\nplaywright-report/\n',
+		browserStep: BROWSER_STEP,
+		reactEditors: EDITOR('typescriptreact') + EDITOR('javascriptreact'),
+		cssEditor: EDITOR('css'),
+		extensions: ',tsx,css',
+	},
+}
+
+function repoApps(layout: Layout): RepoApp[] {
+	switch (layout.kind) {
+		case 'backend':
+			return [layout.backend.runtime]
+		case 'frontend':
+			return ['frontend']
+		case 'library':
+			return []
+		case 'monorepo':
+			return [
+				...(layout.backend === null ? [] : [layout.backend.runtime]),
+				...(layout.frontend ? ['frontend' as const] : []),
+			]
+		default:
+			return notReachable(layout)
+	}
+}
+
+/** What the repository's own files say, from the apps it has. */
+function repoFiles(layout: Layout): Readonly<Record<string, string>> {
+	const apps = repoApps(layout)
+	return {
+		'# {{drizzle}}\n': appParts(layout).backend.includes('database') ? 'drizzle\n' : '',
+		...Object.fromEntries(
+			LINE_KEYS.map(key => [APP_LINES[key], apps.map(app => LINES_OF[app][key] ?? '').join('')]),
+		),
+	}
+}
+
+function planProject(layout: Layout, name: string): FilePlan {
+	const replacements = {
+		'{{name}}': name,
+		...repoFiles(layout),
+		// The formatter would put spaces into braces inside JSX.
+		__name__: name,
+		'{{archkit}}': ownVersion(),
+		'{{modules}}': './node_modules',
+	}
+	switch (layout.kind) {
+		case 'backend':
+			return planFiles(['repo', ...backendTemplates(layout.backend)], {
+				...replacements,
+				...filled(layout.backend),
+			})
+		case 'frontend':
+			return planFiles(['repo', 'frontend'], replacements)
+		case 'library':
+			return planFiles(['repo', ...libraryTemplates(layout.library)], {
+				...replacements,
+				'{{runsIn}}': layout.library.runsIn,
+			})
+		case 'monorepo': {
+			const hoisted = { ...replacements, '{{modules}}': '../../node_modules' }
+			const app = (
+				folder: string,
+				templates: readonly string[],
+				extra: Readonly<Record<string, string>> = {},
+			) => {
+				const workspace = `@${name}/${path.basename(folder)}`
+				return planFiles(
+					['workspace', ...templates],
+					{ ...hoisted, ...extra, '{{workspace}}': workspace },
+					folder,
+				)
+			}
+			const { backend, frontend } = layout
+			const api =
+				backend === null
+					? []
+					: app('apps/api', [...backendTemplates(backend), 'monorepo-backend'], filled(backend))
+			return new Map([
+				...planFiles(['repo', 'monorepo'], replacements),
+				...planFiles(['contracts'], hoisted, 'packages/contracts'),
+				...api,
+				...(frontend ? app('apps/web', ['frontend', 'monorepo-frontend']) : []),
+				...[...layout.libraries].flatMap(([folder, library]) => [...planLibrary(library, name, folder)]),
+			])
+		}
+		default:
+			return notReachable(layout)
+	}
+}
+
+/** A library as one package of a monorepo, with archkit's configs still named and not written out. */
+function planLibrary(library: Library, scope: string, folder: string): FilePlan {
+	return planFiles(
+		['workspace', ...libraryTemplates(library)],
+		{
+			'{{workspace}}': `@${scope}/${path.posix.basename(folder)}`,
+			'{{runsIn}}': library.runsIn,
+			'{{modules}}': `${path.posix.relative(folder, '.')}/node_modules`,
+		},
+		folder,
+	)
+}
+
+function libraryTemplates({ runsIn }: Library): string[] {
+	return ['library', ...(runsIn === 'browser' ? ['library-browser'] : [])]
+}
+
+/** Runtimes that connect to the database their own way: Cloudflare for each request, Vercel with a pool it closes. */
+const OWN_CONNECTION: ReadonlySet<Runtime> = new Set(['cloudflare', 'vercel'])
+
+function backendTemplates({ runtime, database }: Backend): string[] {
+	const connection = OWN_CONNECTION.has(runtime) ? [`backend-${runtime}-database`] : []
+	return ['backend', `backend-${runtime}`, ...(database ? ['backend-database', ...connection] : [])]
+}
+
+/** What differs between backends inside shared files: the runtime's name, and the lines of the database. */
+function filled({ runtime, database }: Backend): Readonly<Record<string, string>> {
+	return {
+		'{{runtime}}': runtime,
+		'\t// {{databaseUrl}}\n': database ? '\tDATABASE_URL: z.url(),\n' : '',
+		'# {{databaseUrl}}\n': database ? 'DATABASE_URL=postgres://postgres:postgres@localhost:5432/app\n' : '',
+	}
+}

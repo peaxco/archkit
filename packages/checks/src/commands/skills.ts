@@ -33,7 +33,10 @@ export function copySkills(root: string, { check }: { readonly check: boolean })
 	}
 	const skills = skillsFor(root)
 	if (skills.length === 0) {
-		return { status: 'refused', reason: 'This project has no backend or frontend, so no skill is about it.' }
+		return {
+			status: 'refused',
+			reason: 'This project has no backend, frontend or library, so no skill is about it.',
+		}
 	}
 	const wanted = plan(skills)
 	const present = new Map(presentCopies(root).map(file => [file, readFileSync(path.join(root, file), 'utf8')]))
@@ -54,7 +57,7 @@ export function copySkills(root: string, { check }: { readonly check: boolean })
 	return { status: 'copied', skills, changed }
 }
 
-/** The architecture skill of each app, and the reviewers. */
+/** The architecture skill of each app, and the reviewers. A library has rules, but no architecture of its own. */
 function skillsFor(root: string): string[] {
 	const project = loadProject(root)
 	const kinds =
@@ -64,7 +67,7 @@ function skillsFor(root: string): string[] {
 	const architecture = Object.entries(BY_KIND)
 		.filter(([kind]) => kinds.some(one => one === kind))
 		.map(([, skill]) => skill)
-	return architecture.length === 0 ? [] : [...architecture, ...EVERY_PROJECT]
+	return architecture.length === 0 && !kinds.includes('library') ? [] : [...architecture, ...EVERY_PROJECT]
 }
 
 /** Each file of the copies, relative to the project, with its links rewritten. */

@@ -5,8 +5,6 @@ import path from 'node:path'
 
 import { z } from 'zod'
 
-import { toJsonText } from '../../src/lib/sharedConfigs.ts'
-
 const PACKAGE = path.resolve(import.meta.dirname, '../..')
 const EXAMPLES = path.resolve(PACKAGE, '../../examples')
 const DOMAINS = path.resolve(import.meta.dirname, '../domains')
@@ -69,27 +67,34 @@ export function exampleProject(kind: ExampleKind): string {
 	return root
 }
 
-const manifestSchema = z.looseObject({ name: z.string(), dependencies: z.unknown() })
+const manifestSchema = z.looseObject({ devDependencies: z.record(z.string(), z.string()) })
 
-/** The library is a package beside two apps and their contracts, whose configs it shares. */
+/** Added to a monorepo as its README says, beside two apps and their contracts. */
 function libraryProject(): string {
 	const root = generate('--monorepo --backend --frontend')
-	const contracts = path.join(root, 'packages/contracts')
-	const library = path.join(root, 'packages/pricing')
+	const library = addLibrary(root, 'pricing')
+	rmSync(path.join(library, 'src'), { recursive: true })
 	cpSync(path.join(EXAMPLES, 'library'), library, { recursive: true })
-	for (const file of ['tsconfig.json', 'vitest.config.ts']) {
-		cpSync(path.join(contracts, file), path.join(library, file))
-	}
-	const read = (file: string): unknown => JSON.parse(readFileSync(file, 'utf8'))
-	const { dependencies: _zod, ...manifest } = manifestSchema.parse(read(path.join(contracts, 'package.json')))
-	const { entry: _entry, ...fallow } = z.looseObject({}).parse(read(path.join(contracts, '.fallowrc.json')))
-	const domains = z.looseObject({}).parse(read(path.join(PACKAGE, 'configs/fallow.library-domains.json')))
-	const write = (file: string, value: object) => writeFileSync(path.join(library, file), toJsonText(value))
-	write('package.json', { ...manifest, name: '@demo/pricing', exports: { '.': './src/index.ts' } })
-	write('.fallowrc.json', { ...fallow, ...domains })
+	// Its property tests need a package that a new library doesn't have. The contracts have the version for it.
+	const file = path.join(library, 'package.json')
+	const manifest = manifestSchema.parse(JSON.parse(readFileSync(file, 'utf8')))
+	const tested = manifestSchema.parse(
+		JSON.parse(readFileSync(path.join(root, 'packages/contracts/package.json'), 'utf8')),
+	)
+	const propertyTests = { '@fast-check/vitest': tested.devDependencies['@fast-check/vitest'] ?? '' }
+	manifest.devDependencies = { ...propertyTests, ...manifest.devDependencies }
+	writeFileSync(file, `${JSON.stringify(manifest, null, '\t')}\n`)
 	run(root, 'yarn', ['install'])
+	run(root, 'yarn', ['archkit', 'sync'])
 	commit(root, 'feat(pricing): add the library')
 	return root
+}
+
+/** init --library at the root of a monorepo. */
+export function addLibrary(root: string, name: string): string {
+	run(root, 'yarn', ['archkit', 'init', '--library', '--runs-in', 'anywhere', '--name', name])
+	run(root, 'yarn', ['install'])
+	return path.join(root, 'packages', name)
 }
 
 function addExample(root: string, kind: 'backend' | 'frontend'): void {

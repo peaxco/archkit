@@ -11,8 +11,10 @@ them. `verify` can now fail on code and tests that passed before.
 ### Added
 
 - A kind for packages that others use: `{ "kind": "library", "runsIn": "anywhere" }` in `archkit.json`, or `"server"` or
-  `"browser"`. Its folders are its own; `src/domains` is optional and follows the rules of domains where it exists. `init` and
-  `sync` don't know this kind yet.
+  `"browser"`. Its folders are its own; `src/domains` is optional and follows the rules of domains where it exists.
+- `archkit init --library --runs-in anywhere|server|browser` starts one, or adds `packages/<name>` at the root of a monorepo.
+  `sync` keeps the configs of every library current, wherever it is.
+- `rules/libraries.md`: when to make a library, what is public, and where it runs.
 - For a library: `setup/package-exports` wants `exports` in `package.json`, `layers/environment` refuses every environment
   variable, `layers/server-only-module` refuses Node's modules unless it runs on a `server`, and tests outside `src/` are
   reported.
