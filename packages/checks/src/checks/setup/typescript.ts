@@ -6,6 +6,7 @@ import { parseFile } from '../../lib/ast.ts'
 import { parseJson } from '../../lib/parseJson.ts'
 import { isGenerated, sourceFiles } from '../../lib/project.ts'
 import { run } from '../../lib/run.ts'
+import type { Config } from '../../lib/config.ts'
 import type { Finding } from '../../lib/findings.ts'
 import type { Project } from '../../lib/project.ts'
 
@@ -56,6 +57,7 @@ export function checkTypescript(project: Project): Finding[] {
 	const sources = [...sourceFiles(project), ...scriptFiles(project)]
 	return [
 		...checkOptions(parsed.data),
+		...checkPlace(parsed.data, project.config),
 		...checkCoverage(parsed.data, sources),
 		...sources.flatMap(file => checkSuppressions(parseFile(root, file))),
 	]
@@ -75,6 +77,23 @@ function checkOptions({ compilerOptions }: ShownConfig): Finding[] {
 		return off
 	}
 	return [...off, finding(CONFIG, '"noCheck" switches the type check off.', 'Remove it.')]
+}
+
+/** With the DOM's types, code that needs a browser compiles in a library that also runs without one. */
+function checkPlace({ compilerOptions }: ShownConfig, config: Config): Finding[] {
+	const lib = z.array(z.string()).safeParse(compilerOptions['lib'])
+	// Without "lib", TypeScript adds the DOM itself.
+	const hasDom = !lib.success || lib.data.some(name => /^dom(?:\.|$)/i.test(name))
+	if (config.kind !== 'library' || config.runsIn === 'browser' || !hasDom) {
+		return []
+	}
+	return [
+		finding(
+			CONFIG,
+			`It has the types of the DOM, and this library says that it runs ${config.runsIn === 'server' ? 'on a server' : 'anywhere'}.`,
+			'Set "lib" to ["ES2024"]. Or set "runsIn": "browser" in archkit.json.',
+		),
+	]
 }
 
 /** A file that no include pattern matches is only checked when another one happens to import it. */

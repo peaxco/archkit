@@ -1,0 +1,18 @@
+{
+	"boundaries": {
+		"zones": [
+			{
+				"name": "domains",
+				"patterns": ["src/domains/**"],
+				"autoDiscover": ["src/domains"],
+				"publicFiles": ["index.ts", "actions/index.ts", "schemas/index.ts"]
+			},
+			{ "name": "entry", "patterns": ["src/*.ts"] },
+			{ "name": "testing", "patterns": ["src/testing/**"] },
+			{ "name": "tests", "patterns": ["src/__tests__/**"] },
+			{ "name": "shared", "patterns": ["src/*/**"] }
+		],
+		"rules": [{ "from": "domains", "allow": ["shared", "testing"] }, { "from": "shared", "allow": ["testing"] }],
+		"coverage": { "requireAllFiles": true, "allowUnmatched": ["*.config.*", "scripts/**"] }
+	}
+}

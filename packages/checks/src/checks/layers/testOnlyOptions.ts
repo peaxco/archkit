@@ -20,13 +20,26 @@ type Passed = { readonly names: ReadonlySet<string>; readonly sureness: 'all' | 
 
 /**
  * Optional fields that only tests pass, such as a fake fetch. The app then never runs what the tests do. A function is
- * only judged when every use of it in the app is a call that says what it passes.
+ * only judged when every use of it in the app is a call that says what it passes. One that a published file exports is not
+ * judged: nobody here knows what other packages pass.
  */
-export function checkTestOnlyOptions(root: string, files: readonly string[]): Finding[] {
+export function checkTestOnlyOptions(
+	root: string,
+	files: readonly string[],
+	published: ReadonlySet<string> = new Set(),
+): Finding[] {
 	const parsed = files.filter(file => /\.[cm]?[jt]sx?$/.test(file)).map(file => parseFile(root, file))
 	const app = parsed.filter(({ file }) => !isForTests(file))
 	const tests = parsed.filter(({ file }) => isForTests(file))
-	const takers = app.filter(({ file }) => file.startsWith('src/')).flatMap(takersIn)
+	const known = new Set(
+		app
+			.filter(({ file }) => published.has(file))
+			.flatMap(({ exports }) => exports.flatMap(({ name, local }) => [name, local])),
+	)
+	const takers = app
+		.filter(({ file }) => file.startsWith('src/'))
+		.flatMap(takersIn)
+		.filter(({ name }) => !known.has(name))
 	return takers
 		.filter(one => takers.every(other => other.name !== one.name || other.file === one.file))
 		.flatMap(taker => {

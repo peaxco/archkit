@@ -1,4 +1,5 @@
 import { skipped, toResult } from '../../lib/findings.ts'
+import { locate } from '../../lib/location.ts'
 import { isForTests, isGenerated, isTestFile, sourceFiles } from '../../lib/project.ts'
 import type { CheckResult, Finding } from '../../lib/findings.ts'
 import type { Project } from '../../lib/project.ts'
@@ -7,7 +8,7 @@ import { checkCopiedSchemas } from './copiedSchemas.ts'
 import { checkDomains } from './domainRules.ts'
 import { checkEmptyTests } from './emptyTests.ts'
 import { checkErrorCodes } from './errorCodes.ts'
-import { checkExports } from './exportRules.ts'
+import { checkExports, checkLibraryExports } from './exportRules.ts'
 import { checkFolderIndexes } from './folderIndexes.ts'
 import { foldersFor } from './folders.ts'
 import { checkHiddenCode } from './hiddenCode.ts'
@@ -16,7 +17,7 @@ import { checkRepeatedTexts } from './repeatedTexts.ts'
 import { sharedRouteFiles } from './sharedRouteFiles.ts'
 import { checkSmallFiles } from './smallFiles.ts'
 import { checkSplitTests } from './splitTests.ts'
-import { checkTests } from './testRules.ts'
+import { checkTests, checkTestsOutsideSource } from './testRules.ts'
 
 const CHECK = 'structure'
 
@@ -25,16 +26,19 @@ export function structure(project: Project): CheckResult {
 	if (kind === 'monorepo') {
 		return skipped(CHECK, 'notApplicable', 'Checked in each workspace')
 	}
-	const folders = foldersFor(kind)
 	const files = project.files.filter(file => file.startsWith('src/') && !isGenerated(project.config, file))
 	const sources = sourceFiles(project)
 	const production = sources.filter(file => !isTestFile(file))
 	const app = sources.filter(file => !isForTests(file))
+	const folders = foldersFor(kind)
+	const isLibrary = kind === 'library'
 	const copiedSchemas = checkCopiedSchemas(project.root, files)
 	return toResult(CHECK, [
 		...checkDomains(files, folders, sharedRouteFiles(project.root, files)),
-		...checkFolderIndexes(files),
+		// Outside its domains, a library's folders are its own.
+		...checkFolderIndexes(isLibrary ? files.filter(file => locate(file).kind !== 'outside') : files),
 		...checkSmallFiles(project.root, files),
+		...(isLibrary ? checkTestsOutsideSource(project.files) : []),
 		...copiedSchemas,
 		// A copied schema is already reported, also when the copy differs.
 		...checkRepeatedCode(project.root, app).filter(
@@ -48,7 +52,7 @@ export function structure(project: Project): CheckResult {
 		...checkEmptyTests(project.root, sources.filter(isForTests)),
 		...checkLetterCase(project.files),
 		...checkHiddenCode(project),
-		...checkExports(project.root, production),
+		...(isLibrary ? checkLibraryExports(project.root, production) : checkExports(project.root, production)),
 		...(kind === 'backend' ? checkErrorCodes(project.root, production) : []),
 	])
 }

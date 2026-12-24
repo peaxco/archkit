@@ -39,7 +39,7 @@ it.each<[string, readonly (readonly [string, DomainKind])[]]>([
 	expect(failures(root, 'full')).toEqual([])
 })
 
-it.each(['backend', 'frontend'] as const)('the %s example passes everything', kind => {
+it.each(['backend', 'frontend', 'library'] as const)('the %s example passes everything', kind => {
 	expect(failures(exampleProject(kind), 'full')).toEqual([])
 })
 

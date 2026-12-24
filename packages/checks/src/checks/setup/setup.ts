@@ -18,8 +18,9 @@ import type { Project } from '../../lib/project.ts'
 import { checkBiomeConfig, checkSingleBiomeConfig } from './biomeConfig.ts'
 import { CODE_OWNERS, checkCodeOwners } from './codeOwners.ts'
 import { checkEnvironmentExample } from './environment.ts'
-import { checkFallowConfig } from './fallowConfig.ts'
+import { checkFallowConfig, checkLibraryDomains } from './fallowConfig.ts'
 import { checkLiveTests } from './liveTests.ts'
+import { checkPackageExports } from './packageExports.ts'
 import { checkTypescript } from './typescript.ts'
 
 const MINIMUM_NODE = 24
@@ -46,8 +47,11 @@ export function setup(project: Project): CheckResult {
 	if (config.kind === 'backend' || config.kind === 'frontend') {
 		findings.push(...checkEnvironmentExample(root))
 	}
-	if (config.kind === 'frontend') {
+	if (config.kind === 'frontend' || config.kind === 'library') {
 		findings.push(...checkPlaywright(root))
+	}
+	if (config.kind === 'library') {
+		findings.push(...checkPackageExports(project, readJson(root, 'package.json')))
 	}
 	return toResult('setup', findings)
 }
@@ -258,7 +262,12 @@ function checkFallow(project: Project): Finding[] {
 			),
 		]
 	}
-	return checkFallowConfig(raw, project.config.kind, exemptPaths(project), partsOf(project.config))
+	const { config, files } = project
+	const hasDomains = config.kind === 'library' && files.some(file => file.startsWith('src/domains/'))
+	return [
+		...checkFallowConfig(raw, config.kind, exemptPaths(project), partsOf(config)),
+		...(hasDomains ? checkLibraryDomains(raw) : []),
+	]
 }
 
 function read(root: string, file: string): string {

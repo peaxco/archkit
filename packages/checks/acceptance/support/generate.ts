@@ -5,6 +5,8 @@ import path from 'node:path'
 
 import { z } from 'zod'
 
+import { toJsonText } from '../../src/lib/sharedConfigs.ts'
+
 const PACKAGE = path.resolve(import.meta.dirname, '../..')
 const EXAMPLES = path.resolve(PACKAGE, '../../examples')
 const DOMAINS = path.resolve(import.meta.dirname, '../domains')
@@ -55,10 +57,38 @@ export function removeGenerated(): void {
 	generated.clear()
 }
 
+type ExampleKind = 'backend' | 'frontend' | 'library'
+
 /** The example in examples/<kind>, copied onto the kind of project it was written for. */
-export function exampleProject(kind: 'backend' | 'frontend'): string {
+export function exampleProject(kind: ExampleKind): string {
+	if (kind === 'library') {
+		return libraryProject()
+	}
 	const root = generate(kind === 'backend' ? '--backend --database' : '--frontend')
 	addExample(root, kind)
+	return root
+}
+
+const manifestSchema = z.looseObject({ name: z.string(), dependencies: z.unknown() })
+
+/** The library is a package beside two apps and their contracts, whose configs it shares. */
+function libraryProject(): string {
+	const root = generate('--monorepo --backend --frontend')
+	const contracts = path.join(root, 'packages/contracts')
+	const library = path.join(root, 'packages/pricing')
+	cpSync(path.join(EXAMPLES, 'library'), library, { recursive: true })
+	for (const file of ['tsconfig.json', 'vitest.config.ts']) {
+		cpSync(path.join(contracts, file), path.join(library, file))
+	}
+	const read = (file: string): unknown => JSON.parse(readFileSync(file, 'utf8'))
+	const { dependencies: _zod, ...manifest } = manifestSchema.parse(read(path.join(contracts, 'package.json')))
+	const { entry: _entry, ...fallow } = z.looseObject({}).parse(read(path.join(contracts, '.fallowrc.json')))
+	const domains = z.looseObject({}).parse(read(path.join(PACKAGE, 'configs/fallow.library-domains.json')))
+	const write = (file: string, value: object) => writeFileSync(path.join(library, file), toJsonText(value))
+	write('package.json', { ...manifest, name: '@demo/pricing', exports: { '.': './src/index.ts' } })
+	write('.fallowrc.json', { ...fallow, ...domains })
+	run(root, 'yarn', ['install'])
+	commit(root, 'feat(pricing): add the library')
 	return root
 }
 

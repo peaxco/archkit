@@ -28,6 +28,13 @@ const CONTRACTS: Folders = {
 	units: '',
 }
 
+/** Outside src/domains its folders are its own, so src/schemas is fine. */
+const LIBRARY: Folders = {
+	domain: Object.keys(MATRICES.library),
+	domainOnly: [],
+	units: '',
+}
+
 export function foldersFor(kind: Exclude<ProjectKind, 'monorepo'>): Folders {
-	return { backend: BACKEND, frontend: FRONTEND, contracts: CONTRACTS }[kind]
+	return { backend: BACKEND, frontend: FRONTEND, contracts: CONTRACTS, library: LIBRARY }[kind]
 }

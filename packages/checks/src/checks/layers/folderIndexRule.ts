@@ -15,14 +15,25 @@ type Edge = { readonly file: string; readonly target: string; readonly imported:
 
 type Check = (edge: Edge) => Finding[]
 
+type Options = {
+	/** The folder of a domain whose children have tests of their own, as in structure/folders.ts. */
+	readonly units: string
+	/**
+	 * Files that package.json makes public. Such an index.ts says what other packages may use, and to export a detail there
+	 * for the code beside it would publish it, so that code doesn't go through it.
+	 */
+	readonly published: ReadonlySet<string>
+}
+
 /**
  * A folder with an index.ts is used through it, also by tests of other folders. Files of the folder, its own __tests__
  * too, import each other directly: through the index.ts they would import themselves.
- * units: the folder of a domain whose children have tests of their own, as in structure/folders.ts.
  */
-export function createFolderIndexCheck(files: readonly string[], units: string): Check {
+export function createFolderIndexCheck(files: readonly string[], { units, published }: Options): Check {
 	const indexes = new Map(
-		files.filter(file => /\/index\.tsx?$/.test(file)).map(file => [path.posix.dirname(file), file]),
+		files
+			.filter(file => /\/index\.tsx?$/.test(file) && !published.has(file))
+			.map(file => [path.posix.dirname(file), file]),
 	)
 	return edge => {
 		const index = foldersAround(edge)

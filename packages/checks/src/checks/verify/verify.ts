@@ -7,6 +7,7 @@ import { sharedWork } from '../../lib/sharedWork.ts'
 import { checkedWorkspaces } from '../../lib/workspace.ts'
 import { generated } from '../generated/generated.ts'
 import { layers } from '../layers/layers.ts'
+import { packageCycles } from '../packageCycles/packageCycles.ts'
 import { setup } from '../setup/setup.ts'
 import { structure } from '../structure/structure.ts'
 import { TOOLS } from '../tools/catalog.ts'
@@ -35,6 +36,8 @@ type Check = { readonly name: string; readonly run: (project: Project) => CheckR
 const own = (run: (project: Project) => CheckResult): Check => ({ name: run.name, run })
 
 const OWN_FAST: readonly Check[] = [own(setup), own(structure), own(layers)]
+/** What only the root of a monorepo can see. */
+const OWN_MONOREPO: readonly Check[] = [own(packageCycles)]
 const OWN_FULL: readonly Check[] = [
 	own(coverage),
 	own(unsafeMigrations),
@@ -45,12 +48,14 @@ const OWN_FULL: readonly Check[] = [
 
 /** Every check's name, for --only. */
 export const CHECK_NAMES: readonly string[] = [
-	...new Set([...OWN_FAST, ...OWN_FULL].map(check => check.name).concat(TOOLS.map(tool => tool.check))),
+	...new Set(
+		[...OWN_FAST, ...OWN_MONOREPO, ...OWN_FULL].map(check => check.name).concat(TOOLS.map(tool => tool.check)),
+	),
 ].sort()
 
 /** The checks of the fast stage, which a full run also runs first. */
 export const FAST_CHECK_NAMES: ReadonlySet<string> = new Set([
-	...OWN_FAST.map(check => check.name),
+	...[...OWN_FAST, ...OWN_MONOREPO].map(check => check.name),
 	...TOOLS.filter(tool => tool.stage === 'fast').map(tool => tool.check),
 ])
 
@@ -98,6 +103,6 @@ function checksFor(project: Project, stage: Stage): Check[] {
 		tools
 			.filter(tool => tool.stage === wanted)
 			.map(tool => ({ name: tool.check, run: (target: Project) => runTool(tool, target) }))
-	const fast = [...OWN_FAST, ...toChecks('fast')]
+	const fast = [...OWN_FAST, ...(project.config.kind === 'monorepo' ? OWN_MONOREPO : []), ...toChecks('fast')]
 	return stage === 'fast' ? fast : [...fast, ...toChecks('full'), ...OWN_FULL]
 }

@@ -1,3 +1,5 @@
+import path from 'node:path'
+
 import { parseFile, walk } from '../../lib/ast.ts'
 import type { Node } from '../../lib/ast.ts'
 import type { Finding } from '../../lib/findings.ts'
@@ -13,10 +15,12 @@ const UNIT = 'unit'
  * project in vitest.config.ts, thousands of times, so a project of its own in there isn't apart enough.
  */
 export function checkLiveTests({ root, files }: Project): Finding[] {
-	if (!files.some(file => /^src\/.*\.live\.test\.ts$/.test(file))) {
+	const live = files.filter(file => /^src\/.*\.live\.test\.tsx?$/.test(file)).map(file => path.posix.basename(file))
+	if (live.length === 0) {
 		return []
 	}
-	const leavesOut = files.includes(CONFIG) && leavesOutLiveTests(parseFile(root, CONFIG).program)
+	const globs = files.includes(CONFIG) ? liveGlobs(parseFile(root, CONFIG).program) : []
+	const leavesOut = live.every(name => globs.some(glob => path.matchesGlob(name, glob)))
 	return [
 		...(leavesOut
 			? []
@@ -24,7 +28,7 @@ export function checkLiveTests({ root, files }: Project): Finding[] {
 					finding(
 						CONFIG,
 						'The unit tests run the live tests too, which call a real service.',
-						"Add exclude: ['**/*.live.test.ts'] to the unit project.",
+						"Add exclude: ['**/*.live.test.{ts,tsx}'] to the unit project.",
 					),
 				]),
 		...(files.includes(LIVE_CONFIG)
@@ -39,18 +43,17 @@ export function checkLiveTests({ root, files }: Project): Finding[] {
 	]
 }
 
-/** Whether the project called unit has such a glob written out in its exclude. Another project's says nothing about it. */
-function leavesOutLiveTests(program: Node): boolean {
-	let isLeftOut = false
+/** The file names in such globs that the project called unit has written out in its exclude. Another project's don't count. */
+function liveGlobs(program: Node): string[] {
+	const globs: string[] = []
 	walk(program, node => {
 		if (node.type === 'ObjectExpression' && isUnit(fieldOf(node, 'name'))) {
 			const exclude = fieldOf(node, 'exclude')
-			isLeftOut ||=
-				exclude?.type === 'ArrayExpression' &&
-				exclude.elements.some(one => one !== null && (textOf(one) ?? '').includes('.live.test.'))
+			const texts = exclude?.type === 'ArrayExpression' ? exclude.elements.map(one => one && textOf(one)) : []
+			globs.push(...texts.flatMap(text => (text?.includes('.live.test.') ? [path.posix.basename(text)] : [])))
 		}
 	})
-	return isLeftOut
+	return globs
 }
 
 /** 'unit', or { label: 'unit', color: 'green' } */

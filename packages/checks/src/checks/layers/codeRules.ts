@@ -4,7 +4,7 @@ import type { Node, ParsedFile } from '../../lib/ast.ts'
 import type { ProjectKind } from '../../lib/config.ts'
 import type { Finding } from '../../lib/findings.ts'
 
-import { ENVIRONMENT } from './globalRules.ts'
+import { environmentRule } from './globalRules.ts'
 import { checkHono } from './honoRule.ts'
 import { PUBLIC_CODE } from './matrix.ts'
 
@@ -15,7 +15,7 @@ type Kind = Exclude<ProjectKind, 'monorepo'>
 
 export function checkCode(parsed: ParsedFile, kind: Kind): Finding[] {
 	const location = locate(parsed.file)
-	const findings = [...checkEnvironmentImports(parsed), ...checkComputedImports(parsed)]
+	const findings = [...checkEnvironmentImports(parsed, kind), ...checkComputedImports(parsed)]
 	if (location.kind === 'domainRoot' && location.name === 'index.ts') {
 		findings.push(...checkTypesOnly(parsed))
 	}
@@ -52,13 +52,12 @@ function checkRouteTry(parsed: ParsedFile): Finding[] {
 	}))
 }
 
-function checkEnvironmentImports({ file, imports }: ParsedFile): Finding[] {
-	if (file === ENVIRONMENT.home) {
+function checkEnvironmentImports({ file, imports }: ParsedFile, kind: Kind): Finding[] {
+	const { home, text } = environmentRule(kind)
+	if (file === home) {
 		return []
 	}
-	return imports
-		.filter(({ specifier }) => specifier === ENV_MODULE)
-		.map(({ line }) => ({ ...ENVIRONMENT.text, file, line }))
+	return imports.filter(({ specifier }) => specifier === ENV_MODULE).map(({ line }) => ({ ...text, file, line }))
 }
 
 /** Every import must be one the layer rules can read, or one domain could reach into another unseen. */
@@ -80,7 +79,7 @@ function checkTypesOnly(parsed: ParsedFile): Finding[] {
 			file: parsed.file,
 			line: parsed.lineAt(node.start),
 			message: "A domain's index.ts defines types only: no code and no re-exports.",
-			fix: 'Export code from features/index.ts (frontend) or actions/index.ts (backend). Use import type here.',
+			fix: 'Export code from features/index.ts (frontend) or actions/index.ts (backend, library). Use import type here.',
 		}))
 }
 

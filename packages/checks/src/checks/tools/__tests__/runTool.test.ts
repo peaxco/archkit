@@ -2,10 +2,10 @@ import { tmpdir } from 'node:os'
 
 import { expect, it } from 'vitest'
 
-import { createProject, FRONTEND } from '../../../testing/createProject.ts'
+import { createProject, FRONTEND, LIBRARY } from '../../../testing/createProject.ts'
 import { createRepository } from '../../../testing/createRepository.ts'
 import { TOOLS } from '../catalog.ts'
-import { runCommand, runTool } from '../runTool.ts'
+import { appliesTo, runCommand, runTool } from '../runTool.ts'
 
 const CHANGES = TOOLS.find(tool => tool.check === 'changes') ?? expect.unreachable('the catalog has no changes check')
 /** Reads what a stand-in for fallow prints. */
@@ -125,10 +125,10 @@ it('gives every tool a time limit, shorter for the ones a commit waits for', () 
 })
 
 const WAITING = 'unused-re-export:src/lib/http/index.ts:2:request'
-const fallowSays = (line: string, files: Record<string, string>) => {
+const fallowSays = (line: string, files: Record<string, string>, kind: object = FRONTEND) => {
 	const fallow = TOOLS.find(tool => tool.check === 'fallow') ?? expect.unreachable('the catalog has no fallow check')
 	const tool = { ...fallow, command: 'sh', args: ['-c', `echo '${line}'; exit 1`] }
-	return runTool(tool, createProject(FRONTEND, files)).status
+	return runTool(tool, createProject(kind, files)).status
 }
 
 it('lets code in src/lib wait for the first domain, and nothing else', () => {
@@ -136,6 +136,15 @@ it('lets code in src/lib wait for the first domain, and nothing else', () => {
 	expect(fallowSays(WAITING, { 'src/domains/user/index.ts': '' })).toBe('failed')
 	expect(fallowSays('unused-export:src/app/a.ts:2:a', {})).toBe('failed')
 	expect(fallowSays('unused-file:src/lib/a.ts', {})).toBe('failed')
+	// A library may never have a domain.
+	expect(fallowSays(WAITING, {}, LIBRARY)).toBe('failed')
+})
+
+it('runs the end-to-end tests of a library too', () => {
+	const e2e = TOOLS.find(tool => tool.check === 'e2e') ?? expect.unreachable('the catalog has no e2e check')
+	const library = createProject(LIBRARY, { 'src/__tests__/banner.e2e.ts': '' })
+	expect(appliesTo(e2e, library)).toBe(true)
+	expect(runTool({ ...e2e, command: 'sh', args: ['-c', 'exit 1'] }, library).status).toBe('failed')
 })
 
 it('wants no test of an index.ts that only passes names on', () => {

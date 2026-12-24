@@ -58,11 +58,12 @@ import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
 	resolve: { tsconfigPaths: true },
-	test: { include: ['src/**/__tests__/*.live.test.ts'], testTimeout: 60_000 },
+	test: { include: ['src/**/__tests__/*.live.test.{ts,tsx}'], testTimeout: 60_000 },
 })
 ```
 
-The project named `unit` in `vitest.config.ts` leaves them out with `exclude: ['**/*.live.test.ts']`, written out there. Write few, and only ask what a
+The project named `unit` in `vitest.config.ts` leaves them out with `exclude: ['**/*.live.test.{ts,tsx}']`, written out
+there. Write few, and only ask what a
 fake can't tell you: does the real answer still pass our schema?
 
 ## Fakes
