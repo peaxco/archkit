@@ -83,6 +83,13 @@ const isOnlyList = ({ rule, file }: Finding, { root }: Project) =>
 		statement => statement.type === 'ExportNamedDeclaration' && statement.source !== null,
 	)
 
+/**
+ * fallow's score of complexity and untested code together (CRAP). Here fallow guesses what the tests run, so it would fail a
+ * function that they test well. The coverage check measures it. The limits on complexity itself stay with fallow.
+ */
+const isGuessedCrap = ({ rule, message }: Finding) =>
+	rule === 'fallow/high-complexity' && /\bexceeded=crap(?:,|$)/.test(message)
+
 const isExcused = (finding: Finding, project: Project) =>
 	waitsForDomain(finding, project) || isOnlyList(finding, project)
 
@@ -142,6 +149,7 @@ export const TOOLS: readonly Tool[] = [
 		// Without --fail-on-issues, duplicated code is reported but passes. A file fallow can't parse is checked by nothing.
 		args: ['--format', 'compact', '--quiet', '--fail-on-issues', '--fail-on-parse-error'],
 		parse: parseFallow,
+		guardedElsewhere: isGuessedCrap,
 		excused: isExcused,
 	},
 	{
@@ -165,7 +173,8 @@ export const TOOLS: readonly Tool[] = [
 		compares: 'baseProject',
 		// fallow counts a lowered rule, a new override or entry in its config as weakened tests. The setup check already
 		// refuses a config that differs from archkit's, and an archkit upgrade that lowers a rule must pass.
-		guardedElsewhere: ({ rule, file }) => rule === 'fallow/weakened-tests' && file === '.fallowrc.json',
+		guardedElsewhere: finding =>
+			isGuessedCrap(finding) || (finding.rule === 'fallow/weakened-tests' && finding.file === '.fallowrc.json'),
 	},
 	{
 		...DEFAULTS,

@@ -1,14 +1,6 @@
 import { expect, it } from 'vitest'
 
-import {
-	parseBiome,
-	parseCrap,
-	parseFallow,
-	parseFallowSecurity,
-	parseGitleaks,
-	parseSquawk,
-	parseTsc,
-} from '../parsers.ts'
+import { parseBiome, parseFallow, parseFallowSecurity, parseGitleaks, parseSquawk, parseTsc } from '../parsers.ts'
 
 const places = (findings: readonly { rule: string; file: string; line: number }[]) =>
 	findings.map(({ rule, file, line }) => `${rule} ${file}:${line}`)
@@ -138,23 +130,4 @@ it('asks to move the test when only a test outside the folder needs a line of it
 it('leaves out which files change together: fallow prints it beside the findings, and it fails nothing', () => {
 	const line = 'change-coupling:src/app/a.ts:src/env.ts:degree=0.91,shared=5,commits_a=5,commits_b=6,strong=true'
 	expect(parseFallow(line, '/app')).toEqual([])
-})
-
-it('reports only the functions that measured coverage puts over the CRAP limit', () => {
-	const output = [
-		'health-score:100.0:A',
-		'high-complexity:src/a.ts:17:describeError:cyclomatic=7,cognitive=6,severity=moderate,exceeded=crap,crap=31.2',
-		'high-complexity:src/b.ts:4:parse:cyclomatic=18,cognitive=9,severity=high,exceeded=cyclomatic+crap,crap=40.0',
-		'high-complexity:src/c.ts:9:render:cyclomatic=16,cognitive=20,severity=high,exceeded=cyclomatic,crap=16.0',
-		'file-score:src/a.ts:mi=91.7,crap_max=31.2',
-	].join('\n')
-	expect(parseCrap(output, '/app')).toMatchObject([
-		{
-			rule: 'coverage/crap',
-			file: 'src/a.ts',
-			line: 17,
-			message: expect.stringMatching(/^describeError .*CRAP 31.2/),
-		},
-		{ rule: 'coverage/crap', file: 'src/b.ts', line: 4, message: expect.stringMatching(/^parse .*CRAP 40.0/) },
-	])
 })
