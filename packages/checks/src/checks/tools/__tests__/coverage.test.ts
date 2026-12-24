@@ -26,8 +26,11 @@ export default defineConfig({
 })
 `
 
-/** Nine ways through it, so its score is 90 when no test runs it and 9 when they run all of it. The limit is 30. */
-const PRICE = `type Size = 'xs' | 's' | 'm' | 'l' | 'xl' | 'xxl' | 'one'
+/**
+ * Eleven ways through it, so its score is 132 when no test runs it and 11 when they run all of it. The limit is 30, and
+ * fallow's guess is over it: 37 for code that a test imports.
+ */
+const PRICE = `type Size = 'xs' | 's' | 'm' | 'l' | 'xl' | 'xxl' | 'crate' | 'pallet' | 'one'
 
 /** A type and a comment, which are gone once it is compiled. */
 export function priceOf(size: Size, isMember: boolean): number {
@@ -52,7 +55,13 @@ export function priceOf(size: Size, isMember: boolean): number {
 	if (size === 'xxl') {
 		return 7
 	}
-	return 8
+	if (size === 'crate') {
+		return 8
+	}
+	if (size === 'pallet') {
+		return 9
+	}
+	return 10
 }
 `
 
@@ -65,7 +74,7 @@ it.each(${JSON.stringify(sizes)} as const)('has a price for %s', size => {
 	expect(priceOf(size, false)).toBeGreaterThan(0)
 })
 `
-const EVERY_SIZE = ['xs', 's', 'm', 'l', 'xl', 'xxl', 'one']
+const EVERY_SIZE = ['xs', 's', 'm', 'l', 'xl', 'xxl', 'crate', 'pallet', 'one']
 
 /** Runs the unit tests as the tests check does, and then this check, both with the real tools. */
 function measured(files: Readonly<Record<string, string>>, kind: object = LIBRARY) {
@@ -146,7 +155,7 @@ it('adds the prices', () => {
 `,
 	}
 	expect(measured(files)).toMatchObject({
-		findings: [{ file: 'src/price.ts', message: expect.stringContaining('run 0% of it (CRAP 90, measured)') }],
+		findings: [{ file: 'src/price.ts', message: expect.stringContaining('run 0% of it (CRAP 132, measured)') }],
 	})
 })
 

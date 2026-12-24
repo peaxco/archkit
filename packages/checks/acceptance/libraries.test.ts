@@ -67,7 +67,7 @@ it('scores a complex function by what the unit tests really ran of it', () => {
 	expect(failures(library, 'full')).toContain('coverage/crap src/priceOf.ts')
 })
 
-/** Over fallow's limit for complex and untested code when tests run less than about 40% of it. */
+/** So complex that fallow's guess fails it even when it is tested well. */
 const PRICE_OF = `/** What a parcel of a size costs, in euros. */
 export function priceOf(size: string): number {
 	if (size === 'xs') {
@@ -94,6 +94,12 @@ export function priceOf(size: string): number {
 	if (size === 'container') {
 		return 800
 	}
+	if (size === 'letter') {
+		return 11
+	}
+	if (size === 'bag') {
+		return 12
+	}
 	return 9
 }
 `
@@ -107,6 +113,8 @@ const PRICES = [
 	['xxl', 6],
 	['pallet', 70],
 	['container', 800],
+	['letter', 11],
+	['bag', 12],
 	['other', 9],
 ] as const
 
