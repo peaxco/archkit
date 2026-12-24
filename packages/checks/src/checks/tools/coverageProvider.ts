@@ -43,6 +43,9 @@ const provider: CoverageProviderModule = {
 // biome-ignore lint/style/noDefaultExport: vitest takes the provider from the default export.
 export default provider
 
+/** As Vite and vitest name a file, also on Windows. */
+const withSlashes = (file: string) => file.replaceAll(path.sep, '/')
+
 /** The session answers at once. Each answer counts from the one before it, so a shared worker counts nothing twice. */
 function takeScripts(): Profiler.ScriptCoverage[] {
 	const scripts: Profiler.ScriptCoverage[] = []
@@ -60,5 +63,5 @@ function ownFile(url: string): string | null {
 		return null
 	}
 	const file = fileURLToPath(url)
-	return file.startsWith(`${process.cwd()}${path.sep}`) ? file : null
+	return file.startsWith(`${process.cwd()}${path.sep}`) ? withSlashes(file) : null
 }

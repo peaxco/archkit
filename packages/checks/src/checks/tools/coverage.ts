@@ -82,7 +82,8 @@ function score(root: string, measured: string): CheckResult {
 function loadedFiles(coverageFolder: string): ReadonlySet<string> | null {
 	const file = path.join(coverageFolder, LOADED)
 	const loaded = z.array(z.string()).safeParse(existsSync(file) ? parseJson(readFileSync(file, 'utf8')) : null)
-	return loaded.success ? new Set(loaded.data) : null
+	// The tests load at least themselves, so without any file the measuring went wrong.
+	return loaded.success && loaded.data.length > 0 ? new Set(loaded.data) : null
 }
 
 /**
@@ -94,7 +95,7 @@ function addNotLoaded({ root, config, files }: Project, loaded: ReadonlySet<stri
 	const result = files
 		.filter(file => SOURCE.test(file) && !isForTests(file) && !isGenerated(config, file))
 		.map(file => path.join(top, file))
-		.filter(file => !loaded.has(file) && existsSync(file))
+		.filter(file => !loaded.has(file.replaceAll(path.sep, '/')) && existsSync(file))
 		.map(file => {
 			const endOffset = readFileSync(file, 'utf8').length
 			const functions = [

@@ -159,11 +159,18 @@ it('adds the prices', () => {
 	})
 })
 
-it('says so when nothing was measured, and gives no score', () => {
+it.each([
+	['no report', 'exit 0'],
+	// Else every function would count as not run.
+	[
+		'a report without files',
+		'for arg; do case $arg in *reportsDirectory=*) echo "[]" > "$(echo "$arg" | cut -d= -f2)/loaded.json";; esac; done',
+	],
+])('says so when nothing was measured, and gives no score: %s', (_, script) => {
 	const project = createProject(BACKEND, {
 		'src/price.ts': PRICE,
 		'src/__tests__/price.test.ts': pricesFor(['xs']),
-		'node_modules/.bin/vitest': '#!/bin/sh\nexit 0\n',
+		'node_modules/.bin/vitest': `#!/bin/sh\n${script}\n`,
 	})
 	chmodSync(path.join(project.root, 'node_modules/.bin/vitest'), 0o755)
 	runUnitTests(project.root, ['run'])
