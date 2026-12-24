@@ -140,14 +140,24 @@ jobs:
 
             # With npm, not Yarn: trusted publishing and provenance work with npm only. Outside the folder of the artifact,
             # because npm reads the .npmrc of the folder it runs in, and only the tarball itself is checked.
+            #
+            # A rerun of only the failed jobs keeps what the pack job said before, so npm is asked again here. When it has
+            # this very tarball, an earlier try did publish it before it failed, and only the tag is missing.
             - name: Publish
               working-directory: ${{ runner.temp }}
               env:
                   TARBALL: ${{ needs.pack.outputs.tarball }}
                   SHA256: ${{ needs.pack.outputs.sha256 }}
+                  VERSION: ${{ needs.pack.outputs.version }}
               run: |
-                  echo "$SHA256  $RUNNER_TEMP/package/$TARBALL" | sha256sum --check --strict
-                  npm publish "$RUNNER_TEMP/package/$TARBALL" --provenance --ignore-scripts
+                  echo "$SHA256  $RUNNER_TEMP/package/$TARBALL" | sha256sum --check --strict -
+                  packed="sha512-$(openssl dgst -sha512 -binary "$RUNNER_TEMP/package/$TARBALL" | openssl base64 -A)"
+                  published=$(npm view "@peax/archkit@$VERSION" dist.integrity 2> /dev/null || true)
+                  if [ "$published" = "$packed" ]; then
+                    echo "npm has this tarball already, from an earlier try."
+                  else
+                    npm publish "$RUNNER_TEMP/package/$TARBALL" --provenance --ignore-scripts
+                  fi
 
     tag:
         needs: [pack, publish]

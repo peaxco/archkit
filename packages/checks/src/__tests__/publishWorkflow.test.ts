@@ -1,7 +1,11 @@
-import { readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { chmodSync, existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { expect, it } from 'vitest'
+
+import { createFolder } from '../testing/createProject.ts'
 
 /** A file of .github, without its comments. */
 const read = (file: string) =>
@@ -20,6 +24,31 @@ const JOBS = new Map(
 )
 /** Whatever runs code of the repository or of a package. */
 const RUNS_CODE = /\byarn\b|\bnpx\b|\bcorepack\b|\bnpm (?:ci|install|i|run|exec)\b|(?<![-\w])node\s|uses: \.\//
+
+const TARBALL = 'the tarball'
+const sha = (algorithm: string, encoding: 'hex' | 'base64') => createHash(algorithm).update(TARBALL).digest(encoding)
+
+/** Runs the last step of the publish job as GitHub does, with an npm that has a tarball with this SHA-512, or none. */
+function tryToPublish({ onNpm, sha256 = sha('sha256', 'hex') }: { onNpm: string | null; sha256?: string }) {
+	const script = JOBS.get('publish')?.split(/^ +run: \|\n/m)[1] ?? expect.unreachable('no step to run')
+	const answer = onNpm === null ? 'exit 1' : `echo "sha512-${onNpm}"`
+	const folder = createFolder({
+		'package/archkit.tgz': TARBALL,
+		'bin/npm': `#!/bin/sh\nif [ "$1" = view ]; then ${answer}; else echo "$@" > "$RUNNER_TEMP/published"; fi\n`,
+	})
+	chmodSync(path.join(folder, 'bin/npm'), 0o755)
+	const { status } = spawnSync('bash', ['-e', '-c', script], {
+		env: {
+			PATH: `${folder}/bin:${process.env['PATH']}`,
+			RUNNER_TEMP: folder,
+			TARBALL: 'archkit.tgz',
+			SHA256: sha256,
+			VERSION: '1.0.0',
+		},
+	})
+	const published = path.join(folder, 'published')
+	return { failed: status !== 0, published: existsSync(published) ? readFileSync(published, 'utf8') : null }
+}
 
 const jobsWith = (text: RegExp) => [...JOBS].filter(([, job]) => text.test(job)).map(([name]) => name)
 
@@ -43,9 +72,16 @@ it('leaves no token in the checkout of a job that needs none', () => {
 
 it('publishes the tarball that was packed before any package without a lockfile ran', () => {
 	expect(JOBS.get('pack')).not.toContain('test:acceptance')
-	expect(JOBS.get('publish')).toMatch(
-		/echo "\$SHA256 {2}\$RUNNER_TEMP\/package\/\$TARBALL" \| sha256sum --check --strict\n\s+npm publish "\$RUNNER_TEMP\/package\/\$TARBALL" --provenance --ignore-scripts\n/,
-	)
+	expect(tryToPublish({ onNpm: null, sha256: '0'.repeat(64) })).toEqual({ failed: true, published: null })
+	expect(tryToPublish({ onNpm: null })).toEqual({
+		failed: false,
+		published: expect.stringMatching(/^publish \S+\/package\/archkit\.tgz --provenance --ignore-scripts\n$/),
+	})
+})
+
+it('goes on to the tag when an earlier try published this tarball, and never takes another one for it', () => {
+	expect(tryToPublish({ onNpm: sha('sha512', 'base64') })).toEqual({ failed: false, published: null })
+	expect(tryToPublish({ onNpm: 'another' }).published).toContain('publish')
 })
 
 it('runs npm outside the downloaded folder, whose .npmrc nobody checked', () => {
