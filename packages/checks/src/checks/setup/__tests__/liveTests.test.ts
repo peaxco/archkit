@@ -42,6 +42,14 @@ it.each([
 	expect(check({ ...LIVE, ...RUNS, ...config })).toEqual(['setup/live-tests vitest.config.ts'])
 })
 
+it('wants a live test with JSX left out as well, which a glob for .ts does not do', () => {
+	const jsx = { 'src/__tests__/widget.live.test.tsx': '', ...RUNS }
+	expect(check({ ...LIVE, ...jsx, ...LEAVES_OUT })).toEqual(['setup/live-tests vitest.config.ts'])
+	const both = configOf("{ test: { name: 'unit', exclude: ['**/*.live.test.{ts,tsx}'] } }")
+	expect(check({ ...LIVE, ...jsx, ...both })).toEqual([])
+	expect(check({ ...jsx, ...configOf("{ test: { name: 'unit', exclude: ['**/*.live.test.*'] } }") })).toEqual([])
+})
+
 it('reports that nothing runs them', () => {
 	expect(check({ ...LIVE, ...LEAVES_OUT })).toEqual(['setup/live-tests vitest.live.config.ts'])
 })

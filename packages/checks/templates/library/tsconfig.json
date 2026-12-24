@@ -1,0 +1,4 @@
+{
+	"extends": "@peax/archkit/configs/tsconfig.node.json",
+	"include": ["src", "scripts", "*.config.ts"]
+}

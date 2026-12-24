@@ -6,11 +6,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { BROKEN_BACKEND } from './support/backendCases.ts'
 import { BROKEN_FRONTEND } from './support/frontendCases.ts'
 import { exampleProject, failures, removeGenerated, run } from './support/generate.ts'
+import { BROKEN_LIBRARY } from './support/libraryCases.ts'
 import type { BrokenCase } from './support/brokenCase.ts'
 
 describe.each([
 	['backend', BROKEN_BACKEND],
 	['frontend', BROKEN_FRONTEND],
+	['library', BROKEN_LIBRARY],
 ] as const)('%s', (kind, cases) => {
 	let root = ''
 

@@ -12,6 +12,8 @@ it.each([
 	['{ "kind": "backend", "runtime": "deno", "database": true }', '"node"'],
 	['{ "kind": "backend", "runtime": "node", "database": true, "migrations": "drizzle" }', 'Remove "migrations"'],
 	['{ "kind": "frontend", "typo": 1 }', 'typo'],
+	['{ "kind": "library" }', 'Say where this library runs'],
+	['{ "kind": "library", "runsIn": "edge" }', 'Say where this library runs'],
 	['{ "kind": "frontend", "extraGenerated": [{ "path": "src/x/**", "reason": "because" }] }', 'why this path'],
 ])('refuses %s', (content, message) => {
 	expect(load(content)).toThrow(ConfigError)

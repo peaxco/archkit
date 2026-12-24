@@ -3,6 +3,8 @@ import path from 'node:path'
 
 import { z } from 'zod'
 
+import { notReachable } from '../utils/notReachable.ts'
+
 const exemption = z.strictObject({
 	path: z.string().min(1),
 	reason: z.string().min(10, 'Say why this path is exempt'),
@@ -21,6 +23,9 @@ const shared = {
 	generators: z.array(generator).default([]),
 }
 
+export const PLACES = ['anywhere', 'server', 'browser'] as const
+export type Place = (typeof PLACES)[number]
+
 const configSchema = z.discriminatedUnion('kind', [
 	z.strictObject({
 		kind: z.literal('backend'),
@@ -37,6 +42,14 @@ const configSchema = z.discriminatedUnion('kind', [
 	z.strictObject({ kind: z.literal('frontend'), ...shared }),
 	z.strictObject({ kind: z.literal('contracts'), ...shared }),
 	z.strictObject({
+		kind: z.literal('library'),
+		/** Who may use it. No default: a frontend that uses a library made for a server would ship its code to everyone. */
+		runsIn: z.enum(PLACES, {
+			error: 'Say where this library runs: "runsIn": "anywhere", "server" or "browser".',
+		}),
+		...shared,
+	}),
+	z.strictObject({
 		kind: z.literal('monorepo'),
 		/** Workspaces without an archkit.json of their own, such as an app with another stack. */
 		unchecked: z.array(exemption).default([]),
@@ -46,6 +59,23 @@ const configSchema = z.discriminatedUnion('kind', [
 
 export type Config = z.infer<typeof configSchema>
 export type ProjectKind = Config['kind']
+
+/** Where the code of a project runs. */
+export function placeOf(config: Config): Place {
+	switch (config.kind) {
+		case 'backend':
+			return 'server'
+		case 'frontend':
+			return 'browser'
+		case 'library':
+			return config.runsIn
+		case 'contracts':
+		case 'monorepo':
+			return 'anywhere'
+		default:
+			return notReachable(config)
+	}
+}
 
 export const CONFIG_FILE = 'archkit.json'
 

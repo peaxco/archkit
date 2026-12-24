@@ -55,11 +55,46 @@ export function removeGenerated(): void {
 	generated.clear()
 }
 
+type ExampleKind = 'backend' | 'frontend' | 'library'
+
 /** The example in examples/<kind>, copied onto the kind of project it was written for. */
-export function exampleProject(kind: 'backend' | 'frontend'): string {
+export function exampleProject(kind: ExampleKind): string {
+	if (kind === 'library') {
+		return libraryProject()
+	}
 	const root = generate(kind === 'backend' ? '--backend --database' : '--frontend')
 	addExample(root, kind)
 	return root
+}
+
+const manifestSchema = z.looseObject({ devDependencies: z.record(z.string(), z.string()) })
+
+/** Added to a monorepo as its README says, beside two apps and their contracts. */
+function libraryProject(): string {
+	const root = generate('--monorepo --backend --frontend')
+	const library = addLibrary(root, 'pricing')
+	rmSync(path.join(library, 'src'), { recursive: true })
+	cpSync(path.join(EXAMPLES, 'library'), library, { recursive: true })
+	// Its property tests need a package that a new library doesn't have. The contracts have the version for it.
+	const file = path.join(library, 'package.json')
+	const manifest = manifestSchema.parse(JSON.parse(readFileSync(file, 'utf8')))
+	const tested = manifestSchema.parse(
+		JSON.parse(readFileSync(path.join(root, 'packages/contracts/package.json'), 'utf8')),
+	)
+	const propertyTests = { '@fast-check/vitest': tested.devDependencies['@fast-check/vitest'] ?? '' }
+	manifest.devDependencies = { ...propertyTests, ...manifest.devDependencies }
+	writeFileSync(file, `${JSON.stringify(manifest, null, '\t')}\n`)
+	run(root, 'yarn', ['install'])
+	run(root, 'yarn', ['archkit', 'sync'])
+	commit(root, 'feat(pricing): add the library')
+	return root
+}
+
+/** init --library at the root of a monorepo. */
+export function addLibrary(root: string, name: string): string {
+	run(root, 'yarn', ['archkit', 'init', '--library', '--runs-in', 'anywhere', '--name', name])
+	run(root, 'yarn', ['install'])
+	return path.join(root, 'packages', name)
 }
 
 function addExample(root: string, kind: 'backend' | 'frontend'): void {

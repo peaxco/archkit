@@ -57,7 +57,8 @@ finding.
 ## 3. Read the change
 
 Read every changed file, and the code around it that it relies on. Use `archkit-hono-architecture` for a backend and
-`archkit-react-architecture` for a frontend: their "What no script will tell you" lists are where reviews find the most.
+`archkit-react-architecture` for a frontend: their "What no script will tell you" lists are where reviews find the most. For
+a library, read `${CLAUDE_PLUGIN_ROOT}/rules/libraries.md`: what it makes public, where it runs and what it must not know.
 Ask of each change:
 
 1. **Does it do what was asked,** and nothing that wasn't?

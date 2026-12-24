@@ -5,11 +5,25 @@ here: CI fails without one.
 
 ## Unreleased
 
-After updating, run `yarn archkit sync`: `biome.json` gets new rules, and `setup` fails until it has them. `verify` can now
-fail on code and tests that passed before.
+After updating, run `yarn archkit sync`: `biome.json` and `.fallowrc.json` get new rules, and `setup` fails until they have
+them. `verify` can now fail on code and tests that passed before.
 
 ### Added
 
+- A kind for packages that others use: `{ "kind": "library", "runsIn": "anywhere" }` in `archkit.json`, or `"server"` or
+  `"browser"`. Its folders are its own; `src/domains` is optional and follows the rules of domains where it exists.
+- `archkit init --library --runs-in anywhere|server|browser` starts one, or adds `packages/<name>` at the root of a monorepo.
+  `sync` keeps the configs of every library current, wherever it is.
+  For one that runs in a browser, the workflow installs Chrome once the library has Playwright.
+- `rules/libraries.md`: when to make a library, what is public, and where it runs.
+- For a library: `setup/typescript` refuses the DOM's types unless it runs in a `browser`, `setup/package-exports` wants
+  `exports` in `package.json`, `layers/environment` refuses every environment variable, `layers/server-only-module` refuses
+  Node's modules unless it runs on a `server`, and tests outside `src/` are reported.
+- `layers/library-runs-elsewhere`: code that uses a library made for another place, such as a frontend that imports one for
+  servers.
+- `packageCycles`: in a monorepo, packages that need each other. Dev dependencies count too, and a version from the
+  registry (`npm:1.0.0`) doesn't.
+- `setup/fallow` refuses a `fallow-ignore-next-line` for files that import each other in a circle, and one that names no rule.
 - `mutation/untested-refusal`: in changed code, a permission check that can be taken out without any test failing. It is an
   `if` that throws `FORBIDDEN`, `UNAUTHENTICATED` or an error that `defineErrors` gives status 401 or 403. It fails
   whatever the mutation score is. A check inside a shared helper counts as tested once one test sees it refuse.

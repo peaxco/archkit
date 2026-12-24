@@ -3,7 +3,16 @@ import path from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
 
-import { addDomain, commit, exampleProject, failures, generate, removeGenerated, run } from './support/generate.ts'
+import {
+	addDomain,
+	addLibrary,
+	commit,
+	exampleProject,
+	failures,
+	generate,
+	removeGenerated,
+	run,
+} from './support/generate.ts'
 import type { DomainKind } from './support/generate.ts'
 
 afterEach(removeGenerated)
@@ -39,7 +48,18 @@ it.each<[string, readonly (readonly [string, DomainKind])[]]>([
 	expect(failures(root, 'full')).toEqual([])
 })
 
-it.each(['backend', 'frontend'] as const)('the %s example passes everything', kind => {
+it('a new library passes everything', () => {
+	expect(failures(generate('--library --runs-in browser'), 'full')).toEqual([])
+})
+
+it('a new library in a monorepo passes everything', () => {
+	const root = generate('--monorepo --backend')
+	addLibrary(root, 'pricing')
+	commit(root, 'feat(pricing): start a library')
+	expect(failures(root, 'full')).toEqual([])
+})
+
+it.each(['backend', 'frontend', 'library'] as const)('the %s example passes everything', kind => {
 	expect(failures(exampleProject(kind), 'full')).toEqual([])
 })
 

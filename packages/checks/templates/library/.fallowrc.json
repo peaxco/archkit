@@ -1,0 +1,5 @@
+{
+	"$schema": "{{modules}}/fallow/schema.json",
+	"extends": ["npm:@peax/archkit/configs/fallow.base.json"],
+	"entry": ["src/**/__tests__/*.e2e.ts"]
+}

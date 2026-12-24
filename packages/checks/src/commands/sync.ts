@@ -5,13 +5,14 @@ import { z } from 'zod'
 
 import { hasConfig, loadConfig } from '../lib/config.ts'
 import { parseJson } from '../lib/parseJson.ts'
-import { isRepoRoot } from '../lib/workspace.ts'
+import { loadProject } from '../lib/project.ts'
+import { checkedWorkspaces, isRepoRoot } from '../lib/workspace.ts'
 import { notReachable } from '../utils/notReachable.ts'
 import type { Config } from '../lib/config.ts'
 
-import { expectedFiles } from './init.ts'
+import { expectedFiles } from './projectFiles.ts'
 import { syncFile } from './syncFiles.ts'
-import type { Layout } from './init.ts'
+import type { Layout, Library } from './projectFiles.ts'
 import type { FileOptions, Outcome } from './syncFiles.ts'
 
 type Synced = { readonly file: string; readonly outcome: Outcome }
@@ -80,6 +81,8 @@ function layoutOf(root: string): Layout | string {
 			return { kind: 'frontend' }
 		case 'contracts':
 			return 'contracts belongs to a monorepo. Run sync at the root of the repository.'
+		case 'library':
+			return { kind: 'library', library: libraryOf(root, config) }
 		case 'monorepo':
 			return monorepoLayout(root)
 		default:
@@ -87,7 +90,7 @@ function layoutOf(root: string): Layout | string {
 	}
 }
 
-/** init puts the backend in apps/api and the frontend in apps/web. sync knows no other layout. */
+/** init puts the backend in apps/api and the frontend in apps/web. sync knows no other place for an app. */
 function monorepoLayout(root: string): Layout | string {
 	const app = (folder: string) => (hasConfig(path.join(root, folder)) ? loadConfig(path.join(root, folder)) : null)
 	const api = app('apps/api')
@@ -102,7 +105,26 @@ function monorepoLayout(root: string): Layout | string {
 	if (api === null && web === null) {
 		return `Neither apps/api nor apps/web has an archkit.json, ${unknown}`
 	}
-	return { kind: 'monorepo', backend: api === null ? null : backendOf(api), frontend: web !== null }
+	return {
+		kind: 'monorepo',
+		backend: api === null ? null : backendOf(api),
+		frontend: web !== null,
+		libraries: librariesIn(root),
+	}
+}
+
+/** Wherever they are: init adds them to packages/, but a team may keep them elsewhere. */
+function librariesIn(root: string) {
+	return new Map(
+		checkedWorkspaces(loadProject(root)).flatMap(folder => {
+			const config = loadConfig(path.join(root, folder))
+			return config.kind === 'library' ? [[folder, libraryOf(path.join(root, folder), config)] as const] : []
+		}),
+	)
+}
+
+function libraryOf(folder: string, { runsIn }: Extract<Config, { kind: 'library' }>): Library {
+	return { runsIn, domains: existsSync(path.join(folder, 'src/domains')) ? 'some' : 'none' }
 }
 
 function backendOf(config: Extract<Config, { kind: 'backend' }>) {

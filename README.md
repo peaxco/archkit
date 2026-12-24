@@ -16,7 +16,7 @@ the AI is judgement: names, unions, permissions, and whether a test is worth hav
 | `rules/`                            | What the skills share: types, errors, validation, tests, boundaries, tools |
 | `hooks/`                            | Runs the fast checks when Claude stops, if files changed                   |
 | `packages/checks`                   | The `archkit` command, its configs and the project templates               |
-| `examples/`                         | A backend and a frontend that pass every check, for the skills to point at |
+| `examples/`                         | A backend, a frontend and a library that pass every check                  |
 | `evals/`                            | Test cases for the skills, run with `yarn evals` (see `evals/README.md`)   |
 | `docs/decisions/`                   | Why archkit chose its tools and rules                                      |
 | `packages/checks/CHANGELOG.md`      | What each release changed                                                  |
@@ -66,15 +66,16 @@ old names, without `archkit-` (`hono-architecture`, `test-reviewer`), are left: 
 
 Pick a shape:
 
-| Flags                                  | You get                                                   |
-| -------------------------------------- | --------------------------------------------------------- |
-| `--backend`                            | One Hono service                                          |
-| `--frontend`                           | One React app                                             |
-| `--monorepo --backend --frontend`      | `apps/api`, `apps/web`, and `packages/contracts` for both |
-| `--monorepo --backend` or `--frontend` | One app, with `packages/contracts` for its clients        |
-| `--runtime node\|cloudflare\|vercel`   | Where a backend runs. `node` is the default               |
-| `--database`                           | Postgres with Drizzle, migrations and PGlite tests        |
-| `--name <kebab-case>`                  | The project's name. The folder's name is the default      |
+| Flags                                  | You get                                                                   |
+| -------------------------------------- | ------------------------------------------------------------------------- |
+| `--backend`                            | One Hono service                                                          |
+| `--frontend`                           | One React app                                                             |
+| `--monorepo --backend --frontend`      | `apps/api`, `apps/web`, and `packages/contracts` for both                 |
+| `--monorepo --backend` or `--frontend` | One app, with `packages/contracts` for its clients                        |
+| `--library --runs-in <place>`          | A package that others use. `<place>` is `anywhere`, `server` or `browser` |
+| `--runtime node\|cloudflare\|vercel`   | Where a backend runs. `node` is the default                               |
+| `--database`                           | Postgres with Drizzle, migrations and PGlite tests                        |
+| `--name <kebab-case>`                  | The project's name. The folder's name is the default                      |
 
 Without `--database`, a backend keeps no state and nothing in the project mentions Drizzle or Postgres.
 
@@ -98,6 +99,8 @@ After that:
 - **A push** builds the project first, so a frontend needs its `.env`: copy `.env.example`.
 - **VS Code**: install the recommended Biome and Prettier extensions, and reload the window after the first
   `yarn install`. Until then, the extensions use a global Biome and TypeScript and show errors the project doesn't have.
+- **A library** in a monorepo: run `yarn archkit init --library --runs-in anywhere --name <name>` at its root. It writes
+  `packages/<name>` and nothing else. Then run `yarn install`, and add the library to each app that uses it.
 - **New domains** are written by hand, or by Claude with the skills. `verify` checks each one.
 
 ## What a project gets
@@ -150,7 +153,7 @@ archkit is installed at the root.
 | Layers    | Who imports whom, and through which `index.ts`, queries outside models, requests outside `src/lib/http`                  |                                                                                                                                                                                                 |
 | Tools     | TypeScript, Biome, Prettier, fallow (with code no test imports), sherif in a monorepo, staged secrets                    | Unit tests, mutation testing (with permission checks that no test sees refuse), fallow's audit of the branch, new security candidates, complexity against measured coverage, secrets in history |
 | Backend   |                                                                                                                          | Migrations (drizzle-kit and squawk), regenerated files                                                                                                                                          |
-| Frontend  |                                                                                                                          | End-to-end tests, screenshots, bundle size                                                                                                                                                      |
+| Frontend  |                                                                                                                          | End-to-end tests (in a library too), screenshots, bundle size                                                                                                                                   |
 
 fallow's audit fails a change that removes, skips or empties a test, or that makes code over a complexity limit more
 complex still; the setup check already refuses a rule or a threshold turned down. A suppression of one line with a reason

@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs'
-import path from 'node:path'
 import { parseArgs } from 'node:util'
 
 import { describeTests } from './checks/testFacts/describeTests.ts'
@@ -25,6 +24,8 @@ const HELP = `archkit <command>
   test-facts [--fast]               Every test, and where to look in a review. --fast leaves out mutation
   test-verdicts                     Add up a review: one "<verdict> <file>:<line>" per line on stdin
   init --backend|--frontend         Start a project here [--name]
+       --library --runs-in anywhere|server|browser  A package for others. At the root of a
+                                    monorepo, with --name, it is added as packages/<name>
        --monorepo --backend --frontend  A monorepo with contracts and one or both apps
        --runtime node|cloudflare|vercel --database  For a backend: where it runs, and Postgres
   sync [--check] [--overwrite]      Bring archkit's configs, plugins and versions up to this archkit.
@@ -50,7 +51,7 @@ const OPTIONS = {
 	fast: { type: 'boolean', default: false },
 	json: { type: 'boolean', default: false },
 	ci: { type: 'boolean', default: process.env['CI'] === 'true' },
-	name: { type: 'string', default: path.basename(process.cwd()) },
+	name: { type: 'string' },
 	...INIT_OPTIONS,
 	help: { type: 'boolean', short: 'h', default: false },
 	check: { type: 'boolean', default: false },
@@ -73,7 +74,11 @@ function start(kind: string | undefined): number {
 	if (result.status === 'refused') {
 		return refuse(result.reason)
 	}
-	console.log(`Created ${result.files} files. Next: git init, yarn install, yarn verify`)
+	console.log(
+		result.addedTo === null
+			? `Created ${result.files} files. Next: git init, yarn install, yarn verify`
+			: `Created ${result.files} files in ${result.addedTo}. Next: yarn install, yarn verify`,
+	)
 	return 0
 }
 
