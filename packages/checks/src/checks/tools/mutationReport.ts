@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -6,6 +7,7 @@ import { z } from 'zod'
 
 import { PACKAGE_ROOT } from '../../lib/ownFiles.ts'
 import { parseJson } from '../../lib/parseJson.ts'
+import { projectDiff } from '../../lib/projectDiff.ts'
 import { DEFAULT_TIMEOUT_MS, run } from '../../lib/run.ts'
 import type { Project } from '../../lib/project.ts'
 import type { RunResult } from '../../lib/run.ts'
@@ -25,6 +27,8 @@ const reportSchema = z.object({
 	/** Tests that failed before anything was changed. fallow goes on without them. */
 	baseline_failures: z.array(z.object({ file: z.string(), test_id: z.string(), message: z.string() })).default([]),
 	errors: z.array(z.object({ message: z.string() })).default([]),
+	/** The part of the mutants that a test runs, from 0 to 1. None when nothing could be measured. */
+	summary: z.object({ coverage: z.number().nullish() }),
 	gate_outcomes: z.object({
 		'mutation-min-score': z.object({
 			status: z.string(),
@@ -49,10 +53,32 @@ const OFFLINE = pathToFileURL(path.join(PACKAGE_ROOT, 'configs/offline.mjs')).hr
 
 /** Breaks the changed code in small ways and runs the tests that reach it. */
 export function runMutation({ root, config }: Project, base: string): MutationRun {
+	const folder = mkdtempSync(path.join(tmpdir(), 'archkit-mutation-'))
+	try {
+		return runOn({ root, config }, changedSince(root, base, path.join(folder, 'changes.diff')))
+	} finally {
+		rmSync(folder, { recursive: true, force: true })
+	}
+}
+
+/**
+ * Which code fallow has to break. Left to compare by itself, it takes a file for new that came from another package or that
+ * git doesn't know yet, and gives up when only a package.json changed that the top of the monorepo has too.
+ */
+function changedSince(root: string, base: string, file: string): readonly string[] {
+	const diff = projectDiff(root, base)
+	if (diff === null) {
+		return ['--base', base]
+	}
+	writeFileSync(file, diff)
+	return ['--diff-file', file]
+}
+
+function runOn({ root, config }: Pick<Project, 'root' | 'config'>, scope: readonly string[]): MutationRun {
 	const isBackend = config.kind === 'backend'
 	// fallow leaves out code that reaches a database, and with it every permission check of an action. In a backend's
 	// tests the database is in memory, and offline.mjs keeps the rest of the world out of reach.
-	const args = [...MUTATION, ...(isBackend ? ['--allow-side-effects'] : []), '--base', base]
+	const args = [...MUTATION, ...(isBackend ? ['--allow-side-effects'] : []), ...scope]
 	const options = [process.env['NODE_OPTIONS'], `--import=${OFFLINE}`].filter(Boolean).join(' ')
 	const env = isBackend ? { NODE_OPTIONS: options } : {}
 	const result = run(root, 'fallow', [...args, '--format', 'json'], env, DEFAULT_TIMEOUT_MS)
@@ -72,6 +98,17 @@ export function survivors(root: string, { mutants }: MutationReport): Mutant[] {
 			(mutant.status === 'survived' || mutant.status === 'no_coverage') &&
 			!codeBefore(root, mutant).startsWith('notReachable('),
 	)
+}
+
+const MOST_LISTED = 20
+
+/** One line for each, with its place, and how many more there are. */
+export function listMutants(root: string, mutants: readonly Mutant[]): string[] {
+	const listed = mutants
+		.slice(0, MOST_LISTED)
+		.map(mutant => `${mutant.file}:${mutant.line}  ${describeMutant(root, mutant)}`)
+	const others = mutants.length - listed.length
+	return [...listed, ...(others > 0 ? [`and ${others} more`] : [])]
 }
 
 export function describeMutant(root: string, mutant: Mutant): string {

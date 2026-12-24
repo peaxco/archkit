@@ -30,7 +30,8 @@ const UNTESTED: Readonly<Record<string, string>> = {
 	'untested-file': 'No test imports this file, so nothing checks it.',
 	'untested-export': 'No test imports this export, so nothing checks it.',
 }
-const UNTESTED_FIX = 'Test the behaviour it is there for, through the public way in. If nothing needs it, delete it.'
+export const UNTESTED_FIX =
+	'Test the behaviour it is there for, through the public way in. If nothing needs it, delete it.'
 
 /** "exceeded=crap" or "exceeded=cyclomatic+crap": the score that complexity and untested code make together. */
 const OVER_CRAP = /exceeded=[^,]*crap/

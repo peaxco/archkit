@@ -35,24 +35,24 @@ export type Layout =
 /** Every file init writes for this layout, with archkit's configs written out. sync compares a project with it. */
 export function expectedFiles(layout: Layout, name: string): FilePlan {
 	return withLibraryDomains(
-		layout,
+		librariesOf(layout),
 		inlineConfigs(planProject(layout, name), folder => partsIn(layout, folder)),
 	)
 }
 
-/** The files of a library that is added to a monorepo. */
+/** The files of one library in a monorepo, and none of the repository's own. */
 export function libraryFiles(library: Library, name: string, folder: string): FilePlan {
-	return inlineConfigs(planLibrary(library, name, folder))
+	return withLibraryDomains(new Map([[folder, library]]), inlineConfigs(planLibrary(library, name, folder)))
 }
 
 /** Only a library may do without domains, so only a library's config depends on whether it has some. */
-function withLibraryDomains(layout: Layout, plan: FilePlan): FilePlan {
+function withLibraryDomains(libraries: ReadonlyMap<string, Library>, plan: FilePlan): FilePlan {
 	const domains = jsonObject.parse(readOwnJson(LIBRARY_DOMAINS))
 	return new Map(
 		[...plan].map(([file, text]) => {
 			const isGuarded =
 				path.posix.basename(file) === '.fallowrc.json' &&
-				librariesOf(layout).get(path.posix.dirname(file))?.domains === 'some'
+				libraries.get(path.posix.dirname(file))?.domains === 'some'
 			return [file, isGuarded ? toJsonText({ ...jsonObject.parse(JSON.parse(text)), ...domains }) : text]
 		}),
 	)

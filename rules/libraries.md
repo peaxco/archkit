@@ -46,8 +46,8 @@ They are yours. Group code by what it is about: `src/money/formatPrice.ts`, not 
 
 `src/domains` is optional, for a library with a business of its own. Where it exists, `boundaries.md` applies to it. The
 folders of a domain are `actions`, `models`, `api`, `state`, `schemas`, `utils`, `constants` and `types`. `actions/index.ts`
-has what other domains may use, and only the files right in `src/` gather from several domains. Run `yarn archkit sync` after
-adding the first domain: it puts the boundaries into `.fallowrc.json`.
+has what other domains may use, and only the files right in `src/` gather from several domains. Run
+`yarn run -T archkit sync` in the library after adding the first domain: it puts the boundaries into `.fallowrc.json`.
 
 ## End-to-end tests
 

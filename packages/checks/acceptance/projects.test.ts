@@ -1,9 +1,10 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
 
 import {
+	AUTHOR,
 	addDomain,
 	addLibrary,
 	commit,
@@ -86,6 +87,71 @@ it("brings a project that drifted from archkit's configs back with sync", () => 
 	run(root, 'yarn', ['archkit', 'sync'])
 	expect(failures(root, 'fast')).toEqual([])
 })
+
+/** Only the library has moved to archkit: the root's own gates and the other packages are as the team made them. */
+function movingMonorepo() {
+	const root = generate('--monorepo --backend')
+	const library = addLibrary(root, 'pricing')
+	const others = ['apps/api', 'packages/contracts']
+	for (const folder of others) {
+		rmSync(path.join(root, folder, 'archkit.json'))
+	}
+	const unchecked = others.map(folder => ({ path: folder, reason: 'It moves to archkit later' }))
+	writeFileSync(path.join(root, 'archkit.json'), `${JSON.stringify({ kind: 'monorepo', unchecked })}\n`)
+	writeFileSync(path.join(root, 'commitlint.config.mjs'), 'export default {}\n')
+	run(root, 'git', ['add', '-A'])
+	run(root, 'git', [...AUTHOR, 'commit', '--no-verify', '-qm', 'chore(pricing): move to archkit'])
+	run(root, 'git', ['branch', '-f', 'main', 'HEAD'])
+	return { root, library }
+}
+
+it('keeps one library of a monorepo current, and wants its changed code to be run by a test', () => {
+	const { root, library } = movingMonorepo()
+	expect(failures(library, 'full')).toEqual([])
+
+	const tsconfig = path.join(library, 'tsconfig.json')
+	writeFileSync(
+		tsconfig,
+		readFileSync(tsconfig, 'utf8').replace('"noImplicitReturns": true', '"noImplicitReturns": false'),
+	)
+	expect(failures(library, 'fast')).toEqual(['setup/typescript tsconfig.json'])
+	run(library, 'yarn', ['run', '-T', 'archkit', 'sync'])
+	expect(failures(library, 'fast')).toEqual([])
+	run(root, 'git', ['diff', '--exit-code'])
+
+	const manifest = path.join(library, 'package.json')
+	writeFileSync(
+		manifest,
+		readFileSync(manifest, 'utf8').replace('"private"', '"description": "Prices",\n\t"private"'),
+	)
+	expect(failures(library, 'full')).toEqual([])
+
+	writeFileSync(path.join(library, 'src/clamp.ts'), CLAMP_WITH_LIMITS)
+	expect(failures(library, 'full')).toEqual(['mutation/never-run .'])
+	const test = path.join(library, 'src/__tests__/clamp.test.ts')
+	writeFileSync(test, `${readFileSync(test, 'utf8')}${LIMITS_TEST}`)
+	expect(failures(library, 'full')).toEqual([])
+})
+
+/** The tests load this file, so fallow finds no gap. But none of them gives a wrong range. */
+const CLAMP_WITH_LIMITS = `/** A value kept in a range, also when the range is given the wrong way round. */
+export function clamp(value: number, min: number, max: number): number {
+	return Math.min(Math.max(value, min), max)
+}
+
+clamp.between = (value: number, one: number, other: number): number =>
+	one > other ? clamp(value, other, one) : clamp(value, one, other)
+`
+
+const LIMITS_TEST = `
+it.each([
+	[0, 10],
+	[10, 0],
+])('keeps a value between %i and %i, in either order', (one, other) => {
+	expect(clamp.between(-1, one, other)).toBe(0)
+	expect(clamp.between(11, one, other)).toBe(10)
+})
+`
 
 it('wants a test for each permission check, and notices it', () => {
 	const root = exampleProject('backend')

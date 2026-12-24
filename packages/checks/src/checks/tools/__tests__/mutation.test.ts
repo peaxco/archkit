@@ -3,16 +3,20 @@ import path from 'node:path'
 
 import { expect, it } from 'vitest'
 
-import { BACKEND, createProject, FRONTEND, summary } from '../../../testing/createProject.ts'
+import { loadProject } from '../../../lib/project.ts'
+import { BACKEND, createProject, FRONTEND, LIBRARY, summary } from '../../../testing/createProject.ts'
 import { createRepository } from '../../../testing/createRepository.ts'
 import { mutation } from '../mutation.ts'
 
 const ACTION = 'src/domains/user/actions/changeEmail.ts'
 const TEST = 'src/domains/user/actions/__tests__/changeEmail.test.ts'
-const CODE = "// é\nif (!may(caller)) {\n\tthrow commonError('FORBIDDEN')\n}\n"
+const CODE = "// é\nif (!may(caller)) {\n\tthrow commonError('FORBIDDEN')\n}\nnotReachable(caller)\n"
+/** Each file has this code, so a mutant can be in any of them. */
+const STARTUP = 'src/server.ts'
+const HELPER = 'src/testing/setup.ts'
 
-type Gate = { readonly status: string; readonly observed?: number }
-type Mutant = { readonly code: string; readonly to: string; readonly status: string }
+type Gate = { readonly status: string; readonly observed?: number; readonly coverage?: number | null }
+type Mutant = { readonly code: string; readonly to: string; readonly status: string; readonly file?: string }
 
 /** A repository whose fallow prints this, and leaves what it was called with in the report. */
 function repository(config: object, print: string) {
@@ -20,6 +24,9 @@ function repository(config: object, print: string) {
 	const { project, git } = createRepository(config, {
 		[ACTION]: CODE,
 		[TEST]: '',
+		[STARTUP]: CODE,
+		[HELPER]: CODE,
+		'.fallowrc.json': `// ours\n${JSON.stringify({ overrides: [{ files: [STARTUP], rules: { 'coverage-gaps': 'off' } }] })}`,
 		'called.txt': '',
 		'node_modules/.bin/fallow': fallow,
 	})
@@ -28,12 +35,17 @@ function repository(config: object, print: string) {
 	return project
 }
 
-function reports(gate: Gate, mutants: readonly Mutant[], exitCode = 0, failures: readonly object[] = []) {
+function reports(
+	{ coverage = 1, ...gate }: Gate,
+	mutants: readonly Mutant[],
+	exitCode = 0,
+	failures: readonly object[] = [],
+) {
 	const report = {
 		mutants: mutants.map(mutant => {
 			const start = Buffer.byteLength(CODE.slice(0, CODE.indexOf(mutant.code)))
 			return {
-				file: ACTION,
+				file: mutant.file ?? ACTION,
 				line: CODE.slice(0, CODE.indexOf(mutant.code)).split('\n').length,
 				status: mutant.status,
 				span: [start, start + Buffer.byteLength(mutant.code)],
@@ -43,6 +55,7 @@ function reports(gate: Gate, mutants: readonly Mutant[], exitCode = 0, failures:
 		}),
 		baseline_failures: failures,
 		errors: [{ message: 'the tests fail before anything was changed' }],
+		summary: { coverage },
 		gate_outcomes: { 'mutation-min-score': { threshold: 70, ...gate } },
 	}
 	const print = `cat <<'REPORT'\n${JSON.stringify(report)}\nREPORT\nexit ${exitCode}`
@@ -103,8 +116,38 @@ it('lists twenty of them and counts the others', () => {
 	expect(finding?.message).toContain('and 3 more')
 })
 
+const NOT_RUN = { code: "'FORBIDDEN'", to: "''", status: 'no_coverage' }
+/** As fallow answers when no test runs a line of the change: there is no score, so no gate. */
+const UNTESTED = { status: 'skipped', coverage: 0 }
+
+it('fails when no test runs any of the changed code, and lists it', () => {
+	const result = reports(UNTESTED, [NOT_RUN])
+	expect(result).toMatchObject({ findings: [{ rule: 'mutation/never-run' }] })
+	const [finding] = result.status === 'failed' ? result.findings : []
+	expect(finding?.message).toContain(`${ACTION}:3  \`'FORBIDDEN'\` → \`''\`: no test runs this.`)
+})
+
+it('says nothing about code that needs no test, and still names the rest', () => {
+	const excused = [
+		{ ...NOT_RUN, file: STARTUP },
+		{ ...NOT_RUN, file: HELPER },
+		{ ...NOT_RUN, code: 'notReachable(caller)' },
+	]
+	expect(reports(UNTESTED, excused)).toMatchObject({ status: 'skipped', cause: 'notApplicable' })
+	const result = reports(UNTESTED, [...excused, NOT_RUN])
+	const [finding] = result.status === 'failed' ? result.findings : []
+	expect(finding?.message.split('\n')).toHaveLength(2)
+})
+
+it('leaves code that no test runs to the score, once tests run some of the change', () => {
+	expect(reports({ ...PASSED, coverage: 0.1 }, [NOT_RUN])).toMatchObject({ status: 'passed' })
+})
+
 it('skips a change without anything to break', () => {
-	expect(reports({ status: 'skipped' }, [])).toMatchObject({ status: 'skipped', cause: 'notApplicable' })
+	expect(reports({ status: 'skipped', coverage: null }, [])).toMatchObject({
+		status: 'skipped',
+		cause: 'notApplicable',
+	})
 })
 
 it('fails when fallow fails for another reason, and passes on what it said', () => {
@@ -130,4 +173,50 @@ it('skips what it has nothing to say about', () => {
 	expect(summary(mutation(createProject({ kind: 'monorepo' }, {})))).toEqual(['skipped'])
 	expect(mutation(createProject(BACKEND, {}))).toMatchObject({ reason: 'Nothing to check yet' })
 	expect(mutation(createProject(BACKEND, { [TEST]: '' }))).toMatchObject({ status: 'skipped' })
+})
+
+/** A library of a monorepo, checked by the real fallow. No test leads to the changed code, so nothing has to be installed. */
+function workspace(change: Readonly<Record<string, string>>) {
+	const manifest = {
+		name: '@demo/pricing',
+		type: 'module',
+		exports: './src/index.ts',
+		devDependencies: { vitest: '5' },
+	}
+	const { project, git, write } = createRepository(
+		{ kind: 'monorepo' },
+		{
+			'package.json': JSON.stringify({ name: 'demo', workspaces: ['packages/*'] }),
+			'packages/pricing/archkit.json': JSON.stringify(LIBRARY),
+			'packages/pricing/package.json': JSON.stringify(manifest),
+			'packages/pricing/.fallowrc.json': '{ "mutation": { "minScore": 70 } }',
+			'packages/pricing/src/index.ts': 'export const one = 1\n',
+			'packages/pricing/src/__tests__/two.test.ts': "import { it } from 'vitest'\n\nit('adds', () => {})\n",
+		},
+	)
+	git('switch', '-qc', 'feat/x')
+	for (const [file, text] of Object.entries(change)) {
+		write(`packages/pricing/${file}`, text)
+	}
+	return mutation(loadProject(path.join(project.root, 'packages/pricing')))
+}
+
+it('sees in what fallow really reports that no test runs the change', () => {
+	const index = 'export const one = 1\nexport const less = (n: number) => (n > 2 ? n - 1 : n)\n'
+	expect(workspace({ 'src/index.ts': index })).toMatchObject({
+		findings: [{ rule: 'mutation/never-run', message: expect.stringContaining('src/index.ts:2') }],
+	})
+})
+
+it.each([
+	['only types', { 'src/index.ts': 'export const one = 1\nexport type One = typeof one\n' }],
+	[
+		'only a package.json, which the root has too',
+		{ 'package.json': '{ "name": "@demo/pricing", "type": "module" }' },
+	],
+])('skips a change of %s', (_name, change) => {
+	expect(workspace(change)).toMatchObject({
+		status: 'skipped',
+		reason: 'Nothing in this change can be measured',
+	})
 })
