@@ -5,6 +5,7 @@ node "$(dirname "$0")/../../packages/checks/dist/cli.js" init --backend --databa
 git init -q -b main
 # A fresh machine, such as a CI runner, has no name to commit with.
 git config user.name Eval && git config user.email eval@example.com
+sh "$(dirname "$0")/../../packages/checks/scripts/usePacked.sh"
 yarn install
 git add -A && git commit -qnm "chore: start"
 git switch -qc feat/new
