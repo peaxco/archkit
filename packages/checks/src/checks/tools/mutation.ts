@@ -4,6 +4,7 @@ import { DEFAULT_TIMEOUT_MS } from '../../lib/run.ts'
 import type { CheckResult, Finding } from '../../lib/findings.ts'
 import type { Project } from '../../lib/project.ts'
 
+import { browserTested } from './browserTested.ts'
 import { CODE, UNIT_TEST } from './catalog.ts'
 import { listMutants, runMutation, survivors } from './mutationReport.ts'
 import { describeNeverRun, neverRun } from './neverRun.ts'
@@ -43,8 +44,10 @@ export function mutation(project: Project): CheckResult {
 function judge(project: Project, report: MutationReport, exitCode: number): CheckResult {
 	const { status } = report.gate_outcomes['mutation-min-score']
 	const unnoticed = survivors(project.root, report)
-	const missed = neverRun(project, report, unnoticed)
-	const others = unnoticed.filter(mutant => !missed.includes(mutant))
+	const elsewhere = browserTested(project)
+	const measured = unnoticed.filter(({ file }) => !elsewhere.has(file))
+	const missed = neverRun(project, report, measured)
+	const others = measured.filter(mutant => !missed.includes(mutant))
 	const findings = [
 		...untestedRefusals(project, unnoticed),
 		...(status === 'fail' ? [lowScore(project.root, report, others)] : []),
