@@ -1,11 +1,6 @@
-import {
-	isElementAccessExpression,
-	isIdentifier,
-	isPropertyAccessExpression,
-	isStringLiteral,
-} from 'typescript/unstable/ast/is'
-import type { CallExpression } from 'typescript/unstable/ast'
-import type { Symbol as TypeSymbol } from 'typescript/unstable/sync'
+import { isElementAccessExpression, isIdentifier, isPropertyAccessExpression, isStringLiteral } from 'typescript/ast/is'
+import type { CallExpression } from 'typescript/ast'
+import type { Symbol as TypeSymbol } from 'typescript/sync'
 
 import { isDeclaredIn } from '../../lib/types.ts'
 import type { Node, TypedFile } from '../../lib/types.ts'

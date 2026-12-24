@@ -1,7 +1,7 @@
 import { realpathSync } from 'node:fs'
 import path from 'node:path'
 
-import { SyntaxKind } from 'typescript/unstable/ast'
+import { SyntaxKind } from 'typescript/ast'
 import {
 	isCallExpression,
 	isElementAccessExpression,
@@ -9,10 +9,10 @@ import {
 	isPropertyAccessExpression,
 	isPropertyAssignment,
 	isTypeNode,
-} from 'typescript/unstable/ast/is'
-import { API } from 'typescript/unstable/sync'
-import type { Node, SourceFile } from 'typescript/unstable/ast'
-import type { Checker, Type, Symbol as TypeSymbol } from 'typescript/unstable/sync'
+} from 'typescript/ast/is'
+import { API } from 'typescript/sync'
+import type { Node, SourceFile } from 'typescript/ast'
+import type { Checker, Type, Symbol as TypeSymbol } from 'typescript/sync'
 
 import { lineIndex } from './lines.ts'
 import { keepUntilShared } from './sharedWork.ts'
@@ -36,8 +36,8 @@ type Types = {
 }
 
 /**
- * Asks the compiler what things really are, so a rule holds under any name. This part of TypeScript is called unstable, so
- * package.json names one exact version. Without a project that can be read, read gets null.
+ * Asks the compiler what things really are, so a rule holds under any name. This part of TypeScript still changes between
+ * minor versions, so package.json names one exact version. Without a project that can be read, read gets null.
  */
 export function withTypes<Result>(root: string, read: (types: Types | null) => Result): Result {
 	const realRoot = realpathSync(root)
@@ -72,7 +72,7 @@ const sessions = new Map<string, Session>()
 function openSession(realRoot: string): Session {
 	const api = new API({ cwd: realRoot })
 	const config = path.join(realRoot, 'tsconfig.json')
-	const project = api.updateSnapshot({ openProjects: [config] }).getProject(config)
+	const project = api.createSnapshot({ openProjects: [config] }).getConfiguredProject(config)
 	if (project === undefined) {
 		return { api, types: null }
 	}

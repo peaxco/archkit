@@ -1,6 +1,6 @@
-import { SyntaxKind } from 'typescript/unstable/ast'
-import { isBinaryExpression, isPropertyAccessExpression } from 'typescript/unstable/ast/is'
-import { SymbolFlags } from 'typescript/unstable/sync'
+import { SyntaxKind } from 'typescript/ast'
+import { isBinaryExpression, isPropertyAccessExpression } from 'typescript/ast/is'
+import { SymbolFlags } from 'typescript/sync'
 
 import { memberType } from '../../lib/types.ts'
 import type { ProjectKind } from '../../lib/config.ts'

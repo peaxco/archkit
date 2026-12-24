@@ -25,6 +25,7 @@ fail on code and tests that passed before.
 
 - Mutation testing in a backend also breaks code that reaches the database, which fallow leaves out by itself. That is
   where the permission checks are. The score of a backend can move. Meanwhile its tests can't reach the network.
+- archkit's type rules read the code with TypeScript 7.1.2 instead of 7.0.2, and `sync` raises a project's TypeScript to it.
 - A mutation score that is too low is reported as `mutation/low-score`, with each change that no test noticed, and the
   tests that failed before anything was changed as `mutation/test-left-out`.
 

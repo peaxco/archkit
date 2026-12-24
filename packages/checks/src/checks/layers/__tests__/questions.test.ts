@@ -7,8 +7,8 @@ import { layers } from '../layers.ts'
 const counted = vi.hoisted((): number[] => [])
 
 /** The real compiler, which also counts what it's asked. */
-vi.mock('typescript/unstable/sync', async importOriginal => {
-	const real = await importOriginal<typeof import('typescript/unstable/sync')>()
+vi.mock('typescript/sync', async importOriginal => {
+	const real = await importOriginal<typeof import('typescript/sync')>()
 	return {
 		...real,
 		API: class extends real.API {
@@ -16,9 +16,9 @@ vi.mock('typescript/unstable/sync', async importOriginal => {
 				super({ ...options, collectTiming: true })
 			}
 
-			override close(): void {
+			override get close() {
 				counted.push(this.getTimingInfo().totals.requestCount)
-				super.close()
+				return super.close
 			}
 		},
 	}
