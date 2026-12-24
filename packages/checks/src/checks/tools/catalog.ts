@@ -41,7 +41,7 @@ export type Tool = {
 	readonly excused: ((finding: Finding, project: Project) => boolean) | null
 }
 
-export const CODE: readonly ProjectKind[] = ['backend', 'frontend', 'contracts']
+export const CODE: readonly ProjectKind[] = ['backend', 'frontend', 'contracts', 'library']
 /** A live test is left out of the run, and a run that finds no test fails. */
 export const UNIT_TEST = /(?<!\.live)\.test\.tsx?$/
 const DEFAULTS = {
@@ -67,8 +67,12 @@ const FAST_TIMEOUT = 5
  * first one is there, they wait for it. After that, what no domain uses is dead code like any other.
  */
 const UNUSED = new Set(['fallow/unused-export', 'fallow/unused-re-export', 'fallow/test-only-export'])
-const waitsForDomain = ({ rule, file }: Finding, { files }: Project) =>
-	UNUSED.has(rule) && file.startsWith('src/lib/') && !files.some(one => /^src\/domains\/.+\.tsx?$/.test(one))
+const STARTS_WITH_CODE: readonly ProjectKind[] = ['backend', 'frontend']
+const waitsForDomain = ({ rule, file }: Finding, { config, files }: Project) =>
+	STARTS_WITH_CODE.includes(config.kind) &&
+	UNUSED.has(rule) &&
+	file.startsWith('src/lib/') &&
+	!files.some(one => /^src\/domains\/.+\.tsx?$/.test(one))
 
 /** An index.ts that only passes names on has nothing to test. What it names is reported by itself. */
 const UNTESTED_CODE = new Set(['fallow/untested-file', 'fallow/untested-export'])
@@ -194,7 +198,8 @@ export const TOOLS: readonly Tool[] = [
 	{
 		...DEFAULTS,
 		check: 'e2e',
-		scope: ['frontend'],
+		// A library may try its code in a real browser too.
+		scope: ['frontend', 'library'],
 		command: 'playwright',
 		args: ['test'],
 		needs: /\.e2e\.ts$/,

@@ -5,6 +5,7 @@ import { parseFile } from '../../lib/ast.ts'
 import { skipped, toResult } from '../../lib/findings.ts'
 import { parseJsonc } from '../../lib/parseJson.ts'
 import { isGenerated, isTestFile, sourceFiles } from '../../lib/project.ts'
+import { entryPoints } from '../../lib/publicFiles.ts'
 import { foldersFor } from '../structure/folders.ts'
 import type { CheckResult, Finding } from '../../lib/findings.ts'
 import type { Project } from '../../lib/project.ts'
@@ -12,6 +13,7 @@ import type { Project } from '../../lib/project.ts'
 import { checkCode } from './codeRules.ts'
 import { createFolderIndexCheck } from './folderIndexRule.ts'
 import { checkImport } from './importRules.ts'
+import { checkNodeModules } from './libraryRules.ts'
 import { loadedFiles } from './loadedFiles.ts'
 import { createLeavingCheck } from './otherApps.ts'
 import { createResolver } from './resolve.ts'
@@ -23,17 +25,25 @@ import type { Imports } from './testOnlyFiles.ts'
 
 const CHECK = 'layers'
 
+/** For an app, whose files are not for others. */
+const NO_ENTRIES = { published: new Set<string>(), scripts: new Set<string>() }
+
 export function layers(project: Project): CheckResult {
 	const { config } = project
 	if (config.kind === 'monorepo') {
 		return skipped(CHECK, 'notApplicable', 'Checked in each workspace')
 	}
 	const { kind } = config
+	const entries = kind === 'library' ? entryPoints(project.root) : NO_ENTRIES
+	if (entries === null) {
+		return skipped(CHECK, 'toolMissing', "fallow can't list what this library makes public. Run: yarn fallow list")
+	}
+	const { published } = entries
 	const resolve = createResolver(project.root)
-	const checkLeaving = createLeavingCheck(project.root)
+	const checkLeaving = createLeavingCheck(project.root, config)
 	// What a generator writes into an index.ts is not the team's choice, so it keeps nobody out.
 	const written = project.files.filter(file => !isGenerated(config, file))
-	const checkFolderIndex = createFolderIndexCheck(written, foldersFor(kind).units)
+	const checkFolderIndex = createFolderIndexCheck(written, { units: foldersFor(kind).units, published })
 	const files = sourceFiles(project)
 	const production = files.filter(file => !isTestFile(file))
 	const findings = files.flatMap(file => {
@@ -46,23 +56,33 @@ export function layers(project: Project): CheckResult {
 		// Tests may reach any layer, but not the inside of a folder that isn't theirs.
 		return isTestFile(file)
 			? inside
-			: [...edges.flatMap(checkImport), ...inside, ...checkLeaving(parsed), ...checkCode(parsed, kind)]
+			: [
+					...edges.flatMap(checkImport),
+					...inside,
+					...checkLeaving(parsed),
+					...checkCode(parsed, kind),
+					...(kind === 'library' ? checkNodeModules(parsed, config.runsIn) : []),
+				]
 	})
 	return toResult(CHECK, [
 		...findings,
 		// Contracts are used by the apps beside them.
-		...(kind === 'contracts' ? [] : checkTestOnly(project, resolve)),
+		...(kind === 'contracts' ? [] : checkTestOnly(project, resolve, entries)),
 		...checkTypes(project.root, production, config),
 	])
 }
 
-function checkTestOnly(project: Project, resolve: ReturnType<typeof createResolver>): Finding[] {
+function checkTestOnly(
+	project: Project,
+	resolve: ReturnType<typeof createResolver>,
+	{ published, scripts }: NonNullable<ReturnType<typeof entryPoints>>,
+): Finding[] {
 	const { root, config } = project
 	const users = usersOf(project)
 	return [
-		...checkTestOnlyFiles(importsOf(project, resolve), fallowEntries(root)),
-		...checkTestOnlyFields(root, users),
-		...checkTestOnlyOptions(root, users),
+		...checkTestOnlyFiles(importsOf(project, resolve), [...fallowEntries(root), ...published, ...scripts]),
+		...(config.kind === 'library' ? [] : checkTestOnlyFields(root, users)),
+		...checkTestOnlyOptions(root, users, published),
 	].filter(({ file }) => !isGenerated(config, file))
 }
 

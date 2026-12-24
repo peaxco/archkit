@@ -3,12 +3,12 @@ import { run } from '../../lib/run.ts'
 import type { CheckResult, Finding } from '../../lib/findings.ts'
 import type { Project } from '../../lib/project.ts'
 
+import { CODE } from './catalog.ts'
 import { parseCrap } from './parsers.ts'
 import { withUnitRun } from './unitTests.ts'
 import type { UnitRun } from './unitTests.ts'
 
 const CHECK = 'coverage'
-const CODE = new Set(['backend', 'frontend', 'contracts'])
 const TEST = /\.test\.tsx?$/
 /**
  * fallow scores each function by how complex it is and how much of it the tests run (CRAP). The fallow check can only
@@ -17,7 +17,7 @@ const TEST = /\.test\.tsx?$/
  */
 export function coverage(project: Project): CheckResult {
 	const { root, config, files } = project
-	if (!CODE.has(config.kind)) {
+	if (!CODE.includes(config.kind)) {
 		return skipped(CHECK, 'notApplicable', 'Only for an app or a package')
 	}
 	if (!files.some(file => TEST.test(file))) {

@@ -2,6 +2,7 @@ import path from 'node:path'
 
 import { parseFile } from '../../lib/ast.ts'
 import { locate } from '../../lib/location.ts'
+import { publicFiles } from '../../lib/publicFiles.ts'
 import type { ExportedName, Node, ParsedFile } from '../../lib/ast.ts'
 import type { Finding } from '../../lib/findings.ts'
 
@@ -25,6 +26,31 @@ export function checkExports(root: string, files: readonly string[]): Finding[] 
 		const style = styleOf(file)
 		return style === 'unchecked' ? [] : checkFile(parseFile(root, file), style)
 	})
+}
+
+/**
+ * Outside its domains, a library's folders are its own, so a file there is about a topic whatever the folder is called. A
+ * published file gathers what others may use from anywhere in the library, so it may pass on more than its own folder.
+ */
+export function checkLibraryExports(root: string, files: readonly string[]): Finding[] {
+	const [inDomains = [], free = []] = [true, false].map(wanted =>
+		files.filter(file => (locate(file).kind !== 'outside') === wanted),
+	)
+	const published = publicFiles(root)
+	const gathers = (value: ExportedName, file: string) =>
+		(published?.has(file) ?? isIndex(file)) && value.from?.startsWith('.') === true
+	return [
+		...checkExports(root, inDomains),
+		...free
+			.filter(file => !file.endsWith('.d.ts'))
+			.map(file => parseFile(root, file))
+			.flatMap(parsed => [
+				...exportsAll(parsed),
+				...valueExports(parsed)
+					.filter(value => isPassedOn(value, parsed.file) && !gathers(value, parsed.file))
+					.map(value => passedOn(parsed.file, value)),
+			]),
+	]
 }
 
 function styleOf(file: string): Style {
@@ -60,19 +86,22 @@ function checkFile(parsed: ParsedFile, style: Exclude<Style, 'unchecked'>): Find
 	if (style === 'list') {
 		return []
 	}
-	const all = parsed.exportsAll.map(({ from, line }) => ({
+	const values = valueExports(parsed)
+	return [
+		...exportsAll(parsed),
+		...values.filter(value => isPassedOn(value, parsed.file)).map(value => passedOn(parsed.file, value)),
+		...(style === 'one' ? checkOneValue(parsed.file, values) : []),
+	]
+}
+
+function exportsAll({ file, exportsAll: all }: ParsedFile): Finding[] {
+	return all.map(({ from, line }) => ({
 		rule: 'structure/export-all',
-		file: parsed.file,
+		file,
 		line,
 		message: `export * passes on everything ${from} exports, so nobody can tell what this file gives.`,
 		fix: NAME_IT,
 	}))
-	const values = valueExports(parsed)
-	return [
-		...all,
-		...values.filter(value => isPassedOn(value, parsed.file)).map(value => passedOn(parsed.file, value)),
-		...(style === 'one' ? checkOneValue(parsed.file, values) : []),
-	]
 }
 
 function passedOn(file: string, { name, from, line }: ExportedName): Finding {

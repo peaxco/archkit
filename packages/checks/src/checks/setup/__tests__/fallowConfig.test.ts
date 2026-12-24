@@ -5,8 +5,10 @@ import { expect, it } from 'vitest'
 import { z } from 'zod'
 
 import { inlineConfigs } from '../../../commands/inlineConfigs.ts'
+import { run } from '../../../lib/run.ts'
 import { partsOf } from '../../../lib/sharedConfigs.ts'
-import { checkFallowConfig } from '../fallowConfig.ts'
+import { createLibrary } from '../../../testing/createLibrary.ts'
+import { checkFallowConfig, checkLibraryDomains } from '../fallowConfig.ts'
 import type { Part } from '../../../lib/sharedConfigs.ts'
 
 const templateSchema = z.looseObject({
@@ -50,6 +52,31 @@ it("wants the database's settings exactly in a backend with a database", () => {
 
 it('accepts the template for contracts, which has no domains to protect', () => {
 	expect(checkFallowConfig(read('contracts'), 'contracts', [], [])).toEqual([])
+})
+
+const LIBRARY_ZONES = path.resolve(import.meta.dirname, '../../../../configs/fallow.library-domains.json')
+
+it('lets the tests in src/__tests__ use what they test once a library has domains, and shared code still not', () => {
+	const { root } = createLibrary({
+		'.fallowrc.json': readFileSync(LIBRARY_ZONES, 'utf8'),
+		'src/index.ts': "export { tax } from './domains/tax/actions/index.ts'",
+		'src/domains/tax/actions/index.ts': 'export const tax = 1',
+		'src/clamp.ts': 'export const clamp = 1',
+		'src/__tests__/clamp.test.ts':
+			"import { clamp } from '../clamp.ts'\nimport { tax } from '../index.ts'\nclamp + tax",
+		'src/money/price.ts': "import { clamp } from '../clamp.ts'\nexport const price = clamp",
+	})
+	// The real fallow: which zone wins for a file is the point here.
+	const result = run(root, 'fallow', ['--format', 'compact', '--quiet'])
+	const output = result.status === 'finished' ? result.stdout : ''
+	expect(output.match(/^boundary-violation:.*$/gm)).toEqual([
+		expect.stringContaining('src/money/price.ts -> src/clamp.ts'),
+	])
+})
+
+it("wants a library's domains kept apart, as archkit's config does it", () => {
+	expect(checkLibraryDomains(JSON.parse(readFileSync(LIBRARY_ZONES, 'utf8')))).toEqual([])
+	expect(checkLibraryDomains({}).map(({ message }) => message)).toEqual(['It has no boundaries.'])
 })
 
 it('accepts a declared dependency between two domains', () => {

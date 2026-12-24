@@ -8,13 +8,13 @@ import type { Finding } from '../../lib/findings.ts'
 import type { Checker, Node, Type, TypedFile } from '../../lib/types.ts'
 
 type GlobalRule = {
-	/** Where it may be used. */
-	readonly home: string
+	/** Where it may be used, or null for nowhere. */
+	readonly home: string | null
 	readonly find: (checker: Checker) => readonly (Type | undefined)[]
 	readonly text: Pick<Finding, 'rule' | 'message' | 'fix'>
 }
 
-export const ENVIRONMENT: GlobalRule = {
+const ENVIRONMENT: GlobalRule = {
 	home: 'src/env.ts',
 	find: checker => {
 		const node = checker.resolveName('NodeJS', SymbolFlags.Namespace)
@@ -27,6 +27,21 @@ export const ENVIRONMENT: GlobalRule = {
 		message: 'Environment variables are read only in src/env.ts.',
 		fix: 'Add the variable to the schema in src/env.ts and use its typed value.',
 	},
+}
+
+/** Who uses a library decides what it gets, and may have no environment at all. */
+const NO_ENVIRONMENT: GlobalRule = {
+	...ENVIRONMENT,
+	home: null,
+	text: {
+		rule: 'layers/environment',
+		message: "A library reads no environment variables: it can't know what the app that uses it calls them.",
+		fix: 'Take the value as an argument. The app reads it in its own src/env.ts.',
+	},
+}
+
+export function environmentRule(kind: ProjectKind): GlobalRule {
+	return kind === 'library' ? NO_ENVIRONMENT : ENVIRONMENT
 }
 
 const SOCKET_STATES = new Set(['CLOSED', 'CLOSING', 'CONNECTING', 'OPEN'])
@@ -52,13 +67,13 @@ const REQUESTS: GlobalRule = {
  * compiler is asked for these few types once, because asking it about each type in the code takes seconds.
  */
 export function watchGlobals(checker: Checker, kind: ProjectKind): (typed: TypedFile) => Finding[] {
-	const rules = (kind === 'frontend' ? [ENVIRONMENT, REQUESTS] : [ENVIRONMENT]).map(rule => ({
+	const rules = [environmentRule(kind), ...(kind === 'frontend' ? [REQUESTS] : [])].map(rule => ({
 		...rule,
 		ids: new Set(rule.find(checker).flatMap(type => type?.id ?? [])),
 	}))
 	return ({ file, nodes, typeOf, lineOf }) =>
 		rules
-			.filter(({ home }) => !file.startsWith(home))
+			.filter(({ home }) => home === null || !file.startsWith(home))
 			.flatMap(({ ids, text }) =>
 				nodes
 					.filter(node => ids.has(typeOf(node)?.id ?? -1) && !isQuestion(node))

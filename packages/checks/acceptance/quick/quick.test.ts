@@ -9,7 +9,7 @@ const EVALS = path.resolve(import.meta.dirname, '../../../../evals')
 
 afterEach(removeGenerated)
 
-it.each(['backend', 'frontend'] as const)('the %s example passes the fast checks', kind => {
+it.each(['backend', 'frontend', 'library'] as const)('the %s example passes the fast checks', kind => {
 	expect(failures(exampleProject(kind), 'fast')).toEqual([])
 })
 

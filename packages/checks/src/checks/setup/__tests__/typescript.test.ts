@@ -9,9 +9,9 @@ import { checkTypescript } from '../typescript.ts'
 const REPOSITORY = path.resolve(import.meta.dirname, '../../../../../..')
 const BASE = path.join(REPOSITORY, 'packages/checks/configs/tsconfig.node.json')
 
-const messages = (config: object, files: Readonly<Record<string, string>> = {}) => {
+const messages = (config: object, files: Readonly<Record<string, string>> = {}, kind: object = FRONTEND) => {
 	const tsconfig = JSON.stringify({ extends: BASE, include: ['src'], ...config })
-	const project = createProject(FRONTEND, { 'tsconfig.json': tsconfig, 'src/a.ts': '', 'src/b/c.ts': '', ...files })
+	const project = createProject(kind, { 'tsconfig.json': tsconfig, 'src/a.ts': '', 'src/b/c.ts': '', ...files })
 	// The real compiler: what it makes of a config is the point here.
 	symlinkSync(path.join(REPOSITORY, 'node_modules'), path.join(project.root, 'node_modules'))
 	return checkTypescript(project).map(({ file, message }) => `${file}: ${message}`)
@@ -27,6 +27,23 @@ it.each([
 	['the whole check', { noCheck: true }, '"noCheck" switches the type check off.'],
 ])('refuses to switch off %s', (_name, compilerOptions, message) => {
 	expect(messages({ compilerOptions })).toEqual([`tsconfig.json: ${message}`])
+})
+
+it.each([
+	[
+		'anywhere',
+		['ES2024', 'DOM'],
+		['tsconfig.json: It has the types of the DOM, and this library says that it runs anywhere.'],
+	],
+	[
+		'server',
+		['ES2024', 'DOM.Iterable'],
+		['tsconfig.json: It has the types of the DOM, and this library says that it runs on a server.'],
+	],
+	['anywhere', ['ES2024'], []],
+	['browser', ['ES2024', 'DOM'], []],
+])('for a library that runs %s with the types %j', (runsIn, lib, expected) => {
+	expect(messages({ compilerOptions: { lib } }, {}, { kind: 'library', runsIn })).toEqual(expected)
 })
 
 it.each([{ include: ['src/a.ts'] }, { exclude: ['src/b'] }])('notices that %j leaves out a file', config => {
@@ -59,6 +76,19 @@ it.each(['// fallow-ignore-file security-sink -- only our scripts call it', '/* 
 		])
 	},
 )
+
+it.each([
+	['circular-dependency -- they grew together', 'This comment hides files that import each other in a circle.'],
+	[
+		'unused-export, circular-dependency -- both are meant',
+		'This comment hides files that import each other in a circle.',
+	],
+	['-- somebody has a reason for this', 'This comment names no rule, so it silences all of them for the next line.'],
+	['', 'This comment names no rule, so it silences all of them for the next line.'],
+])('refuses fallow-ignore-next-line %s', (rest, start) => {
+	const code = `// fallow-ignore-next-line ${rest}\nexport const a = 1`
+	expect(messages({}, { 'src/a.ts': code })).toEqual([expect.stringContaining(start)])
+})
 
 it('accepts a suppression of one line with its reason', () => {
 	const code = '// fallow-ignore-next-line security-sink -- the path is our own constant\nexport const a = 1'

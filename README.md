@@ -16,7 +16,7 @@ the AI is judgement: names, unions, permissions, and whether a test is worth hav
 | `rules/`                            | What the skills share: types, errors, validation, tests, boundaries, tools |
 | `hooks/`                            | Runs the fast checks when Claude stops, if files changed                   |
 | `packages/checks`                   | The `archkit` command, its configs and the project templates               |
-| `examples/`                         | A backend and a frontend that pass every check, for the skills to point at |
+| `examples/`                         | A backend, a frontend and a library that pass every check                  |
 | `evals/`                            | Test cases for the skills, run with `yarn evals` (see `evals/README.md`)   |
 | `docs/decisions/`                   | Why archkit chose its tools and rules                                      |
 | `packages/checks/CHANGELOG.md`      | What each release changed                                                  |
@@ -150,7 +150,7 @@ archkit is installed at the root.
 | Layers    | Who imports whom, and through which `index.ts`, queries outside models, requests outside `src/lib/http`                  |                                                                                                                                                                                                 |
 | Tools     | TypeScript, Biome, Prettier, fallow (with code no test imports), sherif in a monorepo, staged secrets                    | Unit tests, mutation testing (with permission checks that no test sees refuse), fallow's audit of the branch, new security candidates, complexity against measured coverage, secrets in history |
 | Backend   |                                                                                                                          | Migrations (drizzle-kit and squawk), regenerated files                                                                                                                                          |
-| Frontend  |                                                                                                                          | End-to-end tests, screenshots, bundle size                                                                                                                                                      |
+| Frontend  |                                                                                                                          | End-to-end tests (in a library too), screenshots, bundle size                                                                                                                                   |
 
 fallow's audit fails a change that removes, skips or empties a test, or that makes code over a complexity limit more
 complex still; the setup check already refuses a rule or a threshold turned down. A suppression of one line with a reason

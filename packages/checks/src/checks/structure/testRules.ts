@@ -2,8 +2,16 @@ import type { ProjectKind } from '../../lib/config.ts'
 import type { Finding } from '../../lib/findings.ts'
 
 const TEST_FILE = /\.(test|spec|e2e)\.tsx?$/
-const BACKEND_SUFFIX = /^[^.]+(\.prop|\.live)?\.test\.ts$/
-const FRONTEND_SUFFIX = /^[^.]+(\.test\.tsx?|\.(prop|live)\.test\.ts|\.visual\.test\.tsx|\.e2e\.ts)$/
+
+/** The checks look at src/, so a test beside it, such as in tests/, is run and judged by nobody. */
+export function checkTestsOutsideSource(files: readonly string[]): Finding[] {
+	return files
+		.filter(file => !file.startsWith('src/') && TEST_FILE.test(file))
+		.map(file => ({
+			...testOutsideFolder(file),
+			fix: 'Move it to a __tests__ folder in src/, beside the code it tests.',
+		}))
+}
 
 export function checkTests(files: readonly string[], kind: ProjectKind, units: string): Finding[] {
 	return files.flatMap(file => {
@@ -12,7 +20,10 @@ export function checkTests(files: readonly string[], kind: ProjectKind, units: s
 		if (testsAt === -1) {
 			return TEST_FILE.test(file) ? [testOutsideFolder(file)] : []
 		}
-		return [...checkFolder(file, parts, testsAt, units), ...checkName(file, parts, testsAt, kind, units)]
+		// Outside its domains, a library's folders are its own, so the tests are beside the code wherever that is.
+		const isFree = kind === 'library' && parts[1] !== 'domains'
+		const place = isFree ? [] : checkFolder(file, parts, testsAt, units)
+		return [...place, ...checkName(file, parts, testsAt, kind, units)]
 	})
 }
 
@@ -72,10 +83,26 @@ export function testsFolderOf(folder: string, units: string): string {
 	return `${parts.slice(0, depth).join('/')}/__tests__`
 }
 
-const SUFFIX_FIX = {
-	frontend:
-		'Use <topic>.test.ts(x), .prop.test.ts, .live.test.ts, .visual.test.tsx or .e2e.ts. Helpers go in __tests__/support/.',
-	other: 'Use <topic>.test.ts, .prop.test.ts or .live.test.ts. Helpers go in __tests__/support/.',
+type Names = { readonly suffix: RegExp; readonly fix: string }
+
+const PLAIN: Names = {
+	suffix: /^[^.]+(\.prop|\.live)?\.test\.ts$/,
+	fix: 'Use <topic>.test.ts, .prop.test.ts or .live.test.ts. Helpers go in __tests__/support/.',
+}
+
+const NAMES: Readonly<Record<ProjectKind, Names>> = {
+	backend: PLAIN,
+	contracts: PLAIN,
+	monorepo: PLAIN,
+	frontend: {
+		suffix: /^[^.]+(\.test\.tsx?|\.(prop|live)\.test\.ts|\.visual\.test\.tsx|\.e2e\.ts)$/,
+		fix: 'Use <topic>.test.ts(x), .prop.test.ts, .live.test.ts, .visual.test.tsx or .e2e.ts. Helpers go in __tests__/support/.',
+	},
+	// A library may also try its code in a real browser.
+	library: {
+		suffix: /^[^.]+((\.prop|\.live)?\.test\.tsx?|\.e2e\.ts)$/,
+		fix: 'Use <topic>.test.ts(x), .prop.test.ts, .live.test.ts or .e2e.ts. Helpers go in __tests__/support/.',
+	},
 }
 
 function checkName(
@@ -93,9 +120,9 @@ function checkName(
 	if (first === 'support') {
 		return TEST_FILE.test(file) ? [testAmongHelpers(file)] : []
 	}
-	const suffix = kind === 'frontend' ? FRONTEND_SUFFIX : BACKEND_SUFFIX
+	const { suffix, fix } = NAMES[kind]
 	if (inside.length === 1 && suffix.test(first)) {
-		return checkEndToEnd(file, units)
+		return kind === 'frontend' ? checkEndToEnd(file, units) : []
 	}
 	return [
 		{
@@ -103,7 +130,7 @@ function checkName(
 			file,
 			line: 1,
 			message: `${inside.join('/')} is not a recognised test file.`,
-			fix: SUFFIX_FIX[kind === 'frontend' ? 'frontend' : 'other'],
+			fix,
 		},
 	]
 }

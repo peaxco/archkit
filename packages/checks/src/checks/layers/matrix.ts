@@ -32,10 +32,27 @@ const CONTRACTS: Matrix = {
 	constants: [],
 }
 
-export const MATRICES = { backend: BACKEND, frontend: FRONTEND, contracts: CONTRACTS } as const
+/** For a library that has domains, which it may do without. Nobody calls it over HTTP and it shows nothing. */
+const LIBRARY: Matrix = {
+	actions: ['constants', 'types', 'schemas', 'utils', 'models', 'api', 'state'],
+	models: ['constants', 'types', 'schemas', 'utils'],
+	api: ['constants', 'types', 'schemas', 'utils'],
+	state: ['constants', 'types', 'schemas', 'utils'],
+	schemas: ['constants', 'types'],
+	utils: ['constants', 'types', 'schemas'],
+	constants: ['types'],
+	types: ['constants', 'schemas', 'models'],
+}
+
+export const MATRICES = { backend: BACKEND, frontend: FRONTEND, contracts: CONTRACTS, library: LIBRARY } as const
 
 /**
  * Folders whose index.ts is a domain's public code, and the only ones that may use another domain's code. What a domain
  * lists in schemas/index.ts is public as well, for every folder that may use schemas.
  */
-export const PUBLIC_CODE = { backend: 'actions', frontend: 'features', contracts: 'schemas' } as const
+export const PUBLIC_CODE = {
+	backend: 'actions',
+	frontend: 'features',
+	contracts: 'schemas',
+	library: 'actions',
+} as const
