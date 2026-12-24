@@ -2,6 +2,10 @@
 # packages/checks/package.json and merge. It publishes only after the acceptance tests pass. npm trusts this workflow
 # through trusted publishing (OIDC), so there is no token: the package's settings on npmjs.com name peaxco/archkit and
 # publish.yml, with npm publish allowed.
+#
+# Any step of a job can use the job's permissions, and so can the packages it installs. So the job that npm trusts
+# installs and builds nothing: it publishes the tarball of the pack job. The acceptance tests install packages that no
+# lockfile names, so they have a job of their own, which can't change that tarball.
 name: Publish
 
 on:
@@ -16,24 +20,29 @@ concurrency:
     cancel-in-progress: false
 
 permissions:
-    contents: write # to push the version's tag
-    id-token: write # to prove to npm that this workflow is publishing
+    contents: read
 
 jobs:
-    publish:
+    pack:
         # A run started by hand on another branch would publish code that never reached main.
         if: github.ref == 'refs/heads/main'
-        # npm's trusted publisher for @peax/archkit names this environment, and accepts no run from another.
-        environment: CI
         runs-on: ubuntu-latest
-        # The acceptance tests install and verify a dozen projects, mutation testing included.
-        timeout-minutes: 150
+        timeout-minutes: 20
+        outputs:
+            version: ${{ steps.version.outputs.version }}
+            new: ${{ steps.version.outputs.new }}
+            tarball: ${{ steps.pack.outputs.tarball }}
+            sha256: ${{ steps.pack.outputs.sha256 }}
         steps:
             - uses: actions/checkout@v4
+              with:
+                  persist-credentials: false
 
+            # Without the cache: the acceptance tests of other runs can have written to it, and Yarn doesn't check a cached
+            # package that is for one platform only, such as TypeScript's compiler, which yarn.lock has no checksum for.
             - uses: ./.github/actions/setup
               with:
-                  registry-url: https://registry.npmjs.org
+                  cache: "false"
 
             - name: Is this version on npm yet?
               id: version
@@ -55,35 +64,108 @@ jobs:
                   yarn fallow --format compact --quiet --fail-on-issues
                   yarn test
 
+            # scripts/pack.sh says why it isn't a plain npm pack.
+            - name: Pack
+              id: pack
+              if: steps.version.outputs.new == 'true'
+              working-directory: packages/checks
+              run: |
+                  mkdir "$RUNNER_TEMP/package"
+                  yarn pack:npm --pack-destination "$RUNNER_TEMP/package"
+                  cd "$RUNNER_TEMP/package"
+                  tarball=$(ls)
+                  echo "tarball=$tarball" >> "$GITHUB_OUTPUT"
+                  echo "sha256=$(sha256sum "$tarball" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+
+            - uses: actions/upload-artifact@v4
+              if: steps.version.outputs.new == 'true'
+              with:
+                  name: package
+                  path: ${{ runner.temp }}/package
+                  if-no-files-found: error
+
+    # The last check before publishing: real projects, made by init, must pass the full verify, and known mistakes must be
+    # caught.
+    acceptance:
+        needs: pack
+        if: needs.pack.outputs.new == 'true'
+        runs-on: ubuntu-latest
+        # They install and verify a dozen projects, mutation testing included.
+        timeout-minutes: 150
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  persist-credentials: false
+
+            - uses: ./.github/actions/setup
+
             # Generated projects' end-to-end tests run Chromium here; visual tests bring their own in Docker. The version
             # is the one that init writes into a new frontend.
-            - name: Install Chromium for the acceptance tests
-              if: steps.version.outputs.new == 'true'
+            - name: Install Chromium
               run: |
                   version=$(node -p "require('./packages/checks/templates/frontend/package.json').devDependencies.playwright")
                   npx --yes "playwright@$version" install --with-deps chromium
 
-            # The last check before publishing: real projects, made by init, must pass the full verify, and known mistakes
-            # must be caught. Without CI, as on a laptop: in CI verify fails on every skip, and gitleaks isn't installed here.
+            # Without CI, as on a laptop: in CI verify fails on every skip, and gitleaks isn't installed here.
             - name: Acceptance
-              if: steps.version.outputs.new == 'true'
               env:
                   COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
               run: env -u CI -u GITHUB_ACTIONS yarn test:acceptance
 
-            # With npm, not Yarn: trusted publishing and provenance work with npm only. scripts/release.sh says why it
-            # isn't a plain npm publish.
-            - name: Publish
-              if: steps.version.outputs.new == 'true'
-              working-directory: packages/checks
-              run: yarn release
+    publish:
+        needs: [pack, acceptance]
+        if: needs.pack.outputs.new == 'true'
+        # npm's trusted publisher for @peax/archkit names this environment, and accepts no run from another.
+        environment: CI
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        permissions:
+            contents: read
+            id-token: write # to prove to npm that this workflow is publishing
+        steps:
+            # Only for .nvmrc. Nothing of the repository runs here.
+            - uses: actions/checkout@v4
+              with:
+                  persist-credentials: false
 
-            # Also on a rerun, which is of the same commit: npm has the version by then, so only this step can make up for a
-            # tag push that failed the first time.
-            - name: Tag the version
-              if: steps.version.outputs.new == 'true' || github.run_attempt > 1
+            - uses: actions/setup-node@v4
+              with:
+                  node-version-file: .nvmrc
+                  registry-url: https://registry.npmjs.org
+
+            - uses: actions/download-artifact@v4
+              with:
+                  name: package
+                  path: ${{ runner.temp }}/package
+
+            # With npm, not Yarn: trusted publishing and provenance work with npm only. Outside the folder of the artifact,
+            # because npm reads the .npmrc of the folder it runs in, and only the tarball itself is checked.
+            - name: Publish
+              working-directory: ${{ runner.temp }}
               env:
-                  TAG: v${{ steps.version.outputs.version }}
+                  TARBALL: ${{ needs.pack.outputs.tarball }}
+                  SHA256: ${{ needs.pack.outputs.sha256 }}
+              run: |
+                  echo "$SHA256  $RUNNER_TEMP/package/$TARBALL" | sha256sum --check --strict
+                  npm publish "$RUNNER_TEMP/package/$TARBALL" --provenance --ignore-scripts
+
+    tag:
+        needs: [pack, publish]
+        # Also on a rerun, which is of the same commit: npm has the version by then, so only this job can make up for a tag
+        # push that failed the first time.
+        if: >-
+            !cancelled() && needs.pack.result == 'success' &&
+            (needs.publish.result == 'success' || (needs.pack.outputs.new == 'false' && github.run_attempt > 1))
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions:
+            contents: write # to push the version's tag
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Tag the version
+              env:
+                  TAG: v${{ needs.pack.outputs.version }}
               run: |
                   if git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null; then
                     echo "$TAG is there already."

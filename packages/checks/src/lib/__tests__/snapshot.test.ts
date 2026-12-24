@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import path from 'node:path'
 
 import { afterEach, expect, it, vi } from 'vitest'
@@ -61,6 +61,17 @@ it('copies a worktree, and takes no notice of the index that a commit hook names
 	rmSync(path.join(worktree, 'a.txt'))
 	vi.stubEnv('GIT_INDEX_FILE', path.join(project.root, '.git/index'))
 	expect(withSnapshot(worktree, folder => readdirSync(folder).sort())).toEqual(['.git', 'archkit.json'])
+})
+
+it('uses the git of the system, not one that lies around the temporary folder', () => {
+	const { project, write } = createRepository(FRONTEND, { 'a.txt': 'a' })
+	write('a.txt', 'b')
+	const shared = createFolder({ 'node_modules/.bin/git': '#!/bin/sh\ntouch "$(dirname "$0")/ran"' })
+	chmodSync(path.join(shared, 'node_modules/.bin/git'), 0o755)
+	mkdirSync(path.join(shared, 'tmp'))
+	vi.stubEnv('TMPDIR', path.join(shared, 'tmp'))
+	expect(withSnapshot(project.root, folder => readFileSync(path.join(folder, 'a.txt'), 'utf8'))).toBe('b')
+	expect(existsSync(path.join(shared, 'node_modules/.bin/ran'))).toBe(false)
 })
 
 it('is null where git has nothing to copy', () => {

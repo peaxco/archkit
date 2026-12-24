@@ -66,7 +66,7 @@ export function syncFile(root: string, file: string, expected: string, options: 
 	}
 	const actual = readFileSync(full, 'utf8')
 	if (treatment === 'merged' && parseJson(actual) === null) {
-		return commented(file, actual, expected)
+		return commented(root, file, actual, expected)
 	}
 	const next = updated(treatment, file, actual, expected, options.overwrite)
 	if (next === null) {
@@ -76,7 +76,7 @@ export function syncFile(root: string, file: string, expected: string, options: 
 		return write(full, next, options, { kind: 'updated', needsInstall: treatment === 'packages' })
 	}
 	return treatment === 'projects' && !isSameText(actual, expected)
-		? { kind: 'differs', diff: diffOf(file, actual, expected) }
+		? { kind: 'differs', diff: diffOf(root, file, actual, expected) }
 		: { kind: 'same' }
 }
 
@@ -133,7 +133,7 @@ function write(file: string, text: string, { check }: FileOptions, outcome: Outc
  * A config with comments is not rewritten: the comments would be lost, and they often say why a setting is there. What
  * archkit's settings would change is shown instead, for a person to make by hand.
  */
-function commented(file: string, actual: string, expected: string): Outcome {
+function commented(root: string, file: string, actual: string, expected: string): Outcome {
 	const own = jsonObject.safeParse(parseJsonc(actual))
 	if (!own.success) {
 		return { kind: 'unreadable' }
@@ -142,7 +142,7 @@ function commented(file: string, actual: string, expected: string): Outcome {
 	const merged = mergeJson(file, plain, expected)
 	return merged === null || merged === plain
 		? { kind: 'same' }
-		: { kind: 'commented', diff: diffOf(file, plain, merged) }
+		: { kind: 'commented', diff: diffOf(root, file, plain, merged) }
 }
 
 function mergeJson(file: string, actual: string, expected: string): string | null {
@@ -227,14 +227,14 @@ function withVersions(actual: string): string | null {
 }
 
 /** A unified diff, from the project's file to archkit's. */
-function diffOf(file: string, actual: string, expected: string): string {
+function diffOf(root: string, file: string, actual: string, expected: string): string {
 	const folder = mkdtempSync(path.join(tmpdir(), 'archkit-sync-'))
 	try {
 		const mine = path.join(folder, 'mine')
 		const theirs = path.join(folder, 'archkit')
 		writeFileSync(mine, actual)
 		writeFileSync(theirs, expected)
-		const result = run(folder, 'diff', ['-u', '--label', file, '--label', `${file} (archkit)`, mine, theirs])
+		const result = run(root, 'diff', ['-u', '--label', file, '--label', `${file} (archkit)`, mine, theirs])
 		return result.status === 'finished' ? result.stdout.trimEnd() : ''
 	} finally {
 		rmSync(folder, { recursive: true, force: true })

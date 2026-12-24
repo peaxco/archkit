@@ -245,9 +245,11 @@ The package is `@peax/archkit` in `packages/checks`. To release it:
 2. Run `yarn test:acceptance` once, or label the pull request `acceptance`.
 3. Merge it to `main`.
 
-`.github/workflows/publish.yml` then checks the code, publishes the version if npm doesn't have it yet, with
-provenance, and tags it `v<version>`. It needs no token: on npmjs.com, the package's trusted publisher is GitHub Actions,
-`peaxco/archkit`, `publish.yml`, environment `CI`, with `npm publish` allowed.
+`.github/workflows/publish.yml` then checks the code, packs it, runs the acceptance tests, publishes the tarball if npm
+doesn't have the version yet, with provenance, and tags it `v<version>`. The job that publishes installs and builds
+nothing, because every package it installed could publish too. It needs no token: on npmjs.com, the package's trusted
+publisher is GitHub Actions, `peaxco/archkit`, `publish.yml`, environment `CI`, with `npm publish` allowed. To see what a
+release would contain, run `yarn workspace @peax/archkit pack:npm --dry-run`.
 
 A project made from a checkout depends on it through `portal:`. One made with `npx` depends on the published version.
 Yarn can't link a checkout when the project's TypeScript is another version than the one archkit pins ("Cannot link

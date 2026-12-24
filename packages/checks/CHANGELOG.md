@@ -33,6 +33,16 @@ fail on code and tests that passed before.
 
 - `test-facts` sees `vi.mock(import('./file.ts'))` as a fake of our own code.
 
+### Security
+
+These matter on a machine that several people use, where all of them can write to `/tmp`.
+
+- archkit and the Claude plugin's stop hook no longer run tools from a `node_modules/.bin` around the project that another
+  user could have put there.
+- `archkit sync`, `archkit test-facts` and the `changes` check no longer look for `diff` and `git` around the temporary
+  folder.
+- The stop hook keeps what it remembers in a temporary folder that only its user can use.
+
 ## 0.3.1 - 2026-12-18
 
 ### Fixed

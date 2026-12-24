@@ -3,10 +3,10 @@ name: Setup
 description: Node, Yarn and the packages
 
 inputs:
-    registry-url:
-        description: The npm registry to log in to, for publishing
+    cache:
+        description: Whether to restore and save Yarn's cache, which other runs on main can have written to
         required: false
-        default: ""
+        default: "true"
 
 runs:
     using: composite
@@ -14,7 +14,6 @@ runs:
         - uses: actions/setup-node@v4
           with:
               node-version-file: .nvmrc
-              registry-url: ${{ inputs.registry-url }}
 
         - run: corepack enable
           shell: bash
@@ -25,6 +24,7 @@ runs:
           run: echo "folder=$(yarn config get cacheFolder)" >> "$GITHUB_OUTPUT"
 
         - uses: actions/cache@v4
+          if: inputs.cache == 'true'
           with:
               path: ${{ steps.yarn-cache.outputs.folder }}
               key: yarn-${{ runner.os }}-${{ hashFiles('yarn.lock') }}
