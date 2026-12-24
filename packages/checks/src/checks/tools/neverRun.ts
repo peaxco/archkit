@@ -3,8 +3,10 @@ import path from 'node:path'
 
 import { z } from 'zod'
 
+import { parseFile, walk } from '../../lib/ast.ts'
 import { parseJsonc } from '../../lib/parseJson.ts'
 import { isForTests } from '../../lib/project.ts'
+import type { Node, ParsedFile } from '../../lib/ast.ts'
 import type { Finding } from '../../lib/findings.ts'
 import type { Project } from '../../lib/project.ts'
 
@@ -26,13 +28,17 @@ const fallowSchema = z.object({
 export function neverRun(project: Project, { mutants }: MutationReport, unnoticed: readonly Mutant[]): Mutant[] {
 	const run = new Set(mutants.filter(({ status }) => !NOT_RUN.has(status)).map(functionOf))
 	const excused = withoutTests(project.root)
-	return unnoticed.filter(
+	const missed = unnoticed.filter(
 		mutant =>
 			mutant.status === 'no_coverage' &&
 			!run.has(functionOf(mutant)) &&
 			!isForTests(mutant.file) &&
 			!excused.some(glob => path.matchesGlob(mutant.file, glob)),
 	)
+	return [...Map.groupBy(missed, ({ file }) => file)].flatMap(([file, found]) => {
+		const stubs = stubsIn(parseFile(project.root, file))
+		return found.filter(({ span }) => !stubs.some(([start, end]) => start <= span[0] && span[1] <= end))
+	})
 }
 
 export function describeNeverRun(root: string, missed: readonly Mutant[]): Finding {
@@ -51,6 +57,39 @@ const NOT_RUN = new Set(['no_coverage', 'pruned'])
 /** Two functions can have the same name, so by its place. Code outside every function counts as one for each file. */
 function functionOf({ file, function_span: span }: Mutant): string {
 	return `${file}:${span?.join('-') ?? ''}`
+}
+
+/**
+ * Where the functions are that do nothing but fail, in bytes. They are there not to run: notReachable() itself, or what
+ * stands in for a function until the app passes in the real one.
+ */
+function stubsIn({ program, source }: ParsedFile): (readonly [number, number])[] {
+	const bytes = (offset: number) => Buffer.byteLength(source.slice(0, offset))
+	const stubs: (readonly [number, number])[] = []
+	walk(program, node => {
+		const isFunction =
+			node.type === 'ArrowFunctionExpression' ||
+			node.type === 'FunctionExpression' ||
+			node.type === 'FunctionDeclaration'
+		if (isFunction && node.body !== null && onlyFails(node.body, source)) {
+			stubs.push([bytes(node.start), bytes(node.end)])
+		}
+	})
+	return stubs
+}
+
+/** throw new Error('…'), or Promise.reject(new Error('…')), and nothing before it. */
+function onlyFails(body: Node, source: string): boolean {
+	if (body.type === 'BlockStatement') {
+		const [first] = body.body
+		return first !== undefined && onlyFails(first, source)
+	}
+	if (body.type === 'ReturnStatement') {
+		return body.argument !== null && onlyFails(body.argument, source)
+	}
+	const isReject =
+		body.type === 'CallExpression' && source.slice(body.callee.start, body.callee.end) === 'Promise.reject'
+	return isReject || body.type === 'ThrowStatement'
 }
 
 /** Files that need no test, such as the one that starts the server: .fallowrc.json turns their coverage gaps off. */

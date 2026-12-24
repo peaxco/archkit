@@ -80,7 +80,8 @@ Sometimes a rule is wrong for one line. Then suppress that line, with the reason
   replace the thing itself in the test, as the rules on tests say.
 - `setup/code-owners`: a line in `CODEOWNERS` that matches no file, so nobody is asked for a review. Write the new path.
 - `layers/untyped-package`: see "Not used" in the rules on types. It is the package's mistake, so tell the person.
-- `mutation/never-run`: no test runs what changed in this function. Test the behaviour it is there for, or delete it.
+- `mutation/never-run`: no test runs what changed in this function. Test the behaviour it is there for, or delete it. A
+  function that does nothing but throw or reject needs no test.
 - `coverage/crap`: a complex function that the unit tests barely run, measured in the run of the `tests` check. Code that no
   unit test loads counts as not run. Test its branches, or split it. `yarn fallow` alone guesses this score from the imports,
   so what it says about CRAP can differ. `verify` decides.

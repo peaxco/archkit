@@ -230,6 +230,18 @@ it('sees in what fallow really reports that no test runs the change', () => {
 it.each([
 	['only types', { 'src/index.ts': 'export const one = 1\nexport type One = typeof one\n' }],
 	[
+		'only functions that are there not to run',
+		{
+			'src/index.ts': `export const one = 1
+/** é */
+export function never(value: never): never {
+	throw new Error(\`Not reached: \${JSON.stringify(value)}\`)
+}
+export const actors = { send: () => Promise.reject(new Error('Not provided')) }
+`,
+		},
+	],
+	[
 		'only a package.json, which the root has too',
 		{ 'package.json': '{ "name": "@demo/pricing", "type": "module" }' },
 	],

@@ -16,8 +16,8 @@ is nothing new for `sync` to write.
   one package at a time. At a root that `init` didn't make, `sync` still refuses, and now names this way.
 - `mutation/never-run`: changed code in a function of which no test runs any changed line, also when tests run other parts of
   the change. The score leaves such code out, and without any other code mutation testing was skipped as if there were
-  nothing to measure. Helpers of tests are left out, and so is code that needs no test: what `.fallowrc.json` excuses from
-  `coverage-gaps`, such as `src/server.ts`.
+  nothing to measure. Helpers of tests are left out, and so is code that needs no test: a function that does nothing but
+  throw or reject, and what `.fallowrc.json` excuses from `coverage-gaps`, such as `src/server.ts`.
 
 ### Changed
 
