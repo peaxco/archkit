@@ -207,6 +207,7 @@ sync writes what `init` would write today, as far as archkit owns it:
 | `.husky/*`, `.github/workflows/verify.yml`                     | Adds them when missing. Shows how a changed one differs from archkit's, and replaces it only with `--overwrite`   |
 
 A `tsconfig.json` with its own `module` or `moduleResolution` keeps both: which are right depends on what builds the app.
+A library's `lib` stays too, when `setup` accepts it.
 
 It never touches `src/`. A finding that sync fixes says so.
 
@@ -220,8 +221,9 @@ root. Run it in each library instead:
 cd packages/pricing && yarn run -T archkit sync
 ```
 
-It updates the library's `.fallowrc.json`, `tsconfig.json` and tool versions, as in the table above. It writes nothing outside
-the library, which keeps its name, scripts, `exports` and own settings.
+It updates the library's `.fallowrc.json` and `tsconfig.json`, as in the table above, and raises the tools that archkit runs
+there: `fallow`, `typescript`, `vite` and `vitest`. It writes nothing outside the library, which keeps its name, scripts,
+`exports`, own settings and the versions of its other packages.
 
 ## Deploying a backend to Vercel
 

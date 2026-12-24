@@ -1,7 +1,84 @@
+import { chmodSync, symlinkSync } from 'node:fs'
+import path from 'node:path'
+
 import { expect, it } from 'vitest'
 
-import { BACKEND, createProject } from '../../../testing/createProject.ts'
+import { BACKEND, createProject, FRONTEND, LIBRARY } from '../../../testing/createProject.ts'
 import { coverage } from '../coverage.ts'
+import { runUnitTests } from '../unitTests.ts'
+
+const NODE_MODULES = path.resolve(import.meta.dirname, '../../../../../../node_modules')
+
+/** Stands in for jsdom: vitest has Vite compile the code for a browser, which is another build of each file. */
+const BROWSER = `export default {
+	name: 'browser',
+	viteEnvironment: 'client',
+	setup: () => ({ teardown() {} }),
+}
+`
+
+const VITEST = (environment: string) => `import { defineConfig } from 'vitest/config'
+
+export default defineConfig({
+	test: {
+		projects: [{ test: { name: 'unit', environment: '${environment}', include: ['src/**/__tests__/*.test.ts'] } }],
+	},
+})
+`
+
+/** Nine ways through it, so its score is 90 when no test runs it and 9 when they run all of it. The limit is 30. */
+const PRICE = `type Size = 'xs' | 's' | 'm' | 'l' | 'xl' | 'xxl' | 'one'
+
+/** A type and a comment, which are gone once it is compiled. */
+export function priceOf(size: Size, isMember: boolean): number {
+	if (isMember && size === 'xs') {
+		return 1
+	}
+	if (size === 'xs') {
+		return 2
+	}
+	if (size === 's') {
+		return 3
+	}
+	if (size === 'm') {
+		return 4
+	}
+	if (size === 'l') {
+		return 5
+	}
+	if (size === 'xl') {
+		return 6
+	}
+	if (size === 'xxl') {
+		return 7
+	}
+	return 8
+}
+`
+
+const pricesFor = (sizes: readonly string[]) => `import { expect, it } from 'vitest'
+
+import { priceOf } from '../price.ts'
+
+it.each(${JSON.stringify(sizes)} as const)('has a price for %s', size => {
+	expect(priceOf(size, true)).toBeGreaterThan(0)
+	expect(priceOf(size, false)).toBeGreaterThan(0)
+})
+`
+const EVERY_SIZE = ['xs', 's', 'm', 'l', 'xl', 'xxl', 'one']
+
+/** Runs the unit tests as the tests check does, and then this check, both with the real tools. */
+function measured(files: Readonly<Record<string, string>>, kind: object = LIBRARY) {
+	const project = createProject(kind, {
+		'package.json': '{ "name": "demo", "type": "module", "exports": { ".": "./src/price.ts" } }',
+		'browser.ts': BROWSER,
+		'vitest.config.ts': VITEST(kind === FRONTEND ? './browser.ts' : 'node'),
+		...files,
+	})
+	symlinkSync(NODE_MODULES, path.join(project.root, 'node_modules'))
+	expect(runUnitTests(project.root, ['run', '--project', 'unit'])).toMatchObject({ exitCode: 0 })
+	return coverage(project)
+}
 
 it('skips a project without tests', () => {
 	expect(coverage(createProject(BACKEND, { 'src/a.ts': 'export const a = 1\n' }))).toMatchObject({
@@ -17,4 +94,71 @@ it('skips when the tests check did not run the unit tests', () => {
 
 it('skips the top of a monorepo, which has no code of its own', () => {
 	expect(coverage(createProject({ kind: 'monorepo' }, {}))).toMatchObject({ status: 'skipped' })
+})
+
+it.each([
+	['library', LIBRARY],
+	['backend', BACKEND],
+	['frontend', FRONTEND],
+])('passes a complex function whose branches the tests run: %s', (_, kind) => {
+	const files = { 'src/price.ts': PRICE, 'src/__tests__/price.test.ts': pricesFor(EVERY_SIZE) }
+	expect(measured(files, kind)).toEqual({ status: 'passed', check: 'coverage' })
+})
+
+it('fails the same function when the tests barely run it, and says how much they ran', () => {
+	const files = { 'src/price.ts': PRICE, 'src/__tests__/price.test.ts': pricesFor(['xs']) }
+	expect(measured(files)).toMatchObject({
+		status: 'failed',
+		findings: [
+			{
+				rule: 'coverage/crap',
+				file: 'src/price.ts',
+				line: 4,
+				message: expect.stringMatching(/^priceOf .* run \d+% of it \(CRAP [\d.]+, measured\)\.$/),
+			},
+		],
+	})
+})
+
+it('adds up what several test files run', () => {
+	const files = {
+		'src/price.ts': PRICE,
+		'src/__tests__/small.test.ts': pricesFor(EVERY_SIZE.slice(0, 3)),
+		'src/__tests__/large.test.ts': pricesFor(EVERY_SIZE.slice(3)),
+	}
+	expect(measured(files)).toMatchObject({ status: 'passed' })
+})
+
+it('counts code that no unit test loads as not run, also when a test imports what imports it', () => {
+	const files = {
+		'src/price.ts': PRICE,
+		'src/total.ts':
+			"import { priceOf } from './price.ts'\n\nexport const total = () => priceOf('xs', true) + priceOf('s', true)\n",
+		'src/__tests__/total.test.ts': `import { expect, it, vi } from 'vitest'
+
+import { total } from '../total.ts'
+
+vi.mock('../price.ts', () => ({ priceOf: () => 2 }))
+
+it('adds the prices', () => {
+	expect(total()).toBe(4)
+})
+`,
+	}
+	expect(measured(files)).toMatchObject({
+		findings: [{ file: 'src/price.ts', message: expect.stringContaining('run 0% of it (CRAP 90, measured)') }],
+	})
+})
+
+it('says so when nothing was measured, and gives no score', () => {
+	const project = createProject(BACKEND, {
+		'src/price.ts': PRICE,
+		'src/__tests__/price.test.ts': pricesFor(['xs']),
+		'node_modules/.bin/vitest': '#!/bin/sh\nexit 0\n',
+	})
+	chmodSync(path.join(project.root, 'node_modules/.bin/vitest'), 0o755)
+	runUnitTests(project.root, ['run'])
+	expect(coverage(project)).toMatchObject({
+		findings: [{ rule: 'coverage/failed', message: expect.stringMatching(/^Nothing was measured/) }],
+	})
 })

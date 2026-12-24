@@ -7,6 +7,8 @@ import { z } from 'zod'
 
 import { BIOME_OWN_SETTINGS } from '../checks/setup/biomeConfig.ts'
 import { FALLOW_OWN_SETTINGS } from '../checks/setup/fallowConfig.ts'
+import { acceptsLib } from '../checks/setup/typescript.ts'
+import { hasConfig, loadConfig } from '../lib/config.ts'
 import { isSameText } from '../lib/lines.ts'
 import { readOwnJson } from '../lib/ownFiles.ts'
 import { parseJson, parseJsonc } from '../lib/parseJson.ts'
@@ -24,7 +26,7 @@ import { restore } from './restore.ts'
  * - merged: a config the project may add to. archkit's settings are put back, the project's own stay.
  * - lines: an ignore file. archkit's lines that are missing are added.
  * - projects: a file that teams change, such as a hook. Written when it is missing, else only compared.
- * - packages: package.json. Versions lower than the ones archkit was tested with are raised.
+ * - packages: package.json. Versions lower than the ones archkit was tested with are raised, in one library only the tools'.
  */
 type Treatment = 'archkits' | 'merged' | 'lines' | 'projects' | 'packages'
 
@@ -53,8 +55,13 @@ export type FileOptions = {
 	readonly overwrite: boolean
 }
 
+/** A whole repository, or one library of a monorepo. */
+export type Scope = 'repository' | 'library'
+
+type SyncOptions = FileOptions & { readonly scope: Scope }
+
 /** Brings one file of the project to what init writes now, as far as archkit owns it. */
-export function syncFile(root: string, file: string, expected: string, options: FileOptions): Outcome {
+export function syncFile(root: string, file: string, expected: string, options: SyncOptions): Outcome {
 	const treatment = treatmentOf(file)
 	const full = path.join(root, file)
 	if (treatment === null) {
@@ -65,10 +72,11 @@ export function syncFile(root: string, file: string, expected: string, options: 
 		return treatment === 'packages' ? { kind: 'same' } : write(full, expected, options, { kind: 'added' })
 	}
 	const actual = readFileSync(full, 'utf8')
+	const wanted = path.posix.basename(file) === 'tsconfig.json' ? withOwnChoices(full, actual, expected) : expected
 	if (treatment === 'merged' && parseJson(actual) === null) {
-		return commented(root, file, actual, expected)
+		return commented(root, file, actual, wanted)
 	}
-	const next = updated(treatment, file, actual, expected, options.overwrite)
+	const next = updated(treatment, file, actual, wanted, options)
 	if (next === null) {
 		return { kind: 'unreadable' }
 	}
@@ -103,7 +111,7 @@ function updated(
 	file: string,
 	actual: string,
 	expected: string,
-	overwrite: boolean,
+	{ overwrite, scope }: SyncOptions,
 ): string | null {
 	switch (treatment) {
 		case 'archkits':
@@ -115,7 +123,7 @@ function updated(
 		case 'projects':
 			return overwrite ? expected : actual
 		case 'packages':
-			return withVersions(actual)
+			return withVersions(actual, scope === 'library' ? toolsIn(expected) : () => true)
 		default:
 			return notReachable(treatment)
 	}
@@ -152,9 +160,7 @@ function mergeJson(file: string, actual: string, expected: string): string | nul
 	}
 	const isExact = EXACT[path.posix.basename(file)] ?? (() => false)
 	const merged: JsonObject = { ...own.data }
-	const archkits = jsonObject.parse(JSON.parse(expected))
-	const wanted = path.posix.basename(file) === 'tsconfig.json' ? withOwnModules(archkits, own.data) : archkits
-	for (const [key, value] of Object.entries(wanted)) {
+	for (const [key, value] of Object.entries(jsonObject.parse(JSON.parse(expected)))) {
 		merged[key] = isExact(key) ? value : restore(value, own.data[key])
 	}
 	return isDeepStrictEqual(merged, own.data) ? actual : toJsonText(merged)
@@ -164,20 +170,31 @@ function mergeJson(file: string, actual: string, expected: string): string | nul
 const MODULE_SETTINGS = ['module', 'moduleResolution'] as const
 
 /**
- * archkit's tsconfig without the module settings, when the project has its own. Which are right depends on what builds the
- * app, and layers/untyped-package tells a project to change them.
+ * archkit's tsconfig without the settings that are the project's to choose, when it has its own:
+ * - How modules are found. What is right depends on what builds the app, and layers/untyped-package tells a project to
+ *   change it.
+ * - The "lib" of a library, as far as setup accepts it. Code that uses the library may run where less is there.
  */
-function withOwnModules(archkits: JsonObject, own: JsonObject): JsonObject {
+function withOwnChoices(file: string, actual: string, expected: string): string {
+	const archkits = jsonObject.parse(JSON.parse(expected))
 	const wanted = jsonObject.safeParse(archkits['compilerOptions'])
-	const chosen = jsonObject.safeParse(own['compilerOptions'])
-	if (!wanted.success || !chosen.success || !MODULE_SETTINGS.some(name => name in chosen.data)) {
-		return archkits
+	const own = jsonObject.safeParse(parseJsonc(actual))
+	const chosen = jsonObject.safeParse(own.data?.['compilerOptions'])
+	if (!wanted.success || !chosen.success) {
+		return expected
 	}
-	const compilerOptions = { ...wanted.data }
-	for (const name of MODULE_SETTINGS) {
-		delete compilerOptions[name]
-	}
-	return { ...archkits, compilerOptions }
+	const kept = [
+		...(MODULE_SETTINGS.some(name => name in chosen.data) ? MODULE_SETTINGS : []),
+		...(isLibraryLib(path.dirname(file), chosen.data['lib']) ? ['lib'] : []),
+	]
+	const compilerOptions = Object.fromEntries(Object.entries(wanted.data).filter(([name]) => !kept.includes(name)))
+	return toJsonText({ ...archkits, compilerOptions })
+}
+
+function isLibraryLib(folder: string, own: unknown): boolean {
+	const lib = z.array(z.string()).safeParse(own)
+	const config = hasConfig(folder) ? loadConfig(folder) : null
+	return lib.success && config?.kind === 'library' && acceptsLib(config, lib.data)
 }
 
 /** Lines of archkit's ignore file that the project's lacks, added at its end. Comments are left out. */
@@ -200,27 +217,37 @@ const manifestSchema = z.looseObject({
 	devDependencies: versionsSchema.optional(),
 })
 
+/**
+ * What archkit's checks run in a library: the tools that init gives it. Anything else has to stay at the version that the
+ * rest of the monorepo has. With a zod of its own, a library can't use another package's schemas. vitest wants its own
+ * packages at exactly its version.
+ */
+function toolsIn(expected: string): (name: string, field: string) => boolean {
+	const tools = manifestSchema.parse(JSON.parse(expected)).devDependencies ?? {}
+	return (name, field) => field === 'devDependencies' && (name in tools || name.startsWith('@vitest/'))
+}
+
 /** Raises a dependency that archkit tested with a newer version. A newer one of the project's own stays. */
-function withVersions(actual: string): string | null {
+function withVersions(actual: string, isOurs: (name: string, field: string) => boolean): string | null {
 	const own = jsonObject.safeParse(parseJson(actual))
 	const manifest = manifestSchema.safeParse(own.data)
 	if (!own.success || !manifest.success) {
 		return null
 	}
 	const tested = versionsSchema.parse(readOwnJson('templates/versions.json'))
-	const raise = (dependencies: Readonly<Record<string, string>>) =>
+	const raise = (dependencies: Readonly<Record<string, string>>, field: string) =>
 		Object.fromEntries(
 			Object.entries(dependencies).map(([name, range]) => {
 				const wanted = tested[name]
-				return [name, wanted !== undefined && isLower(range, wanted) ? wanted : range]
+				return [name, wanted !== undefined && isOurs(name, field) && isLower(range, wanted) ? wanted : range]
 			}),
 		)
 	const { dependencies, devDependencies } = manifest.data
 	// From the file as it is: zod puts the keys that it knows first.
 	const next = {
 		...own.data,
-		...(dependencies === undefined ? {} : { dependencies: raise(dependencies) }),
-		...(devDependencies === undefined ? {} : { devDependencies: raise(devDependencies) }),
+		...(dependencies === undefined ? {} : { dependencies: raise(dependencies, 'dependencies') }),
+		...(devDependencies === undefined ? {} : { devDependencies: raise(devDependencies, 'devDependencies') }),
 	}
 	if (isDeepStrictEqual(next, own.data)) {
 		return actual

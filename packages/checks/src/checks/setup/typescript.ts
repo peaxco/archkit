@@ -80,11 +80,14 @@ function checkOptions({ compilerOptions }: ShownConfig): Finding[] {
 }
 
 /** With the DOM's types, code that needs a browser compiles in a library that also runs without one. */
+export function acceptsLib(config: Config, lib: readonly string[]): boolean {
+	return config.kind !== 'library' || config.runsIn === 'browser' || !lib.some(name => /^dom(?:\.|$)/i.test(name))
+}
+
 function checkPlace({ compilerOptions }: ShownConfig, config: Config): Finding[] {
 	const lib = z.array(z.string()).safeParse(compilerOptions['lib'])
 	// Without "lib", TypeScript adds the DOM itself.
-	const hasDom = !lib.success || lib.data.some(name => /^dom(?:\.|$)/i.test(name))
-	if (config.kind !== 'library' || config.runsIn === 'browser' || !hasDom) {
+	if (config.kind !== 'library' || acceptsLib(config, lib.success ? lib.data : ['DOM'])) {
 		return []
 	}
 	return [

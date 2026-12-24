@@ -5,13 +5,14 @@ here: CI fails without one.
 
 ## 0.4.1 - 2026-12-24
 
-`verify` can now fail on changes that passed before: see `mutation/never-run`. No config changed, so there is nothing new for
-`sync` to write.
+`verify` can now fail on changes that passed before: see `mutation/never-run` and `coverage/crap`. No config changed, so there
+is nothing new for `sync` to write.
 
 ### Added
 
 - `archkit sync` inside a library of a monorepo: `cd <folder> && yarn run -T archkit sync`. It updates the library's
-  `.fallowrc.json`, `tsconfig.json` and tool versions, and nothing else in the repository. So a monorepo can move to archkit
+  `.fallowrc.json`, `tsconfig.json` and the versions of archkit's tools (`fallow`, `typescript`, `vite` and `vitest`), and
+  nothing else in the repository. The library's other packages keep the version that the rest of the monorepo has. So a monorepo can move to archkit
   one package at a time. At a root that `init` didn't make, `sync` still refuses, and now names this way.
 - `mutation/never-run`: changed code in a function of which no test runs any changed line, also when tests run other parts of
   the change. The score leaves such code out, and without any other code mutation testing was skipped as if there were
@@ -22,12 +23,22 @@ here: CI fails without one.
 
 - Mutation testing measures only the new lines of a file that moved to a package from elsewhere in the repository, or that git
   doesn't know yet after a move. Code that moved into another file still counts as new.
+- Only the `coverage` check now reports a function that is too complex for how little the tests run of it (`coverage/crap`).
+  The `fallow` and `changes` checks guessed that from the imports, and so failed on code that is tested well. They keep the
+  limits on complexity itself. So the commit hook no longer sees it, and in a project without any unit test nothing scores
+  it: there `fallow/untested-file` reports the code, except the files that `.fallowrc.json` excuses.
+- Coverage settings of the project's own don't count in the `tests` check: archkit measures that run itself.
 - The fixes that `setup` names say `yarn run -T archkit sync`, which works at the root and in a library.
 
 ### Fixed
 
+- `coverage/crap` said "measured", but was fallow's guess from the imports, in every project. vitest stops its workers before
+  Node writes down what they ran, and Node has no source maps for code that Vite compiled. archkit now measures inside
+  vitest's workers, still without a coverage package. A function that the tests run well passes, and one that they barely run
+  fails. Code that no unit test loads counts as not run. When nothing was measured, `coverage/failed` says so.
 - `mutation/failed` on a change to only a workspace's `package.json`, or another file that the root of the monorepo has too.
-- `archkit sync` keeps the order of the fields in `package.json`.
+- `archkit sync` keeps the order of the fields in `package.json`, and the `lib` of a library's `tsconfig.json` when `setup`
+  accepts it.
 
 ## 0.4.0 - 2026-12-24
 

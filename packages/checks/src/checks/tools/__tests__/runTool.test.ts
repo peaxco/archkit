@@ -154,3 +154,15 @@ it('wants no test of an index.ts that only passes names on', () => {
 	expect(fallowSays(line, { 'src/lib/a/index.ts': `${list}\nexport const b = 1` })).toBe('failed')
 	expect(fallowSays('untested-file:src/lib/a.ts', { 'src/lib/a.ts': list })).toBe('failed')
 })
+
+it.each(['fallow', 'changes'])("leaves fallow's guess at untested complexity to the coverage check: %s", check => {
+	const tool = TOOLS.find(one => one.check === check) ?? expect.unreachable(`the catalog has no ${check} check`)
+	const complex = (exceeded: string) =>
+		`high-complexity:src/a.ts:2:pick:cyclomatic=9,cognitive=8,severity=high,exceeded=${exceeded},crap=90.0`
+	const print = (line: string) =>
+		runCommand(check, tmpdir(), 'sh', ['-c', `echo '${line}'; exit 1`], { ...tool, runWith: null })
+	expect(print(complex('crap'))).toEqual({ status: 'passed', check })
+	for (const limits of ['cyclomatic', 'cyclomatic+crap', 'cognitive+crap']) {
+		expect(print(complex(limits))).toMatchObject({ findings: [{ rule: 'fallow/high-complexity' }] })
+	}
+})

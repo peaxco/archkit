@@ -81,7 +81,9 @@ Sometimes a rule is wrong for one line. Then suppress that line, with the reason
 - `setup/code-owners`: a line in `CODEOWNERS` that matches no file, so nobody is asked for a review. Write the new path.
 - `layers/untyped-package`: see "Not used" in the rules on types. It is the package's mistake, so tell the person.
 - `mutation/never-run`: no test runs what changed in this function. Test the behaviour it is there for, or delete it.
-- `coverage/crap`: a complex function that the tests barely run. Test its branches, or split it.
+- `coverage/crap`: a complex function that the unit tests barely run, measured in the run of the `tests` check. Code that no
+  unit test loads counts as not run. Test its branches, or split it. `yarn fallow` alone guesses this score from the imports,
+  so what it says about CRAP can differ. `verify` decides.
 - fallow's audit fails a change that removes or skips a test, or makes code over a complexity limit more complex. Undo
   that part of the change: these guard the next person too. A new suppression is only a warning, so that a review reads
   its reason. Never `fallow-ignore-file`: verify refuses it, because it also hides what the file gains later.

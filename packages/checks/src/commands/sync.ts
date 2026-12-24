@@ -13,7 +13,7 @@ import type { Config } from '../lib/config.ts'
 import { expectedFiles, libraryFiles } from './projectFiles.ts'
 import { syncFile } from './syncFiles.ts'
 import type { Layout, Library } from './projectFiles.ts'
-import type { FileOptions, Outcome } from './syncFiles.ts'
+import type { FileOptions, Outcome, Scope } from './syncFiles.ts'
 import type { FilePlan } from './templates.ts'
 
 type Synced = { readonly file: string; readonly outcome: Outcome }
@@ -21,9 +21,6 @@ type Synced = { readonly file: string; readonly outcome: Outcome }
 type SyncResult =
 	| { readonly status: 'refused'; readonly reason: string }
 	| { readonly status: 'synced'; readonly scope: Scope; readonly files: readonly Synced[] }
-
-/** A whole repository, or one library of a monorepo. */
-type Scope = 'repository' | 'library'
 
 /**
  * Brings archkit's files up to this version of archkit, as init would write them now. At the top that is the whole
@@ -36,10 +33,11 @@ export function sync(root: string, options: FileOptions): SyncResult {
 	if (typeof plan === 'string') {
 		return refused(plan)
 	}
+	const scope = monorepo === root ? 'repository' : 'library'
 	const files = [...plan]
-		.map(([file, expected]) => ({ file, outcome: syncFile(root, file, expected, options) }))
+		.map(([file, expected]) => ({ file, outcome: syncFile(root, file, expected, { ...options, scope }) }))
 		.filter(({ outcome }) => outcome.kind !== 'same')
-	return { status: 'synced', scope: monorepo === root ? 'repository' : 'library', files }
+	return { status: 'synced', scope, files }
 }
 
 function repositoryFiles(root: string): FilePlan | string {
