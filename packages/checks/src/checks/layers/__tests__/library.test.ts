@@ -1,0 +1,90 @@
+import { expect, it } from 'vitest'
+
+import { createLibrary } from '../../../testing/createLibrary.ts'
+import { createProject, LIBRARY, summary } from '../../../testing/createProject.ts'
+import { layers } from '../layers.ts'
+
+const check = (files: Record<string, string>, config: object = LIBRARY) => summary(layers(createLibrary(files, config)))
+
+it('says that it could not check when nothing tells what is public', () => {
+	const files = { 'package.json': '{ broken', 'src/index.ts': 'export const a = 1' }
+	expect(summary(layers(createProject(LIBRARY, { ...files, '.fallowrc.json': '{ broken' })))).toEqual(['skipped'])
+})
+
+it('takes what package.json makes public for used, and asks for the rest', () => {
+	const files = {
+		'src/index.ts': 'export const half = 2',
+		'src/price/third.ts': 'export const third = 3',
+		'src/__tests__/index.test.ts': "import { half } from '../index.ts'\nhalf.toFixed()",
+		'src/price/__tests__/third.test.ts': "import { third } from '../third.ts'\nthird.toFixed()",
+	}
+	expect(check(files)).toEqual(['layers/only-tests-use-it src/price/third.ts:1'])
+})
+
+it('takes a file for public that .fallowrc.json names, for a build that renames it', () => {
+	const files = {
+		'.fallowrc.json': '{ "entry": ["src/entries/tax.ts"] }',
+		'src/entries/tax.ts': 'export const tax = 1',
+		'src/entries/__tests__/tax.test.ts': "import { tax } from '../tax.ts'\ntax.toFixed()",
+	}
+	expect(check(files)).toEqual(['passed'])
+})
+
+it('lets its own code past a public index.ts, and not past a private one', () => {
+	const files = {
+		'src/price/index.ts': "export { price } from './price.ts'",
+		'src/price/price.ts': 'export const price = 1',
+		'src/tax/index.ts': "export { tax } from './tax.ts'",
+		'src/tax/tax.ts': 'export const tax = 1',
+		'src/index.ts':
+			"import { price } from './price/price.ts'\nimport { tax } from './tax/tax.ts'\nexport const sum = price + tax",
+	}
+	expect(check(files)).toEqual(['layers/folder-internals src/index.ts:2'])
+})
+
+it.each(['process.env.MODE', 'import.meta.env.VITE_FOO'])('refuses %s everywhere, also in src/env.ts', code => {
+	const files = { 'src/index.ts': "export { mode } from './env.ts'", 'src/env.ts': `export const mode = ${code}` }
+	expect(check(files)).toEqual(['layers/environment src/env.ts:1'])
+})
+
+it("keeps Node's modules to a library for servers, except for their types", () => {
+	const code =
+		"import { join } from 'node:path'\nimport type { Stats } from 'node:fs'\nexport const a = (s: Stats) => join('a', String(s.size))"
+	expect(check({ 'src/index.ts': code })).toEqual(['layers/server-only-module src/index.ts:1'])
+	expect(check({ 'src/index.ts': code }, { kind: 'library', runsIn: 'browser' })).toEqual([
+		'layers/server-only-module src/index.ts:1',
+	])
+	expect(check({ 'src/index.ts': code }, { kind: 'library', runsIn: 'server' })).toEqual(['passed'])
+})
+
+it('judges an option that only tests pass, unless others can pass it', () => {
+	const code = 'export const NAME = (at: number, { step = 1 }: { step?: number } = {}) => at + step'
+	const use = (name: string, from: string) => `import { ${name} } from '${from}'\n${name}(1, { step: 2 }).toFixed()`
+	const files = {
+		'src/index.ts': `import { inner } from './inner.ts'\n${code.replace('NAME', 'outer')}\nexport const both = inner(1)`,
+		'src/inner.ts': code.replace('NAME', 'inner'),
+		'src/__tests__/index.test.ts': use('outer', '../index.ts'),
+		'src/__tests__/inner.test.ts': use('inner', '../inner.ts'),
+	}
+	expect(check(files)).toEqual(['layers/only-tests-pass-it src/inner.ts:1'])
+})
+
+it('applies the rules of domains to the ones it has, and none outside them', () => {
+	const files = {
+		'src/domains/price/index.ts': 'export const price = 1',
+		'src/domains/price/models/prices.ts': 'export const prices = [1]',
+		'src/domains/price/actions/getPrice.ts':
+			"import { prices } from '../models/prices.ts'\nexport const getPrice = () => prices",
+		'src/domains/price/utils/round.ts':
+			"import { getPrice } from '../actions/getPrice.ts'\nexport const round = getPrice",
+		'src/domains/tax/utils/tax.ts':
+			"import { getPrice } from '../../price/actions/getPrice.ts'\nexport const tax = getPrice",
+		'src/actions/a.ts': 'export const a = 1',
+		'src/utils/b.ts': "import { a } from '../actions/a.ts'\nexport const b = a",
+	}
+	expect(check(files)).toEqual([
+		'layers/index-is-types-only src/domains/price/index.ts:1',
+		'layers/direction src/domains/price/utils/round.ts:1',
+		'layers/cross-domain-code src/domains/tax/utils/tax.ts:1',
+	])
+})

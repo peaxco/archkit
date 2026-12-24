@@ -55,26 +55,33 @@ export function repoParts(project: Project): Part[] {
 	return [...new Set(configs.flatMap(config => partsOf(config)))]
 }
 
-/** Folders that Yarn installs, but that no check looks at. */
-export function uncheckedWorkspaces({ root, config }: Project): string[] {
+/** Every workspace of a monorepo, whether archkit checks it or not, relative to its root. */
+export function workspaceFolders(root: string): string[] {
 	const manifest = path.join(root, 'package.json')
-	if (config.kind !== 'monorepo' || !existsSync(manifest)) {
+	if (!existsSync(manifest)) {
 		return []
 	}
 	// A package.json that can't be read is reported by setup. Here it only means that no workspace can be found.
 	const parsed = manifestSchema.safeParse(parseJson(readFileSync(manifest, 'utf8')))
-	if (!parsed.success) {
-		return []
-	}
-	const { workspaces } = parsed.data
-	const excused = new Set(config.unchecked.map(exemption => exemption.path))
+	const patterns = (parsed.data?.workspaces ?? []).map(pattern => pattern.replace(/\/$/, ''))
+	// Yarn leaves out what a pattern with "!" in front names.
+	const left = patterns.filter(pattern => pattern.startsWith('!')).map(pattern => pattern.slice(1))
 	return globSync(
-		workspaces.map(pattern => `${pattern.replace(/\/$/, '')}/package.json`),
+		patterns.filter(pattern => !pattern.startsWith('!')).map(pattern => `${pattern}/package.json`),
 		{ cwd: root, exclude: ['**/node_modules'] },
 	)
 		.map(file => path.dirname(file).replaceAll(path.sep, '/'))
-		.filter(folder => !hasConfig(path.join(root, folder)) && !excused.has(folder))
+		.filter(folder => !left.some(pattern => path.matchesGlob(folder, pattern)))
 		.sort()
+}
+
+/** Folders that Yarn installs, but that no check looks at. */
+export function uncheckedWorkspaces({ root, config }: Project): string[] {
+	if (config.kind !== 'monorepo') {
+		return []
+	}
+	const excused = new Set(config.unchecked.map(exemption => exemption.path))
+	return workspaceFolders(root).filter(folder => !hasConfig(path.join(root, folder)) && !excused.has(folder))
 }
 
 /** Generated paths of the project, and in a monorepo those of its workspaces, relative to its root. */

@@ -60,6 +60,19 @@ it.each(['// fallow-ignore-file security-sink -- only our scripts call it', '/* 
 	},
 )
 
+it.each([
+	['circular-dependency -- they grew together', 'This comment hides files that import each other in a circle.'],
+	[
+		'unused-export, circular-dependency -- both are meant',
+		'This comment hides files that import each other in a circle.',
+	],
+	['-- somebody has a reason for this', 'This comment names no rule, so it silences all of them for the next line.'],
+	['', 'This comment names no rule, so it silences all of them for the next line.'],
+])('refuses fallow-ignore-next-line %s', (rest, start) => {
+	const code = `// fallow-ignore-next-line ${rest}\nexport const a = 1`
+	expect(messages({}, { 'src/a.ts': code })).toEqual([expect.stringContaining(start)])
+})
+
 it('accepts a suppression of one line with its reason', () => {
 	const code = '// fallow-ignore-next-line security-sink -- the path is our own constant\nexport const a = 1'
 	expect(messages({}, { 'src/a.ts': code })).toEqual([])

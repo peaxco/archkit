@@ -1,10 +1,10 @@
-import { mkdirSync, symlinkSync } from 'node:fs'
 import path from 'node:path'
 
 import { expect, it } from 'vitest'
 
 import { loadProject } from '../../../lib/project.ts'
-import { BACKEND, createFolder, FRONTEND, summary } from '../../../testing/createProject.ts'
+import { createMonorepo } from '../../../testing/createMonorepo.ts'
+import { BACKEND, FRONTEND, LIBRARY, summary } from '../../../testing/createProject.ts'
 import { createTypedProject, TSCONFIG } from '../../../testing/createTypedProject.ts'
 import { layers } from '../layers.ts'
 
@@ -88,19 +88,15 @@ it('accepts a file of the same project outside src', () => {
 	expect(check(FRONTEND, { 'src/utils/b.ts': `import manifest from '../../package.json'` })).toEqual(['passed'])
 })
 
-/** Yarn links each workspace into node_modules, under its name. */
-const importsFrom = (config: object) => {
-	const root = createFolder({
-		'archkit.json': '{"kind":"monorepo"}',
-		'web/archkit.json': JSON.stringify(FRONTEND),
+const importsFrom = (config: object, own: object = FRONTEND) => {
+	const root = createMonorepo(['other'], {
+		'web/archkit.json': JSON.stringify(own),
 		'web/tsconfig.json': TSCONFIG,
 		'web/src/utils/b.ts': `import { a } from '@demo/other/src/a.ts'\nexport const b = a`,
 		'other/package.json': '{"name":"@demo/other"}',
 		'other/src/a.ts': 'export const a = 1',
 		...config,
 	})
-	mkdirSync(path.join(root, 'node_modules/@demo'), { recursive: true })
-	symlinkSync(path.join(root, 'other'), path.join(root, 'node_modules/@demo/other'))
 	return summary(layers(loadProject(path.join(root, 'web'))))
 }
 
@@ -113,6 +109,52 @@ it('keeps another app out, also under its package name', () => {
 it('accepts the contracts, and a shared package that archkit does not check', () => {
 	expect(importsFrom({ 'other/archkit.json': '{"kind":"contracts"}' })).toEqual(['passed'])
 	expect(importsFrom({})).toEqual(['passed'])
+})
+
+const library = (runsIn: string) => ({ kind: 'library', runsIn })
+
+it.each([
+	[FRONTEND, 'anywhere'],
+	[FRONTEND, 'browser'],
+	[BACKEND, 'server'],
+	[LIBRARY, 'anywhere'],
+	[library('server'), 'server'],
+])('lets %j import a library that runs %s', (own, runsIn) => {
+	expect(importsFrom({ 'other/archkit.json': JSON.stringify(library(runsIn)) }, own)).toEqual(['passed'])
+})
+
+it.each([
+	[FRONTEND, 'server'],
+	[BACKEND, 'browser'],
+	[LIBRARY, 'server'],
+	[LIBRARY, 'browser'],
+	[{ kind: 'contracts' }, 'server'],
+])('keeps %j from a library that runs only in a %s', (own, runsIn) => {
+	expect(importsFrom({ 'other/archkit.json': JSON.stringify(library(runsIn)) }, own)).toEqual([
+		'layers/library-runs-elsewhere src/utils/b.ts:1',
+	])
+})
+
+it('knows a library also before its first build, when the file it exports is not there yet', () => {
+	const files = {
+		'other/archkit.json': JSON.stringify(library('server')),
+		'other/package.json': '{"name":"@demo/other","exports":{"./src/a.ts":"./dist/a.js"}}',
+	}
+	expect(importsFrom(files)).toEqual(['layers/library-runs-elsewhere src/utils/b.ts:1'])
+})
+
+it('accepts the types of a library that runs elsewhere, but not those of an app', () => {
+	const code = "import type { a } from '@demo/other/src/a.ts'\nexport type A = typeof a"
+	const imports = (config: object) =>
+		importsFrom({ 'web/src/utils/b.ts': code, 'other/archkit.json': JSON.stringify(config) })
+	expect(imports(library('server'))).toEqual(['passed'])
+	expect(imports(BACKEND)).toEqual(['layers/outside-project src/utils/b.ts:1'])
+})
+
+it('keeps a library from importing an app', () => {
+	expect(importsFrom({ 'other/archkit.json': JSON.stringify(BACKEND) }, LIBRARY)).toEqual([
+		'layers/outside-project src/utils/b.ts:1',
+	])
 })
 
 it('checks an import() whose path is in backquotes like any other import', () => {

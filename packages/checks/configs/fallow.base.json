@@ -24,6 +24,7 @@
 		"require-suppression-reason": "error",
 		"stale-suppressions": "error",
 		"policy-violation": "error",
+		"circular-dependencies": "error",
 		"re-export-cycle": "error",
 		"package-cycle": "error",
 		"unused-dev-dependencies": "error",

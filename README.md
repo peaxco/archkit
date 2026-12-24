@@ -16,7 +16,7 @@ the AI is judgement: names, unions, permissions, and whether a test is worth hav
 | `rules/`                            | What the skills share: types, errors, validation, tests, boundaries, tools |
 | `hooks/`                            | Runs the fast checks when Claude stops, if files changed                   |
 | `packages/checks`                   | The `archkit` command, its configs and the project templates               |
-| `examples/`                         | A backend and a frontend that pass every check, for the skills to point at |
+| `examples/`                         | A backend, a frontend and a library that pass every check                  |
 | `evals/`                            | Test cases for the skills, run with `yarn evals` (see `evals/README.md`)   |
 | `docs/decisions/`                   | Why archkit chose its tools and rules                                      |
 | `packages/checks/CHANGELOG.md`      | What each release changed                                                  |

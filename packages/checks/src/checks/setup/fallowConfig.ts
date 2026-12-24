@@ -69,6 +69,7 @@ const ONE_FILE = /^[^*?[\]{}!]+\.\w+$/
 const PUBLIC_FILES = {
 	backend: ['index.ts', 'actions/index.ts', 'routes/index.ts', 'schemas/index.ts'],
 	frontend: ['index.ts', 'features/index.ts', 'schemas/index.ts'],
+	library: ['index.ts', 'actions/index.ts', 'schemas/index.ts'],
 } as const
 
 /**
@@ -107,8 +108,23 @@ export function checkFallowConfig(
 		...checkOverrides(config, shared),
 		...checkIgnored(config, exempt, shared),
 		...checkLevels(config, shared),
-		...(kind === 'backend' || kind === 'frontend' ? checkBoundaries(config.boundaries, PUBLIC_FILES[kind]) : []),
+		...(kind === 'backend' || kind === 'frontend'
+			? checkBoundaries(config.boundaries, PUBLIC_FILES[kind], 'the archkit template')
+			: []),
 	]
+}
+
+/** A library may do without domains. Once it has some, nothing but these settings keeps them apart. */
+export function checkLibraryDomains(raw: unknown): Finding[] {
+	const parsed = fallowSchema.safeParse(raw)
+	// checkFallowConfig reports one with another shape.
+	return parsed.success
+		? checkBoundaries(
+				parsed.data.boundaries,
+				PUBLIC_FILES.library,
+				'node_modules/@peax/archkit/configs/fallow.library-domains.json',
+			)
+		: []
 }
 
 /** archkit's settings are all there: the shared ones unchanged, the lists the project may grow with every item. */
@@ -191,9 +207,13 @@ function checkLevels({ rules }: FallowConfig, shared: FallowConfig): Finding[] {
 	)
 }
 
-function checkBoundaries(boundaries: Boundaries | undefined, publicFiles: readonly string[]): Finding[] {
+function checkBoundaries(
+	boundaries: Boundaries | undefined,
+	publicFiles: readonly string[],
+	source: string,
+): Finding[] {
 	if (boundaries === undefined) {
-		return [problem('It has no boundaries.', orSync('Copy "boundaries" from the archkit template.'))]
+		return [problem('It has no boundaries.', orSync(`Copy "boundaries" from ${source}.`))]
 	}
 	const isCovered =
 		boundaries.coverage?.requireAllFiles === true &&

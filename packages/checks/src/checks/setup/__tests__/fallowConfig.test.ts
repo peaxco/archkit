@@ -6,7 +6,7 @@ import { z } from 'zod'
 
 import { inlineConfigs } from '../../../commands/inlineConfigs.ts'
 import { partsOf } from '../../../lib/sharedConfigs.ts'
-import { checkFallowConfig } from '../fallowConfig.ts'
+import { checkFallowConfig, checkLibraryDomains } from '../fallowConfig.ts'
 import type { Part } from '../../../lib/sharedConfigs.ts'
 
 const templateSchema = z.looseObject({
@@ -50,6 +50,12 @@ it("wants the database's settings exactly in a backend with a database", () => {
 
 it('accepts the template for contracts, which has no domains to protect', () => {
 	expect(checkFallowConfig(read('contracts'), 'contracts', [], [])).toEqual([])
+})
+
+it("wants a library's domains kept apart, as archkit's config does it", () => {
+	const file = path.resolve(import.meta.dirname, '../../../../configs/fallow.library-domains.json')
+	expect(checkLibraryDomains(JSON.parse(readFileSync(file, 'utf8')))).toEqual([])
+	expect(checkLibraryDomains({}).map(({ message }) => message)).toEqual(['It has no boundaries.'])
 })
 
 it('accepts a declared dependency between two domains', () => {

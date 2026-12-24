@@ -1,0 +1,45 @@
+import { expect, it } from 'vitest'
+
+import { createLibrary } from '../../../testing/createLibrary.ts'
+import { createProject, LIBRARY } from '../../../testing/createProject.ts'
+import { setup } from '../setup.ts'
+
+const problems = (config: object, files: Readonly<Record<string, string>>, rule: string) => {
+	const result = setup(config === LIBRARY ? createLibrary(files) : createProject(config, files))
+	return result.status === 'failed'
+		? result.findings.filter(finding => finding.rule === rule).map(({ message }) => message)
+		: []
+}
+
+const withExports = (exports: unknown) => {
+	const files = { 'package.json': JSON.stringify({ name: 'demo', exports }), 'src/index.ts': 'export const a = 1' }
+	return problems(LIBRARY, files, 'setup/package-exports')
+}
+
+it.each([
+	['one file', './src/index.ts'],
+	['names and conditions', { '.': { types: './dist/index.d.ts', default: './src/index.ts' } }],
+	['what a build makes of src', { '.': './dist/index.js' }],
+	['a private path', { '.': './src/index.ts', './inside/*': null }],
+])('accepts exports with %s', (_name, exports) => {
+	expect(withExports(exports)).toEqual([])
+})
+
+it.each([
+	['no exports', undefined, 'It has no "exports", so others can import any file of this library.'],
+	['a file that is gone', { './b': './src/b.ts' }, '"exports" names ./src/b.ts, and there is no such file.'],
+	['nothing in src', {}, '"exports" leads to no file in src/.'],
+])('refuses %s', (_name, exports, message) => {
+	expect(withExports(exports)).toEqual([message])
+})
+
+it('leaves the exports of contracts alone', () => {
+	expect(problems({ kind: 'contracts' }, { 'package.json': '{"name":"demo"}' }, 'setup/package-exports')).toEqual([])
+})
+
+it('wants boundaries in fallow only once the library has domains', () => {
+	const files = { '.fallowrc.json': '{}' }
+	const domains = { ...files, 'src/domains/price/index.ts': 'export type Price = number' }
+	expect(problems(LIBRARY, files, 'setup/fallow')).not.toContain('It has no boundaries.')
+	expect(problems(LIBRARY, domains, 'setup/fallow')).toContain('It has no boundaries.')
+})

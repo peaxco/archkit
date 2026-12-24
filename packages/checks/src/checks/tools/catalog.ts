@@ -41,7 +41,7 @@ export type Tool = {
 	readonly excused: ((finding: Finding, project: Project) => boolean) | null
 }
 
-export const CODE: readonly ProjectKind[] = ['backend', 'frontend', 'contracts']
+export const CODE: readonly ProjectKind[] = ['backend', 'frontend', 'contracts', 'library']
 /** A live test is left out of the run, and a run that finds no test fails. */
 export const UNIT_TEST = /(?<!\.live)\.test\.tsx?$/
 const DEFAULTS = {

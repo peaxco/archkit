@@ -80,6 +80,8 @@ function layoutOf(root: string): Layout | string {
 			return { kind: 'frontend' }
 		case 'contracts':
 			return 'contracts belongs to a monorepo. Run sync at the root of the repository.'
+		case 'library':
+			return 'sync does not know libraries yet. Compare the configs with those of another package.'
 		case 'monorepo':
 			return monorepoLayout(root)
 		default:
