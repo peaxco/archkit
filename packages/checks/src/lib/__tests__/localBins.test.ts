@@ -1,4 +1,4 @@
-import { chmodSync } from 'node:fs'
+import { chmodSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
 
 import { beforeEach, expect, it, vi } from 'vitest'
@@ -61,6 +61,38 @@ it.each(PLACES.flatMap(place => [[place, 'statSync'] as const, [place, 'lstatSyn
 		expect(localBins(root)).toContain(path.join(root, BIN))
 	},
 )
+
+it('leaves out tools around the project that a group can change, unless it can change the project too', () => {
+	const { around, root } = projectBeside()
+	chmodSync(path.join(around, BIN), 0o775)
+	chmodSync(root, 0o755)
+	expect(localBins(root)).not.toContain(path.join(around, BIN))
+	chmodSync(root, 0o775)
+	expect(localBins(root)).toContain(path.join(around, BIN))
+})
+
+it("has a project's own tools when everyone can write to them, or a third user owns them, as with a container", () => {
+	const { root } = projectBeside()
+	const places = PLACES.map(place => path.join(root, place))
+	for (const place of places) {
+		chmodSync(place, 0o777)
+	}
+	expect(localBins(root)).toContain(path.join(root, BIN))
+	for (const place of places) {
+		foreign.statSync.add(place)
+		foreign.lstatSync.add(place)
+	}
+	expect(localBins(root)).toContain(path.join(root, BIN))
+})
+
+it('takes the tools at the top of the git checkout for its own, but not in a folder that everyone can write to', () => {
+	const { around, root } = projectBeside()
+	mkdirSync(path.join(around, '.git'))
+	chmodSync(path.join(around, BIN), 0o777)
+	expect(localBins(root)).toContain(path.join(around, BIN))
+	chmodSync(around, 0o777)
+	expect(localBins(root)).not.toContain(path.join(around, BIN))
+})
 
 it("has a project's own tools when its owner is not this user, as in a container that runs as root", () => {
 	const { root } = projectBeside()

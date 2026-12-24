@@ -3,7 +3,7 @@
 Every release of `@peax/archkit`, newest first. A pull request that raises `version` in `package.json` adds its section
 here: CI fails without one.
 
-## Unreleased
+## 0.4.0 - 2026-12-24
 
 After updating, run `yarn archkit sync`: `biome.json` and `.fallowrc.json` get new rules, and `setup` fails until they have
 them. `verify` can now fail on code and tests that passed before.
