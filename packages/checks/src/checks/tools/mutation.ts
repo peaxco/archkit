@@ -6,7 +6,7 @@ import type { Project } from '../../lib/project.ts'
 
 import { CODE, UNIT_TEST } from './catalog.ts'
 import { listMutants, runMutation, survivors } from './mutationReport.ts'
-import { neverRun } from './neverRun.ts'
+import { describeNeverRun, neverRun } from './neverRun.ts'
 import { untestedRefusals } from './refusals.ts'
 import { timedOut, unparsed } from './runTool.ts'
 import type { Mutant, MutationReport } from './mutationReport.ts'
@@ -43,10 +43,12 @@ export function mutation(project: Project): CheckResult {
 function judge(project: Project, report: MutationReport, exitCode: number): CheckResult {
 	const { status } = report.gate_outcomes['mutation-min-score']
 	const unnoticed = survivors(project.root, report)
+	const missed = neverRun(project, report, unnoticed)
+	const others = unnoticed.filter(mutant => !missed.includes(mutant))
 	const findings = [
 		...untestedRefusals(project, unnoticed),
-		...(status === 'fail' ? [lowScore(project.root, report, unnoticed)] : []),
-		...neverRun(project, report, unnoticed),
+		...(status === 'fail' ? [lowScore(project.root, report, others)] : []),
+		...(missed.length > 0 ? [describeNeverRun(project.root, missed)] : []),
 	]
 	if (findings.length === 0 && exitCode !== 0) {
 		return toResult(CHECK, [unparsed(CHECK, ALONE, report.errors.map(({ message }) => message).join('\n'))])

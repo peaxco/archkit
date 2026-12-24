@@ -3,6 +3,35 @@
 Every release of `@peax/archkit`, newest first. A pull request that raises `version` in `package.json` adds its section
 here: CI fails without one.
 
+## 0.4.2 - 2026-12-24
+
+`verify` can now fail on changes that passed before: see `mutation/never-run` and `coverage/crap`. No config changed, so there
+is nothing new for `sync` to write.
+
+### Changed
+
+- `mutation/never-run` looks at each changed function: it fails when no test runs any changed line of it, also when tests run
+  other parts of the change. The score leaves such code out. A function that does nothing but throw or reject needs no test.
+- Only the `coverage` check now reports a function that is too complex for how little the tests run of it (`coverage/crap`).
+  The `fallow` and `changes` checks guessed that from the imports, and so failed on code that is tested well. They keep the
+  limits on complexity itself. So the commit hook no longer sees it, and in a project without any unit test nothing scores
+  it: there `fallow/untested-file` reports the code, except the files that `.fallowrc.json` excuses.
+- Coverage settings of the project's own don't count in the `tests` check: archkit measures that run itself.
+
+### Fixed
+
+- `coverage/crap` said "measured", but was fallow's guess from the imports, in every project. vitest stops its workers before
+  Node writes down what they ran, and Node has no source maps for code that Vite compiled. archkit now measures inside
+  vitest's workers, still without a coverage package. A function that the tests run well passes, and one that they barely run
+  fails. Code that no unit test loads counts as not run. When nothing was measured, `coverage/failed` says so.
+- `archkit sync` inside a library raises only the versions of archkit's tools there: `fallow`, `typescript`, `vite`, `vitest`
+  and vitest's own packages. It also raised the library's other packages, such as `zod`, above what the rest of the monorepo
+  has.
+- `archkit sync` keeps the `lib` of a library's `tsconfig.json` when `setup` accepts it.
+- `mutation/failed` with "executes no tests in a mutant run", by chance or whenever only property tests run the change.
+  `@fast-check/vitest` puts a new random seed in each test's name, so fallow didn't find the test again. While archkit breaks
+  code, property tests now have one fixed seed, unless the project sets its own. The `tests` check keeps the random ones.
+
 ## 0.4.1 - 2026-12-24
 
 `verify` can now fail on changes that passed before: see `mutation/never-run`. No config changed, so there is nothing new for

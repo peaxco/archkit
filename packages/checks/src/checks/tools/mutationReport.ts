@@ -18,6 +18,8 @@ const mutantSchema = z.object({
 	status: z.string(),
 	/** In bytes, from the top of the file. */
 	span: z.tuple([z.number(), z.number()]),
+	/** Of the function around it, in bytes. None outside every function. */
+	function_span: z.tuple([z.number(), z.number()]).nullish(),
 	change: z.object({ to: z.string() }),
 	covering_tests: z.array(z.string()).default([]),
 })
@@ -27,8 +29,6 @@ const reportSchema = z.object({
 	/** Tests that failed before anything was changed. fallow goes on without them. */
 	baseline_failures: z.array(z.object({ file: z.string(), test_id: z.string(), message: z.string() })).default([]),
 	errors: z.array(z.object({ message: z.string() })).default([]),
-	/** The part of the mutants that a test runs, from 0 to 1. None when nothing could be measured. */
-	summary: z.object({ coverage: z.number().nullish() }),
 	gate_outcomes: z.object({
 		'mutation-min-score': z.object({
 			status: z.string(),
@@ -49,7 +49,7 @@ type MutationRun = {
 
 /** fallow 3.57 can't read back its own mutation cache: every second run would fail. */
 const MUTATION = ['mutation', '--allow-dirty', '--no-cache', '--time-budget', '10m', '--quiet'] as const
-const OFFLINE = pathToFileURL(path.join(PACKAGE_ROOT, 'configs/offline.mjs')).href
+const preload = (file: string) => `--import=${pathToFileURL(path.join(PACKAGE_ROOT, 'configs', file)).href}`
 
 /** Breaks the changed code in small ways and runs the tests that reach it. */
 export function runMutation({ root, config }: Project, base: string): MutationRun {
@@ -79,9 +79,9 @@ function runOn({ root, config }: Pick<Project, 'root' | 'config'>, scope: readon
 	// fallow leaves out code that reaches a database, and with it every permission check of an action. In a backend's
 	// tests the database is in memory, and offline.mjs keeps the rest of the world out of reach.
 	const args = [...MUTATION, ...(isBackend ? ['--allow-side-effects'] : []), ...scope]
-	const options = [process.env['NODE_OPTIONS'], `--import=${OFFLINE}`].filter(Boolean).join(' ')
-	const env = isBackend ? { NODE_OPTIONS: options } : {}
-	const result = run(root, 'fallow', [...args, '--format', 'json'], env, DEFAULT_TIMEOUT_MS)
+	const preloads = [preload('propertySeed.mjs'), ...(isBackend ? [preload('offline.mjs')] : [])]
+	const options = [process.env['NODE_OPTIONS'], ...preloads].filter(Boolean).join(' ')
+	const result = run(root, 'fallow', [...args, '--format', 'json'], { NODE_OPTIONS: options }, DEFAULT_TIMEOUT_MS)
 	const report = reportSchema.safeParse(result.status === 'finished' ? parseJson(reportIn(result.stdout)) : null)
 	return { result, report: report.data ?? null }
 }

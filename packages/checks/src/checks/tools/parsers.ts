@@ -33,10 +33,6 @@ const UNTESTED: Readonly<Record<string, string>> = {
 export const UNTESTED_FIX =
 	'Test the behaviour it is there for, through the public way in. If nothing needs it, delete it.'
 
-/** "exceeded=crap" or "exceeded=cyclomatic+crap": the score that complexity and untested code make together. */
-const OVER_CRAP = /exceeded=[^,]*crap/
-const DETAIL = /^([^:]*):.*\bcrap=([\d.]+)/
-
 export const parseTsc: Parser = output =>
 	matchLines(output, TSC_LINE, ([, file = '', line, code = '', message = '']) => ({
 		rule: `types/${code}`,
@@ -174,23 +170,4 @@ function matchLines(output: string, pattern: RegExp, toFinding: (match: RegExpEx
 
 function decodeGithub(text: string): string {
 	return text.replaceAll('%0A', ' ').replaceAll('%25', '%').replaceAll(/\s+/g, ' ').trim()
-}
-
-/** Only the functions over the CRAP limit: the other findings of fallow health are the fallow check's to report. */
-export const parseCrap: Parser = (output, root) => parseFallow(output, root).flatMap(toCrap)
-
-function toCrap({ file, line, message }: Finding): Finding[] {
-	if (!OVER_CRAP.test(message)) {
-		return []
-	}
-	const [, name = 'This function', score = '?'] = DETAIL.exec(message) ?? []
-	return [
-		{
-			rule: 'coverage/crap',
-			file,
-			line,
-			message: `${name} is complex for how little of it the tests run (CRAP ${score}, measured).`,
-			fix: 'Test the branches that no test runs yet, through the public way in, or split it into simpler functions.',
-		},
-	]
 }
