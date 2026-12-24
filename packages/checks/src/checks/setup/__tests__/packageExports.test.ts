@@ -33,6 +33,16 @@ it.each([
 	expect(withExports(exports)).toEqual([message])
 })
 
+it("isn't content with a file that only a script names", () => {
+	const manifest = {
+		name: 'demo',
+		exports: './lib/gone.js',
+		scripts: { typecheck: 'tsc -p .', build: 'node src/a.ts' },
+	}
+	const files = { 'package.json': JSON.stringify(manifest), 'src/a.ts': 'export const a = 1', 'tsconfig.json': '{}' }
+	expect(problems(LIBRARY, files, 'setup/package-exports')).toEqual(['"exports" leads to no file in src/.'])
+})
+
 it('leaves the exports of contracts alone', () => {
 	expect(problems({ kind: 'contracts' }, { 'package.json': '{"name":"demo"}' }, 'setup/package-exports')).toEqual([])
 })

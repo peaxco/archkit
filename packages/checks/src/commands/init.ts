@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 
 import { hasConfig, loadConfig, PLACES } from '../lib/config.ts'
-import { isInWorkspaces, scopeOf } from '../lib/workspace.ts'
+import { isInWorkspaces, packageNames, repoRoot, scopeOf } from '../lib/workspace.ts'
 
 import { expectedFiles, libraryFiles, RUNTIMES } from './projectFiles.ts'
 import { conflicts, writeFiles } from './templates.ts'
@@ -94,6 +94,10 @@ function backendOf({ backend, database, runtime }: InitFlags): Backend | null | 
 type InitOptions = { readonly root: string; readonly name?: string | undefined; readonly layout: Layout }
 
 export function init({ root, name: given, layout }: InitOptions): InitResult {
+	const monorepo = repoRoot(root)
+	if (layout.kind === 'library' && monorepo !== root) {
+		return refused(`This folder is inside a monorepo. Run it at the root, ${monorepo}, with --name.`)
+	}
 	const isAdded = layout.kind === 'library' && hasConfig(root) && loadConfig(root).kind === 'monorepo'
 	if (isAdded && given === undefined) {
 		return refused('Say what the library is called: --name <kebab-case>.')
@@ -117,9 +121,16 @@ function addLibrary(root: string, name: string, library: Library): InitResult {
 	if (!isInWorkspaces(root, folder)) {
 		return refused(`Yarn would not see ${folder}: add "packages/*" to "workspaces" in package.json.`)
 	}
-	return existsSync(path.join(root, folder))
-		? refused(`There is already a ${folder} here. Nothing was written.`)
-		: create(root, libraryFiles(library, scopeOf(root) ?? path.basename(root), folder), folder)
+	if (existsSync(path.join(root, folder))) {
+		return refused(`There is already a ${folder} here. Nothing was written.`)
+	}
+	const names = packageNames(root)
+	const scope = scopeOf(names.values())
+	const fullName = scope === null ? name : `@${scope}/${name}`
+	const taken = [...names].find(([, one]) => one === fullName)
+	return taken === undefined
+		? create(root, libraryFiles(library, fullName, folder), folder)
+		: refused(`${taken[0]} is already called ${fullName}, and Yarn needs every name once. Nothing was written.`)
 }
 
 function create(root: string, plan: FilePlan, addedTo: string | null): InitResult {

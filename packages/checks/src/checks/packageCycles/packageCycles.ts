@@ -10,7 +10,8 @@ import { workspaceFolders } from '../../lib/workspace.ts'
 import type { CheckResult, Finding } from '../../lib/findings.ts'
 import type { Project } from '../../lib/project.ts'
 
-const names = z.record(z.string(), z.string()).default({})
+/** A list that isn't one names no package. The rest of its file still counts. */
+const names = z.record(z.string(), z.unknown()).catch({})
 const manifestSchema = z.looseObject({
 	name: z.string(),
 	dependencies: names,

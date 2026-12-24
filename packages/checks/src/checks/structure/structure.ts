@@ -1,4 +1,5 @@
 import { skipped, toResult } from '../../lib/findings.ts'
+import { locate } from '../../lib/location.ts'
 import { isForTests, isGenerated, isTestFile, sourceFiles } from '../../lib/project.ts'
 import type { CheckResult, Finding } from '../../lib/findings.ts'
 import type { Project } from '../../lib/project.ts'
@@ -34,7 +35,8 @@ export function structure(project: Project): CheckResult {
 	const copiedSchemas = checkCopiedSchemas(project.root, files)
 	return toResult(CHECK, [
 		...checkDomains(files, folders, sharedRouteFiles(project.root, files)),
-		...checkFolderIndexes(files),
+		// Outside its domains, a library's folders are its own.
+		...checkFolderIndexes(isLibrary ? files.filter(file => locate(file).kind !== 'outside') : files),
 		...checkSmallFiles(project.root, files),
 		...(isLibrary ? checkTestsOutsideSource(project.files) : []),
 		...copiedSchemas,

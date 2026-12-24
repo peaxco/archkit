@@ -6,8 +6,8 @@ export default defineConfig({
 			{
 				test: {
 					name: 'unit',
-					include: ['src/**/__tests__/*.test.ts'],
-					exclude: ['**/*.live.test.ts'],
+					include: ['src/**/__tests__/*.test.{ts,tsx}'],
+					exclude: ['**/*.live.test.{ts,tsx}'],
 					clearMocks: true,
 					restoreMocks: true,
 				},

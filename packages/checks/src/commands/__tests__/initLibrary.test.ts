@@ -60,3 +60,46 @@ it.each([
 	})
 	expect(addPricing(root, name)).toEqual({ status: 'refused', reason })
 })
+
+it('gives a library the scope that the other packages have, and none when they have none', () => {
+	const nameIn = (packages: string) => {
+		const root = createFolder({
+			'archkit.json': '{"kind":"monorepo"}',
+			'package.json': '{"name":"root","workspaces":["./packages/*"]}',
+			'packages/old/package.json': packages,
+		})
+		expect(addPricing(root, 'pricing')).toMatchObject({ status: 'created' })
+		return JSON.parse(readFileSync(path.join(root, 'packages/pricing/package.json'), 'utf8')).name
+	}
+	expect(nameIn('{"name":"@shop/old"}')).toBe('@shop/pricing')
+	expect(nameIn('{"name":"old"}')).toBe('pricing')
+})
+
+it('refuses a name that another package has', () => {
+	const root = createFolder({
+		'archkit.json': '{"kind":"monorepo"}',
+		'package.json': '{"workspaces":["packages/*"]}',
+		'packages/old/package.json': '{"name":"@shop/pricing"}',
+	})
+	expect(addPricing(root, 'pricing')).toEqual({
+		status: 'refused',
+		reason: 'packages/old is already called @shop/pricing, and Yarn needs every name once. Nothing was written.',
+	})
+})
+
+it('refuses to start a repository inside a monorepo, and says where to run it', () => {
+	const root = createFolder({ 'archkit.json': '{"kind":"monorepo"}', 'packages/two/.gitkeep': '' })
+	expect(addPricing(path.join(root, 'packages/two'))).toEqual({
+		status: 'refused',
+		reason: `This folder is inside a monorepo. Run it at the root, ${root}, with --name.`,
+	})
+})
+
+it('runs the tests that its rules allow, with JSX too', () => {
+	const root = createFolder({})
+	init({ root, name: 'demo', layout: layoutFrom('--library --runs-in browser') })
+	const config = readFileSync(path.join(root, 'vitest.config.ts'), 'utf8')
+	const include = /include: \['(.+)'\]/.exec(config)?.[1] ?? ''
+	expect(path.matchesGlob('src/__tests__/banner.test.tsx', include)).toBe(true)
+	expect(path.matchesGlob('src/money/__tests__/price.test.ts', include)).toBe(true)
+})

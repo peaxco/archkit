@@ -20,7 +20,7 @@ const manifestSchema = z.looseObject({
  * The monorepo this project belongs to, or the project itself. Repo-wide checks run only there. It never looks outside the
  * git checkout: another worktree inside a monorepo is a monorepo of its own, not a workspace.
  */
-function repoRoot(root: string): string {
+export function repoRoot(root: string): string {
 	for (let folder = root; !isCheckout(folder) && folder !== path.dirname(folder); ) {
 		folder = path.dirname(folder)
 		if (hasConfig(folder) && loadConfig(folder).kind === 'monorepo') {
@@ -64,7 +64,10 @@ function workspacePatterns(root: string): Patterns {
 	// A package.json that can't be read is reported by setup. Here it only means that no workspace can be found.
 	const text = existsSync(manifest) ? readFileSync(manifest, 'utf8') : ''
 	const parsed = manifestSchema.safeParse(parseJson(text))
-	const patterns = (parsed.data?.workspaces ?? []).map(pattern => pattern.replace(/\/$/, ''))
+	// "./packages/*" and "packages/*/" mean the same as "packages/*".
+	const patterns = (parsed.data?.workspaces ?? []).map(pattern =>
+		pattern.replace(/^(!?)\.\//, '$1').replace(/\/$/, ''),
+	)
 	return {
 		included: patterns.filter(pattern => !pattern.startsWith('!')),
 		excluded: patterns.filter(pattern => pattern.startsWith('!')).map(pattern => pattern.slice(1)),
@@ -90,12 +93,20 @@ export function workspaceFolders(root: string): string[] {
 		.sort()
 }
 
-/** The scope that the packages of this monorepo have in their names, as in @demo/contracts, or null without one. */
-export function scopeOf(root: string): string | null {
-	const scopes = workspaceFolders(root).flatMap(folder => {
-		const manifest = nameSchema.safeParse(parseJson(readFileSync(path.join(root, folder, 'package.json'), 'utf8')))
-		return /^@([^/]+)\//.exec(manifest.data?.name ?? '')?.[1] ?? []
-	})
+/** The name of each package in this monorepo, its root included, by folder. */
+export function packageNames(root: string): ReadonlyMap<string, string> {
+	return new Map(
+		['.', ...workspaceFolders(root)].flatMap(folder => {
+			const file = path.join(root, folder, 'package.json')
+			const manifest = nameSchema.safeParse(existsSync(file) ? parseJson(readFileSync(file, 'utf8')) : null)
+			return manifest.success ? [[folder, manifest.data.name] as const] : []
+		}),
+	)
+}
+
+/** The scope that most of these packages have, as in @demo/contracts, or null without one. */
+export function scopeOf(names: Iterable<string>): string | null {
+	const scopes = [...names].flatMap(name => /^@([^/]+)\//.exec(name)?.[1] ?? [])
 	const counts = [...Map.groupBy(scopes, scope => scope)].sort(([, a], [, b]) => b.length - a.length)
 	return counts[0]?.[0] ?? null
 }

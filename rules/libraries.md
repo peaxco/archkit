@@ -1,8 +1,8 @@
 # Libraries
 
 A library is a package that apps or other packages use: `{ "kind": "library", "runsIn": "anywhere" }` in its `archkit.json`.
-Start one with `yarn archkit init --library --runs-in anywhere --name <name>`, at the root of the monorepo or in an empty
-folder.
+Start one with `yarn archkit init --library --runs-in anywhere --name <name>`, at the root of the monorepo, or in an empty
+folder for a library with a repository of its own.
 
 ## A library, contracts, or neither?
 

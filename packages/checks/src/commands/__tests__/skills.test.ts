@@ -69,6 +69,14 @@ it('says under --check which copies differ, and exits with 1', () => {
 	expect(readFileSync(path.join(root, '.claude/archkit/VERSION'), 'utf8')).toBe('0.0.1\n')
 })
 
+it('leads the reviewer of a library to the rules for libraries', () => {
+	const root = project({ 'archkit.json': '{"kind":"library","runsIn":"anywhere"}' })
+	copy(root)
+	const review = readFileSync(path.join(root, '.claude/skills/archkit-code-review/SKILL.md'), 'utf8')
+	expect(review).toContain('.claude/archkit/rules/libraries.md')
+	expect(existsSync(path.join(root, '.claude/archkit/rules/libraries.md'))).toBe(true)
+})
+
 it('refuses a project without an app', () => {
 	expect(copy(project({ 'archkit.json': '{"kind":"contracts"}' }))).toMatchObject({ status: 'refused' })
 })

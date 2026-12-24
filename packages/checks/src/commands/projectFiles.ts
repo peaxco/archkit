@@ -41,8 +41,8 @@ export function expectedFiles(layout: Layout, name: string): FilePlan {
 }
 
 /** The files of a library that is added to a monorepo. */
-export function libraryFiles(library: Library, scope: string, folder: string): FilePlan {
-	return inlineConfigs(planLibrary(library, scope, folder))
+export function libraryFiles(library: Library, name: string, folder: string): FilePlan {
+	return inlineConfigs(planLibrary(library, name, folder))
 }
 
 /** Only a library may do without domains, so only a library's config depends on whether it has some. */
@@ -210,7 +210,9 @@ function planProject(layout: Layout, name: string): FilePlan {
 				...planFiles(['contracts'], hoisted, 'packages/contracts'),
 				...api,
 				...(frontend ? app('apps/web', ['frontend', 'monorepo-frontend']) : []),
-				...[...layout.libraries].flatMap(([folder, library]) => [...planLibrary(library, name, folder)]),
+				...[...layout.libraries].flatMap(([folder, library]) => [
+					...planLibrary(library, `@${name}/${path.posix.basename(folder)}`, folder),
+				]),
 			])
 		}
 		default:
@@ -219,11 +221,11 @@ function planProject(layout: Layout, name: string): FilePlan {
 }
 
 /** A library as one package of a monorepo, with archkit's configs still named and not written out. */
-function planLibrary(library: Library, scope: string, folder: string): FilePlan {
+function planLibrary(library: Library, name: string, folder: string): FilePlan {
 	return planFiles(
 		['workspace', ...libraryTemplates(library)],
 		{
-			'{{workspace}}': `@${scope}/${path.posix.basename(folder)}`,
+			'{{workspace}}': name,
 			'{{runsIn}}': library.runsIn,
 			'{{modules}}': `${path.posix.relative(folder, '.')}/node_modules`,
 		},

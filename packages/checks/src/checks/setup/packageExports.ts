@@ -24,7 +24,9 @@ export function checkPackageExports({ root, files }: Project, manifest: unknown)
 	if (gone.length > 0) {
 		return gone.map(target => finding(`"exports" names ${target}, and there is no such file.`))
 	}
-	return publicFiles(root)?.size === 0 ? [finding('"exports" leads to no file in src/.')] : []
+	const named = publicFiles(root)
+	const leadsNowhere = named !== null && ![...named].some(file => file.startsWith('src/'))
+	return leadsNowhere ? [finding('"exports" leads to no file in src/.')] : []
 }
 
 /** Every path in it, whatever conditions and names are around them. */

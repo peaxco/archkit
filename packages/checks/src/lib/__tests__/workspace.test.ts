@@ -51,3 +51,8 @@ it('finds no workspaces, instead of crashing, when package.json is not JSON', ()
 	const project = createProject({ kind: 'monorepo' }, { ...FILES, 'package.json': '{ "workspaces": [' })
 	expect(uncheckedWorkspaces(project)).toEqual([])
 })
+
+it('reads workspaces that are written with ./ in front', () => {
+	const files = { ...FILES, 'package.json': '{ "workspaces": ["./apps/*", "./tools/", "!./apps/admin"] }' }
+	expect(uncheckedWorkspaces(createProject({ kind: 'monorepo' }, files))).toEqual(['tools'])
+})

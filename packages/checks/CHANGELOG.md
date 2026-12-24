@@ -15,9 +15,9 @@ them. `verify` can now fail on code and tests that passed before.
 - `archkit init --library --runs-in anywhere|server|browser` starts one, or adds `packages/<name>` at the root of a monorepo.
   `sync` keeps the configs of every library current, wherever it is.
 - `rules/libraries.md`: when to make a library, what is public, and where it runs.
-- For a library: `setup/package-exports` wants `exports` in `package.json`, `layers/environment` refuses every environment
-  variable, `layers/server-only-module` refuses Node's modules unless it runs on a `server`, and tests outside `src/` are
-  reported.
+- For a library: `setup/typescript` refuses the DOM's types unless it runs in a `browser`, `setup/package-exports` wants
+  `exports` in `package.json`, `layers/environment` refuses every environment variable, `layers/server-only-module` refuses
+  Node's modules unless it runs on a `server`, and tests outside `src/` are reported.
 - `layers/library-runs-elsewhere`: code that uses a library made for another place, such as a frontend that imports one for
   servers.
 - `packageCycles`: in a monorepo, packages that need each other. Dev dependencies count too.
