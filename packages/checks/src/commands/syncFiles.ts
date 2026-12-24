@@ -202,8 +202,9 @@ const manifestSchema = z.looseObject({
 
 /** Raises a dependency that archkit tested with a newer version. A newer one of the project's own stays. */
 function withVersions(actual: string): string | null {
-	const manifest = manifestSchema.safeParse(parseJson(actual))
-	if (!manifest.success) {
+	const own = jsonObject.safeParse(parseJson(actual))
+	const manifest = manifestSchema.safeParse(own.data)
+	if (!own.success || !manifest.success) {
 		return null
 	}
 	const tested = versionsSchema.parse(readOwnJson('templates/versions.json'))
@@ -215,12 +216,13 @@ function withVersions(actual: string): string | null {
 			}),
 		)
 	const { dependencies, devDependencies } = manifest.data
+	// From the file as it is: zod puts the keys that it knows first.
 	const next = {
-		...manifest.data,
+		...own.data,
 		...(dependencies === undefined ? {} : { dependencies: raise(dependencies) }),
 		...(devDependencies === undefined ? {} : { devDependencies: raise(devDependencies) }),
 	}
-	if (isDeepStrictEqual(next, manifest.data)) {
+	if (isDeepStrictEqual(next, own.data)) {
 		return actual
 	}
 	return `${JSON.stringify(next, null, /\n\t/.test(actual) ? '\t' : 2)}\n`

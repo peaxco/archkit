@@ -79,7 +79,8 @@ test does. Replace the thing itself: `vi.spyOn(globalThis, 'fetch')`, `vi.useFak
 
 Coverage says what ran, not what was checked. `archkit verify` changes your code in small ways and reruns the tests
 (mutation testing). A change that no test notices is listed as a survivor. Read survivors in code with decisions in it:
-each one is a bug you could ship today. Don't chase them in texts and configuration.
+each one is a bug you could ship today. Don't chase them in texts and configuration. When no test runs any of the changed
+code, `archkit verify` fails too.
 
 Each permission check needs a test in which somebody who isn't allowed is refused, and nothing has changed afterwards.
 `archkit verify` takes the check out, and fails when no test notices, however good the score is.
