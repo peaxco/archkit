@@ -1,12 +1,7 @@
-import {
-	isBindingElement,
-	isCallExpression,
-	isIdentifier,
-	isPropertyAccessExpression,
-} from 'typescript/unstable/ast/is'
-import { SymbolFlags, TypeFlags } from 'typescript/unstable/sync'
-import type { Node as AstNode, CallExpression } from 'typescript/unstable/ast'
-import type { Symbol as TypeSymbol } from 'typescript/unstable/sync'
+import { isBindingElement, isCallExpression, isIdentifier, isPropertyAccessExpression } from 'typescript/ast/is'
+import { SymbolFlags, TypeFlags } from 'typescript/sync'
+import type { Node as AstNode, CallExpression } from 'typescript/ast'
+import type { Symbol as TypeSymbol } from 'typescript/sync'
 
 import { isDeclaredIn, memberType } from '../../lib/types.ts'
 import type { ProjectKind } from '../../lib/config.ts'

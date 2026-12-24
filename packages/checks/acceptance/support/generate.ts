@@ -32,12 +32,13 @@ const AUTHOR = ['-c', 'user.name=Test', '-c', 'user.email=test@example.com']
 
 const generated = new Set<string>()
 
-/** A project as a user gets it: init with these flags, install, first commit, then a branch. */
+/** A project as a user gets it: init with these flags, install archkit's package, first commit, then a branch. */
 export function generate(flags: string): string {
 	const root = mkdtempSync(path.join(tmpdir(), 'archkit-'))
 	generated.add(root)
 	run(root, 'node', [path.join(PACKAGE, 'dist/cli.js'), 'init', ...flags.split(' '), '--name', 'demo'])
 	run(root, 'git', ['init', '-q', '-b', 'main'])
+	run(root, 'sh', [path.join(PACKAGE, 'scripts/usePacked.sh')])
 	run(root, 'yarn', ['install'])
 	// The hooks refuse commits on main, so the very first one skips them, as the README says.
 	run(root, 'git', ['add', '-A'])

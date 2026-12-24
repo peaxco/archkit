@@ -1,6 +1,6 @@
-import { isImportDeclaration, isImportSpecifier, isStringLiteral } from 'typescript/unstable/ast/is'
-import { SymbolFlags } from 'typescript/unstable/sync'
-import type { Symbol as TypeSymbol } from 'typescript/unstable/sync'
+import { isImportDeclaration, isImportSpecifier, isStringLiteral } from 'typescript/ast/is'
+import { SymbolFlags } from 'typescript/sync'
+import type { Symbol as TypeSymbol } from 'typescript/sync'
 
 import type { Finding } from '../../lib/findings.ts'
 import type { Checker, TypedFile } from '../../lib/types.ts'

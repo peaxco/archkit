@@ -250,6 +250,9 @@ provenance, and tags it `v<version>`. It needs no token: on npmjs.com, the packa
 `peaxco/archkit`, `publish.yml`, environment `CI`, with `npm publish` allowed.
 
 A project made from a checkout depends on it through `portal:`. One made with `npx` depends on the published version.
+Yarn can't link a checkout when the project's TypeScript is another version than the one archkit pins ("Cannot link
+@peax/archkit"). Then run `sh <path to this folder>/packages/checks/scripts/usePacked.sh` in the project, after
+`git init`: it installs archkit as npm would deliver it, as the acceptance tests do.
 
 ## License
 

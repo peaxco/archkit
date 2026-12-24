@@ -1,4 +1,4 @@
-import { TypeFlags } from 'typescript/unstable/sync'
+import { TypeFlags } from 'typescript/sync'
 
 import type { Checker, Type } from '../../lib/types.ts'
 

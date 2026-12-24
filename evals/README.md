@@ -11,7 +11,8 @@ Cases that show whether the skills make Claude do the right thing, run with `cla
 
 ## Running them
 
-They need Node 24 and a built archkit, because the scripts make projects with `packages/checks/dist/cli.js`:
+They need Node 24 and a built archkit, because the scripts make projects with `packages/checks/dist/cli.js`, and install
+it as a package with `packages/checks/scripts/usePacked.sh`:
 
 ```bash
 yarn evals
