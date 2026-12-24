@@ -18,7 +18,8 @@ them. `verify` can now fail on code and tests that passed before.
   reported.
 - `layers/library-runs-elsewhere`: code that uses a library made for another place, such as a frontend that imports one for
   servers.
-- `packageCycles`: in a monorepo, packages that need each other. Dev dependencies count too.
+- `packageCycles`: in a monorepo, packages that need each other. Dev dependencies count too, and a version from the
+  registry (`npm:1.0.0`) doesn't.
 - `setup/fallow` refuses a `fallow-ignore-next-line` for files that import each other in a circle, and one that names no rule.
 - `mutation/untested-refusal`: in changed code, a permission check that can be taken out without any test failing. It is an
   `if` that throws `FORBIDDEN`, `UNAUTHENTICATED` or an error that `defineErrors` gives status 401 or 403. It fails
