@@ -5,7 +5,7 @@ import { z } from 'zod'
 
 import { parseFile, walk } from '../../lib/ast.ts'
 import { parseJsonc } from '../../lib/parseJson.ts'
-import { isForTests } from '../../lib/project.ts'
+import { isForTests, isToolSetting } from '../../lib/project.ts'
 import type { Node, ParsedFile } from '../../lib/ast.ts'
 import type { Finding } from '../../lib/findings.ts'
 import type { Project } from '../../lib/project.ts'
@@ -33,6 +33,7 @@ export function neverRun(project: Project, { mutants }: MutationReport, unnotice
 			mutant.status === 'no_coverage' &&
 			!run.has(functionOf(mutant)) &&
 			!isForTests(mutant.file) &&
+			!isToolSetting(mutant.file) &&
 			!excused.some(glob => path.matchesGlob(mutant.file, glob)),
 	)
 	return [...Map.groupBy(missed, ({ file }) => file)].flatMap(([file, found]) => {

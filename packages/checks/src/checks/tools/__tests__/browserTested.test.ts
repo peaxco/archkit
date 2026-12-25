@@ -30,3 +30,24 @@ it('leaves a file to the unit tests as soon as one of them leads to it', () => {
 it('finds nothing in an app, whose browser tests open its pages', () => {
 	expect(inSource(FRONTEND, FILES)).toEqual([])
 })
+
+const STORY = "import { Card } from './Card.tsx'\nexport default { component: Card }\nexport const Basic = {}\n"
+const STORIES = {
+	'src/Card.tsx': "import { label } from './label.ts'\nexport const Card = () => label\n",
+	'src/label.ts': "export const label = 'Card'\n",
+	'src/Lost.tsx': 'export const Lost = () => null\n',
+	'src/Card.stories.tsx': STORY,
+}
+
+it('takes the stories of a library for browser tests', () => {
+	expect(inSource(LIBRARY, STORIES)).toEqual(['src/Card.stories.tsx', 'src/Card.tsx', 'src/label.ts'])
+})
+
+it('leaves what a unit test reaches through a story to the unit tests, but never the story itself', () => {
+	const borrows = { 'src/__tests__/Card.test.tsx': "import { Basic } from '../Card.stories.tsx'\nBasic\n" }
+	expect(inSource(LIBRARY, { ...STORIES, ...borrows })).toEqual(['src/Card.stories.tsx'])
+})
+
+it('finds nothing in an app with stories', () => {
+	expect(inSource(FRONTEND, STORIES)).toEqual([])
+})

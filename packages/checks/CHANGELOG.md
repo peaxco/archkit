@@ -3,6 +3,23 @@
 Every release of `@peax/archkit`, newest first. A pull request that raises `version` in `package.json` adds its section
 here: CI fails without one.
 
+## 0.4.4 - 2026-12-25
+
+No config changed, so there is nothing new for `sync` to write.
+
+### Fixed
+
+- `coverage/crap` and `mutation/never-run` asked for unit tests of Storybook's stories in a library. A story, `*.stories.ts` or
+  `*.stories.tsx`, now counts as a browser test there, like `*.e2e.ts`: both leave it out, and also a file that stories import
+  and no unit test does. `fallow/untested-file` still reports such a file, and all three report one that nothing tests.
+  Repeated code, duplication and the limits on complexity count in stories as before, and in apps nothing changes for them.
+- Both also asked for unit tests of tools' settings, in every kind of project. They now leave out `.storybook/`, and
+  `*.config.*` and `vitest.setup.*` at the top of a project. Nothing in `src/` counts as a setting.
+
+### Changed
+
+- The rules on tests and libraries say how to run stories as tests: from a config of their own, `vitest.stories.config.ts`.
+
 ## 0.4.3 - 2026-12-25
 
 No config changed, so there is nothing new for `sync` to write.

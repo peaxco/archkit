@@ -56,6 +56,19 @@ A library that runs in a browser can have them, as `*.e2e.ts` in a `__tests__` f
 `yarn archkit sync --overwrite` once: `verify.yml` then installs a browser in CI. Look at the changes first with
 `yarn archkit sync --check --overwrite`, because `--overwrite` also replaces what the team changed in the hooks and that file.
 
+## Stories
+
+A library of components can show and test them with Storybook. Stories are beside the component, as `Card.stories.tsx`, and run
+in a real browser from `vitest.stories.config.ts`, not from `vitest.config.ts`: see "Stories" in the rules on tests.
+
+- `archkit verify` asks for no unit test of a story, nor of the settings of tools: `.storybook/`, and `*.config.*` and
+  `vitest.setup.*` at the top of the library.
+- Name the config in a script of `package.json`: `"test:stories": "vitest run --config vitest.stories.config.ts"`. fallow then
+  knows that it is used. When only a program of your own names it, fallow reports the config as unused. Then add the file to
+  `entry` in `.fallowrc.json`, and an override that sets `coverage-gaps` to `off` for that file only.
+- Storybook reads the default export of a story and of `.storybook/main.ts`. archkit's `biome.json` allows none there, so
+  suppress that line with the reason: `// biome-ignore lint/style/noDefaultExport: Storybook reads it`.
+
 ## Circles
 
 Neither files nor packages may need each other in a circle, and no comment can excuse one. A dev dependency counts too. Either:

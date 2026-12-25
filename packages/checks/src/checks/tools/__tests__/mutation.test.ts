@@ -244,6 +244,41 @@ it('says nothing of a change that only a browser test runs, and still names the 
 	expect(finding?.message).not.toContain('src/less.ts')
 })
 
+const STORYBOOK = {
+	name: '@demo/pricing',
+	type: 'module',
+	exports: './src/index.ts',
+	scripts: { 'test:stories': 'vitest run --config vitest.stories.config.ts' },
+	devDependencies: { '@storybook/react-vite': '10', storybook: '10', vitest: '5' },
+}
+
+it('says nothing of stories, what only they import and the settings of tools, and still names the rest', () => {
+	const less = 'export const less = (n: number) => (n > 2 ? n - 1 : n)\n'
+	const setting =
+		'export default { stories: ["../src/**/*.stories.tsx"], less: (n: number) => (n > 2 ? n - 1 : n) }\n'
+	const change = {
+		'package.json': JSON.stringify(STORYBOOK),
+		'src/less.ts': less,
+		'src/less.stories.tsx':
+			"import { less } from './less.ts'\n\nexport default { title: 'Less' }\nexport const Basic = { play: (n: number) => (n > 2 ? less(n) : n) }\n",
+		'.storybook/main.ts': setting,
+		'vitest.stories.config.ts': setting,
+		'vitest.setup.ts': less,
+	}
+	expect(workspace(change)).toMatchObject({ status: 'skipped', reason: 'Nothing in this change can be measured' })
+	// Used, because fallow never tries code that nothing imports.
+	const index =
+		"export const one = 1\nexport { less } from './lost.ts'\nexport { less as other } from './lost.config.ts'\n"
+	const result = workspace({ ...change, 'src/index.ts': index, 'src/lost.ts': less, 'src/lost.config.ts': less })
+	const [finding] = result.status === 'failed' ? result.findings : []
+	expect(finding?.rule).toBe('mutation/never-run')
+	const files = finding?.message
+		.split('\n')
+		.slice(1)
+		.map(line => line.split(':')[0])
+	expect([...new Set(files)].sort()).toEqual(['src/lost.config.ts', 'src/lost.ts'])
+})
+
 it.each([
 	['only types', { 'src/index.ts': 'export const one = 1\nexport type One = typeof one\n' }],
 	[

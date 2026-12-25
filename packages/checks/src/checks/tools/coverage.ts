@@ -6,7 +6,7 @@ import { z } from 'zod'
 
 import { skipped } from '../../lib/findings.ts'
 import { parseJson } from '../../lib/parseJson.ts'
-import { isForTests, isGenerated } from '../../lib/project.ts'
+import { isForTests, isGenerated, isToolSetting } from '../../lib/project.ts'
 import { run } from '../../lib/run.ts'
 import type { CheckResult, Finding } from '../../lib/findings.ts'
 import type { Project } from '../../lib/project.ts'
@@ -77,7 +77,7 @@ function score(project: Project, measured: string): CheckResult {
 	}
 	const elsewhere = browserTested(project)
 	const over = findings
-		.filter(({ exceeded, path: file }) => exceeded.includes('crap') && !elsewhere.has(file))
+		.filter(({ exceeded, path: file }) => exceeded.includes('crap') && !elsewhere.has(file) && !isToolSetting(file))
 		.map(toFinding)
 	return over.length === 0 ? { status: 'passed', check: CHECK } : failed(over)
 }
