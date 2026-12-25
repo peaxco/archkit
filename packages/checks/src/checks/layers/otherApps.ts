@@ -20,7 +20,7 @@ type Text = Pick<Finding, 'rule' | 'message' | 'fix'>
  */
 export function createLeavingCheck(
 	root: string,
-	config: Config,
+	placeOfFile: (file: string) => Place | 'both',
 	inStories: ReadonlySet<string>,
 ): (parsed: ParsedFile) => Finding[] {
 	const realRoot = realpathSync(root)
@@ -36,7 +36,7 @@ export function createLeavingCheck(
 		if (owner === null || owner === realRoot) {
 			return null
 		}
-		const problem = problemWith(specifier, loadConfig(owner), placeOf(config))
+		const problem = problemWith(specifier, loadConfig(owner), placeOfFile(file))
 		return problem?.rule === ELSEWHERE && !runsWithLibrary(file, kind, inStories) ? null : problem
 	}
 	return ({ file, imports }) =>
@@ -51,12 +51,14 @@ function runsWithLibrary(file: string, kind: ImportedModule['kind'], inStories: 
 	return kind !== 'type' && (!isForTests(file) || inStories.has(file))
 }
 
-function problemWith(specifier: string, other: Config, ownPlace: Place): Text | null {
+function problemWith(specifier: string, other: Config, ownPlace: Place | 'both'): Text | null {
 	if (other.kind !== 'contracts' && other.kind !== 'library') {
 		return outside(specifier)
 	}
 	const place = placeOf(other)
-	return place === 'anywhere' || place === ownPlace ? null : wrongPlace(specifier, place, ownPlace)
+	return place === 'anywhere' || ownPlace === 'both' || place === ownPlace
+		? null
+		: wrongPlace(specifier, place, ownPlace)
 }
 
 function outside(specifier: string): Text {

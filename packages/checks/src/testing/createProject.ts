@@ -10,6 +10,7 @@ import type { Project } from '../lib/project.ts'
 
 export const BACKEND = { kind: 'backend', runtime: 'node', database: false }
 export const FRONTEND = { kind: 'frontend' }
+export const WAKU = { kind: 'waku', runtime: 'cloudflare', database: false }
 export const LIBRARY = { kind: 'library', runsIn: 'anywhere' }
 
 /** Writes a small project to a temporary folder that is removed after the test. */

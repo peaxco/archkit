@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { parseFile } from '../../lib/ast.ts'
+import { placeOf } from '../../lib/config.ts'
 import { skipped, toResult } from '../../lib/findings.ts'
 import { parseJsonc } from '../../lib/parseJson.ts'
 import { isGenerated, isTestFile, sourceFiles } from '../../lib/project.ts'
@@ -10,6 +11,7 @@ import { foldersFor } from '../structure/folders.ts'
 import type { CheckResult, Finding } from '../../lib/findings.ts'
 import type { Project } from '../../lib/project.ts'
 
+import { browserCode, checkBrowserCode, placeInApp } from './browserCode.ts'
 import { checkCode } from './codeRules.ts'
 import { createFolderIndexCheck } from './folderIndexRule.ts'
 import { checkImport } from './importRules.ts'
@@ -42,7 +44,12 @@ export function layers(project: Project): CheckResult {
 	const { published } = entries
 	const resolve = createResolver(project.root)
 	const inStories = storyCode(project, resolve)
-	const checkLeaving = createLeavingCheck(project.root, config, inStories)
+	const inBrowser = kind === 'waku' ? browserCode(project, resolve) : null
+	const checkLeaving = createLeavingCheck(
+		project.root,
+		file => (inBrowser === null ? placeOf(config) : placeInApp(file, inBrowser)),
+		inStories,
+	)
 	// What a generator writes into an index.ts is not the team's choice, so it keeps nobody out.
 	const written = project.files.filter(file => !isGenerated(config, file))
 	const checkFolderIndex = createFolderIndexCheck(written, { units: foldersFor(kind).units, published })
@@ -68,6 +75,7 @@ export function layers(project: Project): CheckResult {
 	})
 	return toResult(CHECK, [
 		...findings,
+		...(inBrowser === null ? [] : checkBrowserCode(project, resolve, inBrowser)),
 		// Contracts are used by the apps beside them.
 		...(kind === 'contracts' ? [] : checkTestOnly(project, resolve, entries)),
 		...checkTypes(project.root, production, config),

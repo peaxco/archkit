@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-import { BACKEND, createProject } from '../../../testing/createProject.ts'
+import { BACKEND, createProject, WAKU } from '../../../testing/createProject.ts'
 import { unsafeMigrations } from '../squawk.ts'
 
 const MIGRATION = { 'drizzle/0001_a.sql': 'alter table a add column b text not null;' }
@@ -12,8 +12,8 @@ it('skips a backend without a database, even with SQL files in drizzle/', () => 
 	})
 })
 
-it('looks for new migrations in a backend with a database', () => {
-	expect(unsafeMigrations(createProject({ ...BACKEND, database: true }, {}))).toMatchObject({
+it.each([BACKEND, WAKU])('looks for new migrations in an app with a database: $kind', config => {
+	expect(unsafeMigrations(createProject({ ...config, database: true }, {}))).toMatchObject({
 		status: 'skipped',
 		reason: 'No new migrations',
 	})

@@ -8,9 +8,11 @@ import type { Finding } from '../../lib/findings.ts'
 
 /** Folders where each file or folder is one thing the business talks about, so it gives one value. */
 const ONE_VALUE: ReadonlySet<string> = new Set(['actions', 'components', 'features', 'routes'])
+/** Those of a Waku domain. Outside the domains, another kind of app may use these names for something else. */
+const ONE_VALUE_IN_DOMAIN: ReadonlySet<string> = new Set([...ONE_VALUE, 'pages', 'serverFunctions'])
 
 /** Durable Objects and other classes of a Worker have to be exported from its entry. */
-const ENTRY = 'src/server.ts'
+const ENTRIES: ReadonlySet<string> = new Set(['src/server.ts', 'src/waku.server.ts'])
 
 /**
  * How much a file may give:
@@ -54,7 +56,7 @@ export function checkLibraryExports(root: string, files: readonly string[]): Fin
 }
 
 function styleOf(file: string): Style {
-	if (file === ENTRY || file.endsWith('.d.ts')) {
+	if (ENTRIES.has(file) || file.endsWith('.d.ts')) {
 		return 'unchecked'
 	}
 	const location = locate(file)
@@ -62,12 +64,13 @@ function styleOf(file: string): Style {
 		return location.name === 'index.ts' ? 'unchecked' : 'topic'
 	}
 	// Outside the domains, the folder right below src.
-	const parts = location.kind === 'domainFolder' ? [location.folder, ...location.rest] : file.split('/').slice(1)
-	return styleIn(file, parts)
+	return location.kind === 'domainFolder'
+		? styleIn(file, [location.folder, ...location.rest], ONE_VALUE_IN_DOMAIN)
+		: styleIn(file, file.split('/').slice(1), ONE_VALUE)
 }
 
-function styleIn(file: string, [folder = '', ...rest]: readonly string[]): Style {
-	if (!ONE_VALUE.has(folder)) {
+function styleIn(file: string, [folder = '', ...rest]: readonly string[], oneValue: ReadonlySet<string>): Style {
+	if (!oneValue.has(folder)) {
 		return file.endsWith('.tsx') ? 'one' : 'topic'
 	}
 	if (rest.length === 1 && isIndex(file)) {

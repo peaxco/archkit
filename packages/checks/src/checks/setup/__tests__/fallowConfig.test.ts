@@ -50,6 +50,16 @@ it("wants the database's settings exactly in a backend with a database", () => {
 	expect(extra).toContain('"mutation" changes a shared setting.')
 })
 
+it('wants of a Waku app the settings of a server, its own, and all public files of its domains', () => {
+	const parts = partsOf({ kind: 'waku', database: false })
+	const found = checkFallowConfig(read('backend'), 'waku', [], parts).map(({ message }) => message)
+	expect(found).toEqual([
+		'"rules.unused-component-props" is not archkit\'s setting.',
+		'"overrides" lacks an item of archkit\'s settings.',
+		'The "domains" zone does not protect the inside of each domain.',
+	])
+})
+
 it('accepts the template for contracts, which has no domains to protect', () => {
 	expect(checkFallowConfig(read('contracts'), 'contracts', [], [])).toEqual([])
 })

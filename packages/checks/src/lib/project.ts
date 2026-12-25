@@ -1,7 +1,7 @@
 import { lstatSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
-import { CONFIG_FILE, loadConfig, MIGRATIONS } from './config.ts'
+import { CONFIG_FILE, hasServer, loadConfig, MIGRATIONS } from './config.ts'
 import { run } from './run.ts'
 import type { Config } from './config.ts'
 
@@ -79,7 +79,7 @@ export function isGenerated(config: Config, file: string): boolean {
 	if (file.split('/').includes('generated') || /\.gen\.tsx?$/.test(file)) {
 		return true
 	}
-	if (config.kind === 'backend' && file.startsWith(`${MIGRATIONS}/`)) {
+	if (hasServer(config.kind) && file.startsWith(`${MIGRATIONS}/`)) {
 		return true
 	}
 	return config.extraGenerated.some(({ path: glob }) => path.matchesGlob(file, glob))
