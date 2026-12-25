@@ -12,7 +12,11 @@ const OWN = '.claude/archkit'
 export const SKILLS_VERSION_FILE = `${OWN}/VERSION`
 
 const EVERY_PROJECT = ['archkit-test-reviewer', 'archkit-code-review']
-const BY_KIND = { backend: 'archkit-hono-architecture', frontend: 'archkit-react-architecture' } as const
+const BY_KIND = {
+	backend: 'archkit-hono-architecture',
+	frontend: 'archkit-react-architecture',
+	waku: 'archkit-waku-architecture',
+} as const
 
 const REPOSITORY = 'https://github.com/peaxco/archkit'
 
@@ -35,7 +39,7 @@ export function copySkills(root: string, { check }: { readonly check: boolean })
 	if (skills.length === 0) {
 		return {
 			status: 'refused',
-			reason: 'This project has no backend, frontend or library, so no skill is about it.',
+			reason: 'This project has no app or library, so no skill is about it.',
 		}
 	}
 	const wanted = plan(skills)
