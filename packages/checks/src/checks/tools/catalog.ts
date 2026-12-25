@@ -60,6 +60,12 @@ const DEFAULTS = {
 	timeoutMinutes: 15,
 } as const
 
+/**
+ * waku build takes a WAKU_PUBLIC_ variable only from its process, .env or .env.local, and CI has neither file. Node reads
+ * .env.test into the process, and for that it needs the file behind the command.
+ */
+const WAKU_TEST_BUILD = `node --env-file-if-exists=.env.test "$(node -p "require.resolve('waku/package.json')")/../cli.js" build`
+
 /** The checks a commit waits for. */
 const FAST_TIMEOUT = 5
 
@@ -74,6 +80,23 @@ const waitsForDomain = ({ rule, file }: Finding, { config, files }: Project) =>
 	UNUSED.has(rule) &&
 	file.startsWith('src/lib/') &&
 	!files.some(one => /^src\/domains\/.+\.tsx?$/.test(one))
+
+/** Not every Waku app has each of these folders, so what is there for one waits for the first domain that has it. */
+const USED_FROM: Readonly<Record<string, string>> = {
+	answer: 'serverFunctions',
+	upstream: 'upstream',
+	validation: 'routes',
+}
+const UNUSED_FILE = new Set([...UNUSED, 'fallow/unused-file', 'fallow/unused-type'])
+const waitsForItsUser = ({ rule, file }: Finding, { config, files }: Project) => {
+	const user = file.startsWith('src/lib/') ? USED_FROM[file.split('/')[2] ?? ''] : undefined
+	return (
+		config.kind === 'waku' &&
+		user !== undefined &&
+		UNUSED_FILE.has(rule) &&
+		!files.some(one => one.startsWith('src/domains/') && one.split('/')[3] === user)
+	)
+}
 
 /** An index.ts that only passes names on has nothing to test. What it names is reported by itself. */
 const UNTESTED_CODE = new Set(['fallow/untested-file', 'fallow/untested-export'])
@@ -105,6 +128,7 @@ const bringsRules = ({ rule, file, message }: Finding, { config }: Project) =>
 
 const isExcused = (finding: Finding, project: Project) =>
 	waitsForDomain(finding, project) ||
+	waitsForItsUser(finding, project) ||
 	isOnlyList(finding, project) ||
 	helpsStories(finding, project) ||
 	bringsRules(finding, project)
@@ -248,6 +272,16 @@ export const TOOLS: readonly Tool[] = [
 		scope: ['frontend'],
 		command: 'sh',
 		args: ['-c', 'vite build --mode test --logLevel error && size-limit'],
+		runAloneWith: 'yarn exec',
+	},
+	{
+		...DEFAULTS,
+		// The build also makes the static pages, and fails when one of them needs a request.
+		check: 'bundleSize',
+		timeoutMinutes: 10,
+		scope: ['waku'],
+		command: 'sh',
+		args: ['-c', `${WAKU_TEST_BUILD} && size-limit`],
 		runAloneWith: 'yarn exec',
 	},
 	{

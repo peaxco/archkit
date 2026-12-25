@@ -24,6 +24,7 @@ const HELP = `archkit <command>
   test-facts [--fast]               Every test, and where to look in a review. --fast leaves out mutation
   test-verdicts                     Add up a review: one "<verdict> <file>:<line>" per line on stdin
   init --backend|--frontend         Start a project here [--name]
+       --waku [--database]          A Waku app: pages, server functions and routes in one
        --library --runs-in anywhere|server|browser  A package for others. At the root of a
                                     monorepo, with --name, it is added as packages/<name>
        --monorepo --backend --frontend  A monorepo with contracts and one or both apps

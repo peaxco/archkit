@@ -54,7 +54,7 @@ it.each([
 
 it('compares .env.example with the schema in both directions', () => {
 	const root = createApp('const envSchema = shared.extend({ PORT: z.string() })', 'PORT=3000\nOLD_NAME=1\n')
-	expect(checkEnvironmentExample(root).map(({ message }) => message)).toEqual([
+	expect(checkEnvironmentExample(root, 'backend').map(({ message }) => message)).toEqual([
 		'A is missing.',
 		'OLD_NAME is not in envSchema.',
 	])
@@ -66,5 +66,13 @@ it('also reads what the browser of a Waku app may know', () => {
 		path.join(root, 'src/publicEnv.ts'),
 		"import { z } from 'zod'\nconst envSchema = z.object({ WAKU_PUBLIC_API: z.url() })",
 	)
-	expect(checkEnvironmentExample(root).map(({ message }) => message)).toEqual(['WAKU_PUBLIC_API is missing.'])
+	const messages = checkEnvironmentExample(root, 'waku').map(({ message }) => message)
+	expect(messages).toEqual(['WAKU_PUBLIC_API is missing.'])
+})
+
+it('leaves a file of that name to any other kind of project', () => {
+	const root = createApp('const envSchema = z.object({ A: z.string() })', 'A=1\n')
+	writeFileSync(path.join(root, 'src/publicEnv.ts'), "export const publicEnv = { title: 'Demo' }")
+	expect(checkEnvironmentExample(root, 'frontend')).toEqual([])
+	expect(checkEnvironmentExample(root, 'backend')).toEqual([])
 })

@@ -123,7 +123,7 @@ function updated(
 		case 'projects':
 			return overwrite ? expected : actual
 		case 'packages':
-			return withVersions(actual, scope === 'library' ? toolsIn(expected) : () => true)
+			return withVersions(actual, expected, scope === 'library' ? toolsIn(expected) : () => true)
 		default:
 			return notReachable(treatment)
 	}
@@ -227,18 +227,29 @@ function toolsIn(expected: string): (name: string, field: string) => boolean {
 	return (name, field) => field === 'devDependencies' && (name in tools || name.startsWith('@vitest/'))
 }
 
+/** In no other kind, so versions.json lacks them. Waku and the packages of React refuse to work with other versions. */
+const WAKU_PACKAGES: ReadonlySet<string> = new Set(['waku', 'react-server-dom-webpack', '@cloudflare/vite-plugin'])
+
 /** Raises a dependency that archkit tested with a newer version. A newer one of the project's own stays. */
-function withVersions(actual: string, isOurs: (name: string, field: string) => boolean): string | null {
+function withVersions(
+	actual: string,
+	expected: string,
+	isOurs: (name: string, field: string) => boolean,
+): string | null {
 	const own = jsonObject.safeParse(parseJson(actual))
 	const manifest = manifestSchema.safeParse(own.data)
 	if (!own.success || !manifest.success) {
 		return null
 	}
-	const tested = versionsSchema.parse(readOwnJson('templates/versions.json'))
+	const everywhere = versionsSchema.parse(readOwnJson('templates/versions.json'))
+	const here = manifestSchema.parse(JSON.parse(expected))
+	// Waku works with an older hono than a backend, so what init gives this kind of project counts first.
+	const tested = { ...here.dependencies, ...here.devDependencies }
 	const raise = (dependencies: Readonly<Record<string, string>>, field: string) =>
 		Object.fromEntries(
 			Object.entries(dependencies).map(([name, range]) => {
-				const wanted = tested[name]
+				const isTested = name in everywhere || WAKU_PACKAGES.has(name)
+				const wanted = isTested ? (tested[name] ?? everywhere[name]) : undefined
 				return [name, wanted !== undefined && isOurs(name, field) && isLower(range, wanted) ? wanted : range]
 			}),
 		)

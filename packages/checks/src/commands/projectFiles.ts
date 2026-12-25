@@ -8,6 +8,7 @@ import type { Part } from '../lib/sharedConfigs.ts'
 
 import { inlineConfigs } from './inlineConfigs.ts'
 import { ownVersion, planFiles } from './templates.ts'
+import { planWaku } from './wakuFiles.ts'
 import type { FilePlan } from './templates.ts'
 
 export const RUNTIMES = ['node', 'cloudflare', 'vercel'] as const
@@ -23,6 +24,7 @@ export type Library = { readonly runsIn: Place; readonly domains: 'some' | 'none
 export type Layout =
 	| { readonly kind: 'backend'; readonly backend: Backend }
 	| { readonly kind: 'frontend' }
+	| { readonly kind: 'waku'; readonly database: boolean }
 	| { readonly kind: 'library'; readonly library: Library }
 	| {
 			readonly kind: 'monorepo'
@@ -66,6 +68,7 @@ function librariesOf(layout: Layout): ReadonlyMap<string, Library> {
 			return layout.libraries
 		case 'backend':
 		case 'frontend':
+		case 'waku':
 			return new Map()
 		default:
 			return notReachable(layout)
@@ -74,6 +77,9 @@ function librariesOf(layout: Layout): ReadonlyMap<string, Library> {
 
 /** The parts of archkit's configs that a folder's configs get: its own, or everybody's at the repository root. */
 function partsIn(layout: Layout, folder: string): Part[] {
+	if (layout.kind === 'waku') {
+		return folder === '.' ? partsOf(layout) : []
+	}
 	const { backend, frontend } = appParts(layout)
 	const libraries = [...librariesOf(layout).values()].flatMap(({ runsIn }) => partsOf({ kind: 'library', runsIn }))
 	const byFolder: Readonly<Record<string, Part[]>> = {
@@ -95,6 +101,7 @@ function appParts(layout: Layout): AppParts {
 		case 'frontend':
 			return { backend: [], frontend: partsOf({ kind: 'frontend' }) }
 		case 'library':
+		case 'waku':
 			return { backend: [], frontend: [] }
 		case 'monorepo':
 			return { backend: backend(layout.backend), frontend: layout.frontend ? partsOf({ kind: 'frontend' }) : [] }
@@ -150,6 +157,8 @@ function repoApps(layout: Layout): RepoApp[] {
 			return [layout.backend.runtime]
 		case 'frontend':
 			return ['frontend']
+		case 'waku':
+			return ['cloudflare', 'frontend']
 		case 'library':
 			return browserLibrary(layout)
 		case 'monorepo':
@@ -171,11 +180,15 @@ function browserLibrary(layout: Layout): 'browserLibrary'[] {
 function repoFiles(layout: Layout): Readonly<Record<string, string>> {
 	const apps = repoApps(layout)
 	return {
-		'# {{drizzle}}\n': appParts(layout).backend.includes('database') ? 'drizzle\n' : '',
+		'# {{drizzle}}\n': hasDatabase(layout) ? 'drizzle\n' : '',
 		...Object.fromEntries(
 			LINE_KEYS.map(key => [APP_LINES[key], apps.map(app => LINES_OF[app][key] ?? '').join('')]),
 		),
 	}
+}
+
+function hasDatabase(layout: Layout): boolean {
+	return layout.kind === 'waku' ? layout.database : appParts(layout).backend.includes('database')
 }
 
 function planProject(layout: Layout, name: string): FilePlan {
@@ -195,6 +208,11 @@ function planProject(layout: Layout, name: string): FilePlan {
 			})
 		case 'frontend':
 			return planFiles(['repo', 'frontend'], replacements)
+		case 'waku':
+			return planWaku(backendTemplates({ runtime: 'cloudflare', database: layout.database }), layout.database, {
+				...replacements,
+				...databaseLines(layout.database),
+			})
 		case 'library':
 			return planFiles(['repo', ...libraryTemplates(layout.library)], {
 				...replacements,
@@ -261,8 +279,11 @@ function backendTemplates({ runtime, database }: Backend): string[] {
 
 /** What differs between backends inside shared files: the runtime's name, and the lines of the database. */
 function filled({ runtime, database }: Backend): Readonly<Record<string, string>> {
+	return { '{{runtime}}': runtime, ...databaseLines(database) }
+}
+
+function databaseLines(database: boolean): Readonly<Record<string, string>> {
 	return {
-		'{{runtime}}': runtime,
 		'\t// {{databaseUrl}}\n': database ? '\tDATABASE_URL: z.url(),\n' : '',
 		'# {{databaseUrl}}\n': database ? 'DATABASE_URL=postgres://postgres:postgres@localhost:5432/app\n' : '',
 	}

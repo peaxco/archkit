@@ -1,0 +1,56 @@
+{
+	"scripts": {
+		"dev": "waku dev",
+		"build": "waku build",
+		"preview": "waku build && wrangler dev",
+		"deploy": "waku build && wrangler deploy",
+		"typecheck": "tsc -p .",
+		"test": "vitest run --project unit",
+		"test:e2e": "playwright test"
+	},
+	"dependencies": {
+		"@hono/zod-validator": "",
+		"hono": "^4.13.17",
+		"pino": "",
+		"react": "~19.3.1",
+		"react-dom": "~19.3.1",
+		"react-server-dom-webpack": "~19.3.1",
+		"waku": "1.0.0-rc.7",
+		"zod": ""
+	},
+	"devDependencies": {
+		"@axe-core/playwright": "",
+		"@cloudflare/vite-plugin": "^1.60.2",
+		"@fast-check/vitest": "",
+		"@playwright/test": "1.63.0",
+		"@size-limit/file": "",
+		"@testing-library/dom": "",
+		"@testing-library/react": "",
+		"@testing-library/user-event": "",
+		"@types/node": "^24.0.0",
+		"@types/react": "",
+		"@types/react-dom": "",
+		"@vitejs/plugin-react": "",
+		"jsdom": "",
+		"playwright": "1.63.0",
+		"size-limit": "",
+		"typescript": "",
+		"vite": "",
+		"vitest": "",
+		"wrangler": ""
+	},
+	"size-limit": [
+		{
+			"path": "dist/public/assets/*.js",
+			"limit": "160 kB"
+		}
+	],
+	"dependenciesMeta": {
+		"esbuild": {
+			"built": true
+		},
+		"workerd": {
+			"built": true
+		}
+	}
+}

@@ -1,12 +1,15 @@
 import { hasServer } from '../../lib/config.ts'
-import { withTypes } from '../../lib/types.ts'
+import { memberType, withTypes } from '../../lib/types.ts'
 import type { Config } from '../../lib/config.ts'
 import type { Finding } from '../../lib/findings.ts'
+import type { TypedFile } from '../../lib/types.ts'
 
 import { checkDatabase } from './databaseRules.ts'
 import { watchGlobals } from './globalRules.ts'
+import { checkServerFunctionArguments } from './serverFunctionArguments.ts'
 import { watchValues } from './uncheckedValues.ts'
 import { watchPackages } from './untypedPackages.ts'
+import type { IsSchema } from './uncheckedUses.ts'
 
 /** The rules that depend on what a value is, and not on what it's called. */
 export function checkTypes(root: string, files: readonly string[], { kind }: Config): Finding[] {
@@ -30,9 +33,15 @@ export function checkTypes(root: string, files: readonly string[], { kind }: Con
 				...checkValues(typed),
 				...checkPackages(typed),
 				...(hasServer(kind) ? checkDatabase(typed) : []),
+				...(kind === 'waku' ? checkServerFunctionArguments(root, file, schemasIn(typed)) : []),
 			])
 		})
 	})
+}
+
+/** Where the schemas of a file end. Every schema of Zod has _zod, and nothing else that has a parse() does. */
+function schemasIn({ nodes, typeOf, checker }: TypedFile): IsSchema {
+	return end => nodes.some(node => node.end === end && memberType(typeOf(node), '_zod', checker) !== undefined)
 }
 
 const UNREADABLE: Finding = {

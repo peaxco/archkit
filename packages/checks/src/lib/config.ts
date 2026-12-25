@@ -124,7 +124,9 @@ export function hasConfig(root: string): boolean {
 export function loadConfig(root: string): Config {
 	const file = path.join(root, CONFIG_FILE)
 	if (!existsSync(file)) {
-		throw new ConfigError(`No ${CONFIG_FILE} in ${root}. Run: archkit init --backend, --frontend or --monorepo`)
+		throw new ConfigError(
+			`No ${CONFIG_FILE} in ${root}. Run: archkit init --backend, --frontend, --waku or --monorepo`,
+		)
 	}
 	const parsed = configSchema.safeParse(readJson(file))
 	if (!parsed.success) {
