@@ -5,7 +5,8 @@ here: CI fails without one.
 
 ## 0.6.0 - 2026-12-25
 
-Nothing changes for backends, frontends, libraries and monorepos: no config changed, so there is nothing new for `sync` to write.
+Nothing changes for backends, frontends, libraries and monorepos: no config changed, so there is nothing new for `sync` to write. The
+one exception is a package at a version such as `5.0.0-beta.1`, see below.
 
 ### Added
 
@@ -19,6 +20,7 @@ Nothing changes for backends, frontends, libraries and monorepos: no config chan
     - `layers/server-code-in-browser`: what a `'use client'` file imports, directly or through others, may not belong to the server.
     - `layers/server-function-place`, `layers/server-function-directive` and `layers/unchecked-argument`: server functions are in
       `serverFunctions/`, start with `'use server'` and read each argument with a schema.
+    - `layers/unreadable-server-function`: the function is written out in its file, and not wrapped or exported from another one.
     - `layers/waku-outside-app`: only `src/app` and the entry files import Waku.
     - `layers/cache-outside-upstream`: only `src/lib/upstream` uses Cloudflare's cache.
     - `layers/pages-are-for-the-app`: only the app and the router import a domain's pages.
@@ -28,6 +30,7 @@ Nothing changes for backends, frontends, libraries and monorepos: no config chan
 ### Changed
 
 - `sync` raises a package only as far as archkit's template for that kind of project does. This keeps Hono 4 in a Waku app.
+- `sync` also raises a version such as `1.0.0-rc.7` or `5.0.0-beta.1` when archkit was tested with a newer one. It left those alone.
 
 ## 0.5.1 - 2026-12-25
 

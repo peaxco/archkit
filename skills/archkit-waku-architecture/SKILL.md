@@ -57,7 +57,8 @@ Make only the folders you need. No others are allowed, here or in `src/`.
 | `features`        | both       | `components`, `hooks`, `state`, `api`, `serverFunctions` |
 
 A file with `'use client'` at the top, and everything it imports, is sent to the browser. It may import a server function,
-which stays on the server, but nothing else that belongs there.
+which stays on the server, but nothing else that belongs there. A page doesn't start with it: put what needs the browser into a
+feature.
 
 Other domains use `actions/index.ts`, `features/index.ts` and `schemas/index.ts`. Pages and routes are for `src/router.ts`
 and `src/app` only. See `${CLAUDE_PLUGIN_ROOT}/rules/boundaries.md`.
@@ -101,9 +102,13 @@ export async function changeDraftFunction(input: z.input<typeof changeDraftSchem
 ```
 
 - **Read the arguments with a schema first.** The type beside them checks nothing.
+- **Write the function out in its `index.ts`.** One that is wrapped, renamed or exported from another file is refused, because nobody
+  sees there what it checks.
 - **Who is calling comes from the request,** never from an argument. Whether they may is decided in the action.
 - **`answer()` turns a known error into its code.** The browser learns nothing of an error that is thrown. The feature shows a
   sentence for each code, and a general one for codes it doesn't know.
+- **The call itself can fail too:** the visitor is offline, or the schema refused the input. The feature catches that and shows the
+  general sentence, as `ChangeDraft` in the example does. Otherwise nothing happens on the page.
 - **`refresh()` after a change** renders the page again in the same answer. Don't copy the new data into `useState`.
 - What it returns is public. Return what the feature shows.
 

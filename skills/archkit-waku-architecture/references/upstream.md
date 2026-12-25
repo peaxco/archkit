@@ -12,6 +12,9 @@ export function fetchPlans({ billing }: Services): Promise<readonly Plan[]> {
 
 - **One client for each service,** made with `createUpstream(settings.BILLING_URL)` in `src/app/createServices.ts`.
 - **The schema has only the fields this app uses.** The service may then add fields without breaking anything.
+- **A value in a path goes through `encodeURIComponent`:** ``read(`users/${encodeURIComponent(name)}`, …)``. Otherwise a visitor
+  chooses the address, and gets this app's headers sent there. A path that leads out of the service's address is an error.
+- **An answer without a body is `undefined`,** as after many a `DELETE`. Its schema is `z.undefined()`.
 - **`read` or `send`.** `send` is for what changes something. Neither tries again by itself: repeat a request only when doing it
   twice does no harm.
 - **Failures are codes:** `NOT_FOUND`, `UPSTREAM_UNAVAILABLE` (no answer within five seconds) and `UPSTREAM_FAILED` (an error, or
@@ -31,7 +34,8 @@ keeps personal data, and gives it to whoever asks next, also after they lost acc
 | Different by language or country | Put that in the path or query, so that each has its own copy |
 
 A static page can't read from a service at all: the build makes it, without a request. Kept answers can't be removed early
-everywhere, so when a change must show at once, don't keep the answer.
+everywhere, so when a change must show at once, don't keep the answer. One that a new version of the schema refuses is loaded
+again.
 
 ## Who decides
 

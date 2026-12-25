@@ -11,6 +11,12 @@ import { changeDraftFunction } from '../../serverFunctions/changeDraftFunction/i
 import { describeChangeDraftError } from '../../utils/index.ts'
 import type { Draft } from '../../index.ts'
 
+/** What the visitor hears when the call itself fails: offline, or the server refused what it got. */
+const NO_ANSWER = { status: 'failed', code: 'NO_ANSWER' } as const
+
+const save = (input: Parameters<typeof changeDraftFunction>[0]): Promise<Answer<Draft>> =>
+	changeDraftFunction(input).catch(() => NO_ANSWER)
+
 type Props = { readonly draft: Pick<Draft, 'id' | 'subject' | 'body'> }
 
 export function ChangeDraft({ draft }: Props) {
@@ -22,7 +28,7 @@ export function ChangeDraft({ draft }: Props) {
 	const refusal = answer?.status === 'failed' ? describeChangeDraftError(answer.code) : null
 	const problem = formState.errors.subject?.message ?? refusal
 	return (
-		<form noValidate onSubmit={handleSubmit(async input => setAnswer(await changeDraftFunction(input)))}>
+		<form noValidate onSubmit={handleSubmit(async input => setAnswer(await save(input)))}>
 			<label htmlFor="subject">Subject</label>
 			<input id="subject" {...register('subject')} />
 			<label htmlFor="body">Text</label>

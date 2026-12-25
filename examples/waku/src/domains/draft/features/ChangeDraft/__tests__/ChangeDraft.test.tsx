@@ -49,3 +49,12 @@ it('says what to do when the visitor is not signed in any more', async () => {
 	expect((await screen.findByRole('alert')).textContent).toBe('Sign in again to save this.')
 	expect(screen.queryByRole('status')).toBeNull()
 })
+
+it('says so when the call itself fails, also after it worked before', async () => {
+	await save('News')
+	await screen.findByRole('status')
+	// Outside a request, the server function throws before it can answer.
+	await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+	expect((await screen.findByRole('alert')).textContent).toBe('This could not be saved. Please try again.')
+	expect(screen.queryByRole('status')).toBeNull()
+})

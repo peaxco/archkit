@@ -54,7 +54,10 @@ what you expect, and read what a visitor typed with a schema before it gets to a
 
 - `yarn dev` runs it with changes as you type, and reads `.dev.vars`: copy `.env.example` to it. `yarn preview` runs the built app
   as Cloudflare would.
-- `src/env.ts` is parsed at the first request, because a Worker has no startup of its own. A value that the browser may know is
-  named `WAKU_PUBLIC_…`, and is read in `src/publicEnv.ts`, never in `src/env.ts`.
+- `src/env.ts` is parsed at the first request, because a Worker has no startup of its own.
+- A value that the browser may know is named `WAKU_PUBLIC_…`, and `envSchema` in `src/publicEnv.ts` reads it from
+  `import.meta.env`, never `src/env.ts`. The build writes it into the code, so it isn't read from `.dev.vars`: put it in `.env`
+  on your machine, and in the environment of `waku build` where you deploy from. List it in `.env.example`, and give it a value
+  for the tests in `.env.test`.
 - The build makes the static pages, so they need no database and no other service. Load a module that only exists on Cloudflare
   with `await import()`, as `createServices.ts` does.
