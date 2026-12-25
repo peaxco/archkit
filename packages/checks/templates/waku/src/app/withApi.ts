@@ -1,10 +1,7 @@
-import type { Context, ExecutionContext, MiddlewareHandler } from 'hono'
-
-import { createApi } from './createApi.ts'
+import type { Context, ExecutionContext, Hono, MiddlewareHandler } from 'hono'
 
 /** Everything under /api goes to the routes, and the rest on to the pages. */
-export function withApi(): MiddlewareHandler {
-	const api = createApi()
+export function withApi(api: Pick<Hono, 'fetch'>): MiddlewareHandler {
 	return async (c, next) => {
 		if (c.req.path.startsWith('/api/')) {
 			c.res = await api.fetch(c.req.raw, c.env, executionOf(c))
