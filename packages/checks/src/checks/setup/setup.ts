@@ -46,7 +46,7 @@ export function setup(project: Project): CheckResult {
 		findings.push(...checkTypescript(project), ...checkFallow(project), ...checkLiveTests(project))
 	}
 	if (hasServer(config.kind) || config.kind === 'frontend') {
-		findings.push(...checkEnvironmentExample(root))
+		findings.push(...checkEnvironmentExample(root, config.kind))
 	}
 	if (config.kind === 'frontend' || config.kind === 'waku' || config.kind === 'library') {
 		findings.push(...checkPlaywright(root))
