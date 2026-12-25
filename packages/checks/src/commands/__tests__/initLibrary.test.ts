@@ -122,6 +122,17 @@ it('gets a browser in CI, and ignores what its tests write, only when it runs in
 	expect(filesOf('server').join('')).not.toMatch(/playwright|# \{\{/i)
 })
 
+it("has Storybook's files in Biome's config only when it runs in a browser", () => {
+	const biomeOf = (runsIn: string) => {
+		const root = createFolder({})
+		init({ root, name: 'demo', layout: layoutFrom(`--library --runs-in ${runsIn}`) })
+		return readIn(root, 'biome.json')
+	}
+	expect(biomeOf('browser')).toContain('.storybook/')
+	expect(biomeOf('anywhere')).not.toContain('.storybook/')
+	expect(biomeOf('server')).not.toContain('.storybook/')
+})
+
 it('installs a browser only once the library has Playwright', () => {
 	const root = createFolder({})
 	init({ root, name: 'demo', layout: layoutFrom('--library --runs-in browser') })
@@ -142,8 +153,8 @@ it('lets sync give the browser to a monorepo without a frontend, and nothing twi
 		const steps = readIn(root, '.github/workflows/verify.yml').split(STEP).length - 1
 		return [result.status === 'synced' ? result.files.map(({ file }) => file) : [], steps]
 	}
-	expect(outcomes('--backend')).toEqual([['.github/workflows/verify.yml', '.gitignore'], 1])
-	expect(outcomes('--backend --frontend')).toEqual([[], 1])
+	expect(outcomes('--backend')).toEqual([['.github/workflows/verify.yml', '.gitignore', 'biome.json'], 1])
+	expect(outcomes('--backend --frontend')).toEqual([['biome.json'], 1])
 })
 
 it("starts fallow at a library's end-to-end tests, so that it doesn't call them unused", () => {

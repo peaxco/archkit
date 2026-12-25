@@ -90,8 +90,15 @@ const isOnlyList = ({ rule, file }: Finding, { root }: Project) =>
 const isGuessedCrap = ({ rule, message }: Finding) =>
 	rule === 'fallow/high-complexity' && /\bexceeded=crap(?:,|$)/.test(message)
 
+/**
+ * For fallow, a file that a story imports belongs to the app, and an export of it that only tests and stories use to nobody.
+ * In src/testing that is what the export is for. An export that nothing uses is still reported.
+ */
+const helpsStories = ({ rule, file }: Finding, { config }: Project) =>
+	config.kind === 'library' && rule === 'fallow/test-only-export' && file.startsWith('src/testing/')
+
 const isExcused = (finding: Finding, project: Project) =>
-	waitsForDomain(finding, project) || isOnlyList(finding, project)
+	waitsForDomain(finding, project) || isOnlyList(finding, project) || helpsStories(finding, project)
 
 /**
  * On the command line, so a project can't turn them down in its own config. A change fails that removes, skips or empties a

@@ -27,16 +27,22 @@ export const BIOME_SOURCES = 'configs/biome.*.json'
 export const FALLOW_SOURCES = 'configs/fallow.*.json'
 
 /**
- * What only some apps need, added to the base: a backend's rules, a frontend's, and Drizzle's for a database. A project
- * gets the parts of the apps it has, so a backend's configs say nothing about React or a database it doesn't have.
+ * What only some projects need, added to the base: a backend's rules, a frontend's, Drizzle's for a database, and
+ * Storybook's for a library that runs in a browser. A project gets the parts of what it has, so a backend's configs say
+ * nothing about React or a database it doesn't have.
  */
-export type Part = 'backend' | 'frontend' | 'database'
-const PARTS: readonly Part[] = ['backend', 'frontend', 'database']
+export type Part = 'backend' | 'frontend' | 'database' | 'library-browser'
+const PARTS: readonly Part[] = ['backend', 'frontend', 'database', 'library-browser']
 
-/** The parts of one app, as its archkit.json describes it. */
-export function partsOf(config: { readonly kind: string; readonly database?: boolean }): Part[] {
+type Described = { readonly kind: string; readonly database?: boolean; readonly runsIn?: string }
+
+/** The parts of one app or library, as its archkit.json describes it. */
+export function partsOf(config: Described): Part[] {
 	if (config.kind === 'backend') {
 		return config.database === true ? ['backend', 'database'] : ['backend']
+	}
+	if (config.kind === 'library') {
+		return config.runsIn === 'browser' ? ['library-browser'] : []
 	}
 	return config.kind === 'frontend' ? ['frontend'] : []
 }

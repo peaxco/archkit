@@ -174,8 +174,16 @@ const config: StorybookConfig = {
 	viteFinal: vite => ({ ...vite, base: vite.base === '/' ? './' : vite.base }),
 }
 
-// biome-ignore lint/style/noDefaultExport: Storybook reads it
 export default config
+`,
+	// Helpers that only stories and settings use, as fallow sees it.
+	'src/testing/describeValue.ts': `export const describeValue = (value: number) => (value > 9 ? 'high' : 'low')
+`,
+	'src/testing/themeOf.ts': `export const themeOf = (hour: number) => (hour > 18 ? 'dark' : 'light')
+`,
+	'.storybook/preview.ts': `import { themeOf } from '../src/testing/themeOf.ts'
+
+export default { initialGlobals: { theme: themeOf(12) } }
 `,
 	'vitest.stories.config.ts': `import { storybookTest } from '@storybook/addon-vitest/vitest-plugin'
 import { defineConfig } from 'vitest/config'
@@ -193,12 +201,12 @@ globalThis.onerror ??= message => (message === '' ? null : message)
 afterEach(() => {})
 `,
 	'src/clamp.stories.ts': `import { clamp } from './clamp.ts'
+import { describeValue } from './testing/describeValue.ts'
 
-// biome-ignore lint/style/noDefaultExport: Storybook reads it
 export default { title: 'Clamp' }
 
 export const Basic = {
-	render: () => String(clamp(11, 0, 10)),
+	render: () => describeValue(clamp(11, 0, 10)),
 	play: () => priceOf('xs'),
 }
 
@@ -207,7 +215,6 @@ ${PRICE_OF.replace('export ', '')}`,
 
 const SHOWN_STORY = `import { priceOf } from './shown.ts'
 
-// biome-ignore lint/style/noDefaultExport: Storybook reads it
 export default { title: 'Shown' }
 
 export const Basic = { render: () => String(priceOf('xs')) }

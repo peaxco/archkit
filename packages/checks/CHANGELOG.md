@@ -5,7 +5,8 @@ here: CI fails without one.
 
 ## 0.4.4 - 2026-12-25
 
-No config changed, so there is nothing new for `sync` to write.
+With a library that runs in a `browser`, run `yarn archkit sync` after updating: `biome.json` gets a new override, and `setup`
+fails until it has it. For other projects no config changed.
 
 ### Fixed
 
@@ -15,6 +16,12 @@ No config changed, so there is nothing new for `sync` to write.
   Repeated code, duplication and the limits on complexity count in stories as before, and in apps nothing changes for them.
 - Both also asked for unit tests of tools' settings, in every kind of project. They now leave out `.storybook/`, and
   `*.config.*` and `vitest.setup.*` at the top of a project. Nothing in `src/` counts as a setting.
+- `layers/testing-in-production` refused a library's stories the helpers in `src/testing/`. Stories may now use them, and
+  `fallow/test-only-export` no longer reports a helper there that only tests and stories use. The library's other code still
+  may not use them, and in an app stories may not either.
+- `biome/style/noDefaultExport` refused the default exports that Storybook reads. With a library that runs in a `browser`,
+  `biome.json` now allows them in `src/**/*.stories.ts` and `.tsx`, and in `main` and `preview` of `.storybook/`. In a monorepo
+  that file is shared, so it allows them in the apps beside the library too.
 
 ### Changed
 

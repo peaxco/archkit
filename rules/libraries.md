@@ -66,8 +66,9 @@ in a real browser from `vitest.stories.config.ts`, not from `vitest.config.ts`: 
 - Name the config in a script of `package.json`: `"test:stories": "vitest run --config vitest.stories.config.ts"`. fallow then
   knows that it is used. When only a program of your own names it, fallow reports the config as unused. Then add the file to
   `entry` in `.fallowrc.json`, and an override that sets `coverage-gaps` to `off` for that file only.
-- Storybook reads the default export of a story and of `.storybook/main.ts`. archkit's `biome.json` allows none there, so
-  suppress that line with the reason: `// biome-ignore lint/style/noDefaultExport: Storybook reads it`.
+- When you add a library that runs in a browser to a monorepo, run `yarn archkit sync` at the root once: `biome.json` then
+  allows the default exports that Storybook reads.
+- Helpers that several stories need go in `src/testing/`, as those of unit tests do. No other code of the library may use them.
 
 ## Circles
 
