@@ -76,6 +76,10 @@ const ONE_FILE = /^[^*?[\]{}!]+\.\w+$/
 const PUBLIC_FILES = {
 	backend: ['index.ts', 'actions/index.ts', 'routes/index.ts', 'schemas/index.ts'],
 	frontend: ['index.ts', 'features/index.ts', 'schemas/index.ts'],
+	waku: [
+		...['index.ts', 'actions/index.ts', 'features/index.ts', 'schemas/index.ts'],
+		...['pages/index.ts', 'routes/index.ts'],
+	],
 	library: ['index.ts', 'actions/index.ts', 'schemas/index.ts'],
 } as const
 
@@ -115,7 +119,7 @@ export function checkFallowConfig(
 		...checkOverrides(config, shared),
 		...checkIgnored(config, exempt, shared),
 		...checkLevels(config, shared),
-		...(kind === 'backend' || kind === 'frontend'
+		...(kind === 'backend' || kind === 'frontend' || kind === 'waku'
 			? checkBoundaries(config.boundaries, PUBLIC_FILES[kind], 'the archkit template')
 			: []),
 	]

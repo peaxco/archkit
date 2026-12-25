@@ -42,7 +42,7 @@ export type Tool = {
 	readonly excused: ((finding: Finding, project: Project) => boolean) | null
 }
 
-export const CODE: readonly ProjectKind[] = ['backend', 'frontend', 'contracts', 'library']
+export const CODE: readonly ProjectKind[] = ['backend', 'frontend', 'waku', 'contracts', 'library']
 /** A live test is left out of the run, and a run that finds no test fails. */
 export const UNIT_TEST = /(?<!\.live)\.test\.tsx?$/
 const DEFAULTS = {
@@ -68,7 +68,7 @@ const FAST_TIMEOUT = 5
  * first one is there, they wait for it. After that, what no domain uses is dead code like any other.
  */
 const UNUSED = new Set(['fallow/unused-export', 'fallow/unused-re-export', 'fallow/test-only-export'])
-const STARTS_WITH_CODE: readonly ProjectKind[] = ['backend', 'frontend']
+const STARTS_WITH_CODE: readonly ProjectKind[] = ['backend', 'frontend', 'waku']
 const waitsForDomain = ({ rule, file }: Finding, { config, files }: Project) =>
 	STARTS_WITH_CODE.includes(config.kind) &&
 	UNUSED.has(rule) &&
@@ -215,7 +215,7 @@ export const TOOLS: readonly Tool[] = [
 	{
 		...DEFAULTS,
 		check: 'migrations',
-		scope: ['backend'],
+		scope: ['backend', 'waku'],
 		command: 'drizzle-kit',
 		args: ['check'],
 		needs: /(^|\/)_journal\.json$/,
@@ -224,7 +224,7 @@ export const TOOLS: readonly Tool[] = [
 		...DEFAULTS,
 		check: 'e2e',
 		// A library may try its code in a real browser too.
-		scope: ['frontend', 'library'],
+		scope: ['frontend', 'waku', 'library'],
 		command: 'playwright',
 		args: ['test'],
 		needs: /\.e2e\.ts$/,

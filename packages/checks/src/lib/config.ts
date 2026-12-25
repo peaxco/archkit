@@ -54,6 +54,13 @@ const configSchema = z.discriminatedUnion('kind', [
 		...withPackageRules,
 	}),
 	z.strictObject({ kind: z.literal('frontend'), ...withPackageRules }),
+	/** One app with server and browser code: pages, server functions and routes, with or without a database of its own. */
+	z.strictObject({
+		kind: z.literal('waku'),
+		runtime: z.enum(['cloudflare']),
+		database: z.boolean({ error: 'Say whether this app has a database: "database": true or false.' }),
+		...withPackageRules,
+	}),
 	z.strictObject({ kind: z.literal('contracts'), rulesFrom: noPackageRules, ...shared }),
 	z.strictObject({
 		kind: z.literal('library'),
@@ -75,7 +82,17 @@ const configSchema = z.discriminatedUnion('kind', [
 export type Config = z.infer<typeof configSchema>
 export type ProjectKind = Config['kind']
 
-/** Where the code of a project runs. */
+/** A kind whose code answers requests, so it has errors with codes, permission checks and data from callers. */
+export function hasServer(kind: ProjectKind): boolean {
+	return kind === 'backend' || kind === 'waku'
+}
+
+/** Postgres through Drizzle, with migrations in drizzle/. */
+export function hasDatabase(config: Config): boolean {
+	return (config.kind === 'backend' || config.kind === 'waku') && config.database
+}
+
+/** Where the code of a project runs. In a Waku app that depends on the file: layers/browserCode.ts knows. */
 export function placeOf(config: Config): Place {
 	switch (config.kind) {
 		case 'backend':
@@ -86,6 +103,7 @@ export function placeOf(config: Config): Place {
 			return config.runsIn
 		case 'contracts':
 		case 'monorepo':
+		case 'waku':
 			return 'anywhere'
 		default:
 			return notReachable(config)

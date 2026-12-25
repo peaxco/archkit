@@ -1,3 +1,4 @@
+import { hasServer } from '../../lib/config.ts'
 import { withTypes } from '../../lib/types.ts'
 import type { Config } from '../../lib/config.ts'
 import type { Finding } from '../../lib/findings.ts'
@@ -28,7 +29,7 @@ export function checkTypes(root: string, files: readonly string[], { kind }: Con
 				...checkGlobals(typed),
 				...checkValues(typed),
 				...checkPackages(typed),
-				...(kind === 'backend' ? checkDatabase(typed) : []),
+				...(hasServer(kind) ? checkDatabase(typed) : []),
 			])
 		})
 	})

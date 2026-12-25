@@ -9,15 +9,15 @@ import type { Finding } from '../../lib/findings.ts'
  * Their index.ts lists what the app or other domains may use, so the domain itself doesn't go through it. checkImport
  * keeps the inside of each feature and route private.
  */
-const PUBLIC_LISTS: ReadonlySet<string> = new Set(['actions', 'features', 'routes', 'schemas'])
+const PUBLIC_LISTS: ReadonlySet<string> = new Set(['actions', 'features', 'pages', 'routes', 'schemas'])
 
 type Edge = { readonly file: string; readonly target: string; readonly imported: ImportedModule }
 
 type Check = (edge: Edge) => Finding[]
 
 type Options = {
-	/** The folder of a domain whose children have tests of their own, as in structure/folders.ts. */
-	readonly units: string
+	/** The folders of a domain whose children have tests of their own, as in structure/folders.ts. */
+	readonly units: readonly string[]
 	/**
 	 * Files that package.json makes public. Such an index.ts says what other packages may use, and to export a detail there
 	 * for the code beside it would publish it, so that code doesn't go through it.

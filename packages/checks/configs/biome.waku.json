@@ -1,0 +1,29 @@
+{
+	"overrides": [
+		{
+			"includes": ["**/src/domains/*/pages/**", "!**/index.ts", "!**/__tests__/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"useFilenamingConvention": {
+							"level": "error",
+							"options": {
+								"filenameCases": ["export"]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["**/src/waku.server.ts"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noDefaultExport": "off"
+					}
+				}
+			}
+		}
+	]
+}

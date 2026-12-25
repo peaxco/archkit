@@ -1,6 +1,7 @@
 import { existsSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
+import { hasDatabase } from '../../lib/config.ts'
 import { IGNORED_FOLDERS, isGenerated } from '../../lib/project.ts'
 import type { Finding } from '../../lib/findings.ts'
 import type { Project } from '../../lib/project.ts'
@@ -21,8 +22,7 @@ function skippedFolders({ root, config }: Project): string[] {
 	if (!existsSync(src)) {
 		return []
 	}
-	const hasDatabase = config.kind === 'backend' && config.database
-	const skipped = hasDatabase ? SKIPPED_NAMES : IGNORED_FOLDERS
+	const skipped = hasDatabase(config) ? SKIPPED_NAMES : IGNORED_FOLDERS
 	const folders = readdirSync(src, { recursive: true, withFileTypes: true })
 		.filter(entry => entry.isFile())
 		.map(entry => path.relative(root, entry.parentPath).split(path.sep))

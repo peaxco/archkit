@@ -1,4 +1,4 @@
-import { MIGRATIONS } from '../../lib/config.ts'
+import { hasDatabase, hasServer, MIGRATIONS } from '../../lib/config.ts'
 import { skipped } from '../../lib/findings.ts'
 import { findBase } from '../../lib/git.ts'
 import { outputOf } from '../../lib/run.ts'
@@ -19,10 +19,10 @@ const EXCLUDED = ['prefer-robust-stmts', 'require-lock-timeout', 'require-statem
 /** Looks only at new migrations: the ones on the main branch can't change any more. */
 export function unsafeMigrations(project: Project): CheckResult {
 	const { root, config, files } = project
-	if (config.kind !== 'backend') {
-		return skipped(CHECK, 'notApplicable', 'Backend only')
+	if (!hasServer(config.kind)) {
+		return skipped(CHECK, 'notApplicable', 'Only for an app with a server')
 	}
-	if (!config.database) {
+	if (!hasDatabase(config)) {
 		return skipped(CHECK, 'notApplicable', 'No database')
 	}
 	const merged = mergedFiles(root, MIGRATIONS)

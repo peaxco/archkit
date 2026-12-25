@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url'
 
 import { z } from 'zod'
 
+import { hasServer } from '../../lib/config.ts'
 import { PACKAGE_ROOT } from '../../lib/ownFiles.ts'
 import { parseJson } from '../../lib/parseJson.ts'
 import { projectDiff } from '../../lib/projectDiff.ts'
@@ -75,11 +76,11 @@ function changedSince(root: string, base: string, file: string): readonly string
 }
 
 function runOn({ root, config }: Pick<Project, 'root' | 'config'>, scope: readonly string[]): MutationRun {
-	const isBackend = config.kind === 'backend'
+	const isServer = hasServer(config.kind)
 	// fallow leaves out code that reaches a database, and with it every permission check of an action. In a backend's
 	// tests the database is in memory, and offline.mjs keeps the rest of the world out of reach.
-	const args = [...MUTATION, ...(isBackend ? ['--allow-side-effects'] : []), ...scope]
-	const preloads = [preload('propertySeed.mjs'), ...(isBackend ? [preload('offline.mjs')] : [])]
+	const args = [...MUTATION, ...(isServer ? ['--allow-side-effects'] : []), ...scope]
+	const preloads = [preload('propertySeed.mjs'), ...(isServer ? [preload('offline.mjs')] : [])]
 	const options = [process.env['NODE_OPTIONS'], ...preloads].filter(Boolean).join(' ')
 	const result = run(root, 'fallow', [...args, '--format', 'json'], { NODE_OPTIONS: options }, DEFAULT_TIMEOUT_MS)
 	const report = reportSchema.safeParse(result.status === 'finished' ? parseJson(reportIn(result.stdout)) : null)

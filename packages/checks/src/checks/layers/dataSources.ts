@@ -3,6 +3,7 @@ import { SymbolFlags, TypeFlags } from 'typescript/sync'
 import type { Node as AstNode, CallExpression } from 'typescript/ast'
 import type { Symbol as TypeSymbol } from 'typescript/sync'
 
+import { hasServer } from '../../lib/config.ts'
 import { isDeclaredIn, memberType } from '../../lib/types.ts'
 import type { ProjectKind } from '../../lib/config.ts'
 import type { Checker, Node, Type, TypedFile } from '../../lib/types.ts'
@@ -41,7 +42,7 @@ export function findDataSources(checker: Checker, kind: ProjectKind): (typed: Ty
 				.map(node => ({ ...value(node), kind: 'parser' as const })),
 			...members(typed).map(value),
 			...names(typed).map(node => ({ ...value(node), kind: 'name' as const })),
-			...(kind === 'backend' ? calls : []).flatMap(call => {
+			...(hasServer(kind) ? calls : []).flatMap(call => {
 				const request = requestPart(call, typed)
 				return request === null ? [] : [{ ...value(call), request }]
 			}),

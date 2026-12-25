@@ -1,10 +1,11 @@
 import { locate } from '../../lib/location.ts'
 import { isStory } from '../../lib/project.ts'
+import { foldersFor } from '../structure/folders.ts'
 import type { ImportedModule } from '../../lib/ast.ts'
 import type { Finding } from '../../lib/findings.ts'
 import type { Location } from '../../lib/location.ts'
 
-import { MATRICES, PUBLIC_CODE } from './matrix.ts'
+import { ACROSS_DOMAINS, MATRICES, PUBLIC_CODE } from './matrix.ts'
 
 type Kind = keyof typeof MATRICES
 
@@ -23,7 +24,7 @@ export function checkImport(edge: Edge): Finding[] {
 	if (to.kind === 'outside') {
 		return checkTestingImport(edge)
 	}
-	return [...checkRoutesIndex(edge, to), ...checkDomainEdge(edge, from, to)]
+	return [...checkForTheApp(edge, to), ...checkDomainEdge(edge, from, to)]
 }
 
 /** The tests themselves don't get here: this check leaves them out. A library's stories are tests too, and may share helpers. */
@@ -85,20 +86,35 @@ function checkIndexImport(edge: Edge, to: DomainLocation): Finding[] {
 }
 
 function checkCrossDomain(edge: Edge, from: DomainLocation, to: DomainLocation): Finding[] {
-	const home = PUBLIC_CODE[edge.kind]
-	if (edge.imported.kind === 'type' || (from.kind === 'domainFolder' && from.folder === home)) {
+	if (edge.imported.kind === 'type' || mayUseCode(edge.kind, from, to)) {
 		return []
 	}
 	if (isSharedSchema(to) && mayUseSchemas(edge.kind, from)) {
 		return []
 	}
-	return [
-		finding(edge, {
-			rule: 'layers/cross-domain-code',
-			message: `Only ${home}/ may use another domain's code, except for the schemas in its schemas/index.ts.`,
-			fix: `Call it from ${home}/ and pass the result down, or import just a type.`,
-		}),
-	]
+	return [finding(edge, crossDomainCode(edge.kind, to))]
+}
+
+/** A folder that nobody makes public is left to fallow's boundaries, which name the file. */
+function mayUseCode(kind: Kind, from: DomainLocation, to: DomainLocation): boolean {
+	const allowed = from.kind === 'domainFolder' ? ACROSS_DOMAINS[kind][from.folder] : undefined
+	if (allowed === undefined) {
+		return false
+	}
+	return to.kind !== 'domainFolder' || allowed.includes(to.folder) || !PUBLIC_CODE[kind].includes(to.folder)
+}
+
+function crossDomainCode(kind: Kind, to: DomainLocation): Pick<Finding, 'rule' | 'message' | 'fix'> {
+	const wanted = to.kind === 'domainFolder' && PUBLIC_CODE[kind].includes(to.folder) ? to.folder : null
+	const users = Object.entries(ACROSS_DOMAINS[kind])
+		.filter(([, allowed]) => wanted === null || allowed.includes(wanted))
+		.map(([folder]) => `${folder}/`)
+	const what = Object.keys(ACROSS_DOMAINS[kind]).length > 1 && wanted !== null ? `another domain's ${wanted}` : null
+	return {
+		rule: 'layers/cross-domain-code',
+		message: `Only ${users.join(' and ')} may use ${what ?? "another domain's code"}, except for the schemas in its schemas/index.ts.`,
+		fix: `Call it from ${users.join(' or ')} and pass the result down, or import just a type.`,
+	}
 }
 
 /** A schema is a description, not behaviour, so a second copy of it is worse than a shared one. */
@@ -118,7 +134,7 @@ function checkSiblingUnit(edge: Edge, from: DomainLocation, to: DomainLocation):
 	if (from.kind !== 'domainFolder' || to.kind !== 'domainFolder') {
 		return []
 	}
-	if (from.folder !== 'features' && from.folder !== 'routes') {
+	if (!foldersFor(edge.kind).units.includes(from.folder)) {
 		return []
 	}
 	const [fromUnit, ...fromInside] = from.rest
@@ -137,20 +153,20 @@ function checkSiblingUnit(edge: Edge, from: DomainLocation, to: DomainLocation):
 	]
 }
 
-/** routes/index.ts mounts a domain on the app. Other domains use actions. */
-function checkRoutesIndex(edge: Edge, to: DomainLocation): Finding[] {
-	if (to.kind !== 'domainFolder' || to.folder !== 'routes') {
-		return []
-	}
+/** The app mounts these. Other domains use what lies below them. */
+const FOR_THE_APP: Readonly<Record<string, string>> = { routes: 'actions', pages: 'features' }
+
+function checkForTheApp(edge: Edge, to: DomainLocation): Finding[] {
+	const instead = to.kind === 'domainFolder' ? FOR_THE_APP[to.folder] : undefined
 	const from = locate(edge.file)
-	if (from.kind === 'outside' || from.domain === to.domain) {
+	if (to.kind !== 'domainFolder' || instead === undefined || from.kind === 'outside' || from.domain === to.domain) {
 		return []
 	}
 	return [
 		finding(edge, {
-			rule: 'layers/routes-are-for-the-app',
-			message: "A domain may not use another domain's routes.",
-			fix: `Import the action from src/domains/${to.domain}/actions/index.ts.`,
+			rule: `layers/${to.folder}-are-for-the-app`,
+			message: `A domain may not use another domain's ${to.folder}.`,
+			fix: `Import the ${instead.slice(0, -1)} from src/domains/${to.domain}/${instead}/index.ts.`,
 		}),
 	]
 }

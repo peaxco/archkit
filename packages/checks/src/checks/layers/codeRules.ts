@@ -1,4 +1,5 @@
 import { walk } from '../../lib/ast.ts'
+import { hasServer } from '../../lib/config.ts'
 import { locate } from '../../lib/location.ts'
 import type { Node, ParsedFile } from '../../lib/ast.ts'
 import type { ProjectKind } from '../../lib/config.ts'
@@ -7,6 +8,8 @@ import type { Finding } from '../../lib/findings.ts'
 import { environmentRule } from './globalRules.ts'
 import { checkHono } from './honoRule.ts'
 import { PUBLIC_CODE } from './matrix.ts'
+import { checkServerFunctions } from './serverFunctions.ts'
+import { checkWakuApi } from './wakuApi.ts'
 
 /** Its env has a type of its own in each project. The environment of Node and Vite is found by type, in globalRules.ts. */
 const ENV_MODULE = 'cloudflare:workers'
@@ -19,17 +22,20 @@ export function checkCode(parsed: ParsedFile, kind: Kind): Finding[] {
 	if (location.kind === 'domainRoot' && location.name === 'index.ts') {
 		findings.push(...checkTypesOnly(parsed))
 	}
-	if (kind === 'backend') {
+	if (hasServer(kind)) {
 		findings.push(...checkHono(parsed))
+	}
+	if (kind === 'waku') {
+		findings.push(...checkWakuApi(parsed), ...checkServerFunctions(parsed))
 	}
 	if (location.kind !== 'domainFolder') {
 		return findings
 	}
 	const isIndex = location.rest.join('/') === 'index.ts'
-	if (isIndex && location.folder === PUBLIC_CODE[kind]) {
+	if (isIndex && PUBLIC_CODE[kind].includes(location.folder)) {
 		findings.push(...checkNoPublicTypes(parsed))
 	}
-	if (kind === 'backend' && location.folder === 'routes' && !location.rest.includes('__tests__')) {
+	if (hasServer(kind) && location.folder === 'routes' && !location.rest.includes('__tests__')) {
 		findings.push(...checkRouteTry(parsed))
 	}
 	return findings
@@ -53,8 +59,8 @@ function checkRouteTry(parsed: ParsedFile): Finding[] {
 }
 
 function checkEnvironmentImports({ file, imports }: ParsedFile, kind: Kind): Finding[] {
-	const { home, text } = environmentRule(kind)
-	if (file === home) {
+	const { homes, text } = environmentRule(kind)
+	if (homes.includes(file)) {
 		return []
 	}
 	return imports.filter(({ specifier }) => specifier === ENV_MODULE).map(({ line }) => ({ ...text, file, line }))
@@ -79,7 +85,7 @@ function checkTypesOnly(parsed: ParsedFile): Finding[] {
 			file: parsed.file,
 			line: parsed.lineAt(node.start),
 			message: "A domain's index.ts defines types only: no code and no re-exports.",
-			fix: 'Export code from features/index.ts (frontend) or actions/index.ts (backend, library). Use import type here.',
+			fix: 'Export code from features/index.ts or actions/index.ts. Use import type here.',
 		}))
 }
 
