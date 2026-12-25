@@ -60,6 +60,12 @@ const DEFAULTS = {
 	timeoutMinutes: 15,
 } as const
 
+/**
+ * waku build takes a WAKU_PUBLIC_ variable only from its process, .env or .env.local, and CI has neither file. Node reads
+ * .env.test into the process, and for that it needs the file behind the command.
+ */
+const WAKU_TEST_BUILD = `node --env-file-if-exists=.env.test "$(node -p "require.resolve('waku/package.json')")/../cli.js" build`
+
 /** The checks a commit waits for. */
 const FAST_TIMEOUT = 5
 
@@ -275,7 +281,7 @@ export const TOOLS: readonly Tool[] = [
 		timeoutMinutes: 10,
 		scope: ['waku'],
 		command: 'sh',
-		args: ['-c', 'waku build && size-limit'],
+		args: ['-c', `${WAKU_TEST_BUILD} && size-limit`],
 		runAloneWith: 'yarn exec',
 	},
 	{

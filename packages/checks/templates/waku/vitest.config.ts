@@ -4,6 +4,8 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
 	plugins: [react()],
 	resolve: { tsconfigPaths: true },
+	// From .env.test, for src/publicEnv.ts.
+	envPrefix: 'WAKU_PUBLIC_',
 	test: {
 		projects: [
 			{

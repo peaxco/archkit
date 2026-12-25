@@ -227,6 +227,9 @@ function toolsIn(expected: string): (name: string, field: string) => boolean {
 	return (name, field) => field === 'devDependencies' && (name in tools || name.startsWith('@vitest/'))
 }
 
+/** In no other kind, so versions.json lacks them. Waku and the packages of React refuse to work with other versions. */
+const WAKU_PACKAGES: ReadonlySet<string> = new Set(['waku', 'react-server-dom-webpack', '@cloudflare/vite-plugin'])
+
 /** Raises a dependency that archkit tested with a newer version. A newer one of the project's own stays. */
 function withVersions(
 	actual: string,
@@ -245,7 +248,8 @@ function withVersions(
 	const raise = (dependencies: Readonly<Record<string, string>>, field: string) =>
 		Object.fromEntries(
 			Object.entries(dependencies).map(([name, range]) => {
-				const wanted = name in everywhere ? (tested[name] ?? everywhere[name]) : undefined
+				const isTested = name in everywhere || WAKU_PACKAGES.has(name)
+				const wanted = isTested ? (tested[name] ?? everywhere[name]) : undefined
 				return [name, wanted !== undefined && isOurs(name, field) && isLower(range, wanted) ? wanted : range]
 			}),
 		)

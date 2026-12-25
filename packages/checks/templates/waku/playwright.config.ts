@@ -1,4 +1,9 @@
+import { loadEnvFile } from 'node:process'
+
 import { defineConfig, devices } from '@playwright/test'
+
+/** waku build takes a WAKU_PUBLIC_ variable only from here, or from the .env of whoever runs the tests. */
+loadEnvFile(new URL('.env.test', import.meta.url))
 
 /** Not 4173: waku build serves on that for a moment, and the tests would take it for the app. */
 const PORT = 4280

@@ -21,7 +21,10 @@ type SendOptions = {
 	readonly headers?: Readonly<Record<string, string>>
 }
 
-/** One other service. Paths start without a slash: 'plans/basic'. A missing thing becomes NOT_FOUND. */
+/**
+ * One other service. Paths start without a slash: 'plans/basic'. A value in a path goes through encodeURIComponent first.
+ * A missing thing becomes NOT_FOUND. The schema gets undefined for an answer without a body, such as that of a DELETE.
+ */
 export type Upstream = {
 	readonly read: <Schema extends z.ZodType>(
 		path: string,
@@ -37,10 +40,10 @@ export type Upstream = {
 
 /** src/app/createServices.ts makes one for each service, and the domains' upstream/ folders call it. */
 export function createUpstream(baseUrl: string): Upstream {
-	const addressOf = (path: string) => new URL(path, baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`)
+	const base = new URL(baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`)
 	return {
 		read: async (path, schema, { cacheSeconds, headers = {} } = {}) => {
-			const url = addressOf(path)
+			const url = addressBelow(base, path)
 			return cacheSeconds === undefined
 				? parseAnswer(schema, await load(url, { headers }))
 				: readThroughCache(url, schema, cacheSeconds)
@@ -48,13 +51,31 @@ export function createUpstream(baseUrl: string): Upstream {
 		send: async (path, schema, { method, body, headers = {} }) =>
 			parseAnswer(
 				schema,
-				await load(addressOf(path), {
+				await load(addressBelow(base, path), {
 					method,
 					body: JSON.stringify(body),
 					headers: { ...headers, 'Content-Type': 'application/json' },
 				}),
 			),
 	}
+}
+
+/**
+ * A value in the path must not lead to another place, which would get the headers meant for this one: '../', a slash at the
+ * start or a whole address. Each '..' that new URL follows makes the address shorter than the path that was asked for.
+ */
+function addressBelow(base: URL, path: string): URL {
+	const url = new URL(path, base)
+	const [asked = ''] = path.split(/[?#]/)
+	const isBelow = url.href.startsWith(base.href)
+	if (!isBelow || partsOf(url.pathname.slice(base.pathname.length)) !== partsOf(asked)) {
+		throw new Error('The path for another service leads out of its address. Use encodeURIComponent for each value.')
+	}
+	return url
+}
+
+function partsOf(path: string): number {
+	return path.split(/[/\\]/).length
 }
 
 async function readThroughCache<Schema extends z.ZodType>(
@@ -64,8 +85,10 @@ async function readThroughCache<Schema extends z.ZodType>(
 ): Promise<z.output<Schema>> {
 	const cache = await caches.open(CACHE)
 	const kept = await cache.match(url)
-	if (kept !== undefined) {
-		return parseAnswer(schema, kept)
+	const known = kept && schema.safeParse(await bodyOf(kept))
+	// One from before a release may not fit the schema any more. Then the service is asked again.
+	if (known?.success) {
+		return known.data
 	}
 	const answer = await load(url, {})
 	const copy = new Response(answer.clone().body, { headers: { 'Cache-Control': `max-age=${cacheSeconds}` } })
@@ -90,8 +113,13 @@ async function load(url: URL, init: RequestInit): Promise<Response> {
 /** The other service may change without us, so what it sends is checked like any other input. */
 async function parseAnswer<Schema extends z.ZodType>(schema: Schema, answer: Response): Promise<z.output<Schema>> {
 	try {
-		return schema.parse(await answer.json())
+		return schema.parse(await bodyOf(answer))
 	} catch (error) {
 		throw upstreamError('UPSTREAM_FAILED', error)
 	}
+}
+
+async function bodyOf(answer: Response): Promise<unknown> {
+	const text = await answer.text()
+	return text === '' ? undefined : JSON.parse(text)
 }
