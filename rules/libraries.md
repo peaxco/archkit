@@ -82,6 +82,23 @@ A library that runs in a browser can have them, as `*.e2e.ts` in a `__tests__` f
 `yarn archkit sync --overwrite` once: `verify.yml` then installs a browser in CI. Look at the changes first with
 `yarn archkit sync --check --overwrite`, because `--overwrite` also replaces what the team changed in the hooks and that file.
 
+## Stories
+
+A library of components can show and test them with Storybook. Stories are beside the component, as `Card.stories.tsx`, and run
+in a real browser from `vitest.stories.config.ts`, not from `vitest.config.ts`: see "Stories" in the rules on tests.
+
+- `archkit verify` asks for no unit test of a story, nor of the settings of tools: `.storybook/`, and `*.config.*` and
+  `vitest.setup.*` at the top of the library.
+- Name the config in a script of `package.json`: `"test:stories": "vitest run --config vitest.stories.config.ts"`. fallow then
+  knows that it is used. When only a program of your own names it, fallow reports the config as unused. Then add the file to
+  `entry` in `.fallowrc.json`, and an override that sets `coverage-gaps` to `off` for that file only.
+- `archkit init` lets the monorepo's `biome.json` allow the default exports that Storybook reads. When a library comes to run in
+  a browser later, run `yarn archkit sync` at the root once.
+- Helpers that several stories need go in `src/testing/`, as those of unit tests do. No other code of the library may use them.
+  Stories run in a browser, so a helper that needs Node, such as one that reads a file, is for unit tests only.
+- What `.storybook/preview.ts` runs around every story counts as run by them, if the library makes it public. Code that only the
+  preview uses belongs in `.storybook/` or `src/testing/`.
+
 ## Circles
 
 Neither files nor packages may need each other in a circle, and no comment can excuse one. A dev dependency counts too. Either:

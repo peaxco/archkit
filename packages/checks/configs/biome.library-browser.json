@@ -1,0 +1,14 @@
+{
+	"overrides": [
+		{
+			"includes": ["**/src/**/*.stories.{ts,tsx}", "**/.storybook/{main,preview}.{ts,tsx}"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noDefaultExport": "off"
+					}
+				}
+			}
+		}
+	]
+}

@@ -3,7 +3,7 @@ import path from 'node:path'
 
 import { expect, it } from 'vitest'
 
-import { BACKEND, createProject, FRONTEND, LIBRARY } from '../../../testing/createProject.ts'
+import { BACKEND, createProject, FRONTEND, LIBRARY, summary } from '../../../testing/createProject.ts'
 import { coverage } from '../coverage.ts'
 import { runUnitTests } from '../unitTests.ts'
 
@@ -172,6 +172,41 @@ it('gives no score to what only the browser tests of a library run, and still sc
 	expect(measured({ ...files, 'src/fee.ts': PRICE })).toMatchObject({
 		findings: [{ rule: 'coverage/crap', file: 'src/fee.ts' }],
 	})
+})
+
+const ONE = {
+	'src/one.ts': 'export const one = 1\n',
+	'src/__tests__/one.test.ts':
+		"import { expect, it } from 'vitest'\n\nimport { one } from '../one.ts'\n\nit('is one', () => {\n\texpect(one).toBe(1)\n})\n",
+}
+
+/** Calls what it shows, and has a function as complex of its own. */
+const PRICE_STORY = `import { priceOf } from './price.ts'\n\nexport const Basic = { play: () => priceOf('xs', true) }\n${PRICE.replace('priceOf', 'playPrice')}`
+
+it('gives no score to stories, what only they import and the settings of tools', () => {
+	const files = {
+		...ONE,
+		'src/price.ts': PRICE,
+		'src/price.stories.tsx': PRICE_STORY,
+		'.storybook/main.ts': PRICE,
+		'vitest.stories.config.ts': PRICE,
+	}
+	expect(measured(files)).toMatchObject({ status: 'passed' })
+	// Neither a story nor a test leads to these, and a name alone makes no setting of code in src.
+	const result = measured({ ...files, 'src/fee.ts': PRICE, 'src/fee.config.ts': PRICE })
+	expect(summary(result)).toEqual(['coverage/crap src/fee.config.ts:4', 'coverage/crap src/fee.ts:4'])
+})
+
+it('still scores the stories of an app, and what they import', () => {
+	const files = {
+		...ONE,
+		'src/price.ts': PRICE,
+		'src/price.stories.tsx': PRICE_STORY,
+	}
+	expect(summary(measured(files, FRONTEND))).toEqual([
+		'coverage/crap src/price.stories.tsx:7',
+		'coverage/crap src/price.ts:4',
+	])
 })
 
 it.each([

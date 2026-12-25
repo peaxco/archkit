@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { run } from '../lib/run.ts'
@@ -30,5 +30,10 @@ export function createRepository(config: object, files: Readonly<Record<string, 
 	}
 	git('init', '-q', '-b', 'main')
 	commit()
-	return { project, git, commit, write: (file, content) => writeFileSync(path.join(project.root, file), content) }
+	const write = (file: string, content: string) => {
+		const target = path.join(project.root, file)
+		mkdirSync(path.dirname(target), { recursive: true })
+		writeFileSync(target, content)
+	}
+	return { project, git, commit, write }
 }

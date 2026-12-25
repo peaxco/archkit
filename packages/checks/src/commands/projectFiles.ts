@@ -72,11 +72,12 @@ function librariesOf(layout: Layout): ReadonlyMap<string, Library> {
 	}
 }
 
-/** The parts of archkit's configs that a folder's configs get: its own app's, or every app's at the repository root. */
+/** The parts of archkit's configs that a folder's configs get: its own, or everybody's at the repository root. */
 function partsIn(layout: Layout, folder: string): Part[] {
 	const { backend, frontend } = appParts(layout)
+	const libraries = [...librariesOf(layout).values()].flatMap(({ runsIn }) => partsOf({ kind: 'library', runsIn }))
 	const byFolder: Readonly<Record<string, Part[]>> = {
-		'.': [...backend, ...frontend],
+		'.': [...new Set([...backend, ...frontend, ...libraries])],
 		'apps/api': backend,
 		'apps/web': frontend,
 	}

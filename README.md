@@ -100,7 +100,8 @@ After that:
 - **VS Code**: install the recommended Biome and Prettier extensions, and reload the window after the first
   `yarn install`. Until then, the extensions use a global Biome and TypeScript and show errors the project doesn't have.
 - **A library** in a monorepo: run `yarn archkit init --library --runs-in anywhere --name <name>` at its root. It writes
-  `packages/<name>` and nothing else. Then run `yarn install`, and add the library to each app that uses it.
+  `packages/<name>`, and for one that runs in a `browser` what Storybook needs in `biome.json`. Then run `yarn install`, and
+  add the library to each app that uses it.
 - **New domains** are written by hand, or by Claude with the skills. `verify` checks each one.
 
 ## What a project gets

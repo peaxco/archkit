@@ -22,12 +22,13 @@ repeat the code.
 | `.visual.test.tsx` | Vitest `toMatchScreenshot`        | Components whose look is the point                                      |
 | `.e2e.ts`          | Playwright, Chrome only, with axe | The few journeys that must never break                                  |
 | `.live.test.ts`    | Vitest, only when a person asks   | Whether another company's real API still answers as our fakes do        |
+| `.stories.tsx`     | Storybook, in a library           | Every state of a component, and what a person does with it              |
 
 Use fast-check only where you can state such a rule. "For any input it doesn't throw" is rarely worth it.
 
 ## Where
 
-Only in `__tests__` folders, in these places:
+Only in `__tests__` folders, in these places. A story is the exception: it is beside its component.
 
 - `src/domains/<domain>/<folder>/__tests__/` for `actions`, `components`, `schemas` and so on
 - `src/domains/<domain>/features/<Name>/__tests__/` and `.../routes/<name>/__tests__/`: one for each
@@ -65,6 +66,17 @@ export default defineConfig({
 The project named `unit` in `vitest.config.ts` leaves them out with `exclude: ['**/*.live.test.{ts,tsx}']`, written out
 there. Write few, and only ask what a
 fake can't tell you: does the real answer still pass our schema?
+
+## Stories
+
+In a library, a story counts as a browser test, not as code that needs unit tests. `*.stories.ts` counts the same. `archkit
+verify` doesn't run stories, so the library's own CI must. Run them with `@storybook/addon-vitest` from a config of their own,
+`vitest.stories.config.ts`, and never as a project in `vitest.config.ts`: mutation testing runs every project in there many
+times, and each run would start a browser. A script says how: `"test:stories": "vitest run --config
+vitest.stories.config.ts"`.
+
+A story takes no unit test's place: `archkit verify` still reports a component that no unit test imports. Stories follow the
+rules on repeated code and complexity, as other code does.
 
 ## Fakes
 

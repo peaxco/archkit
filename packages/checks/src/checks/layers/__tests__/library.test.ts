@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 
 import { createLibrary } from '../../../testing/createLibrary.ts'
-import { createProject, LIBRARY, summary } from '../../../testing/createProject.ts'
+import { createProject, FRONTEND, LIBRARY, summary } from '../../../testing/createProject.ts'
 import { layers } from '../layers.ts'
 
 const check = (files: Record<string, string>, config: object = LIBRARY) => summary(layers(createLibrary(files, config)))
@@ -96,6 +96,51 @@ it('lets the helpers of its tests use Node, because that is where tests run', ()
 		'src/__tests__/index.test.ts': "import { fixture } from '../testing/fixture.ts'\nfixture()",
 	}
 	expect(check(files)).toEqual(['passed'])
+})
+
+const USES_HELPER = "import { width } from './testing/width.ts'\nexport const wide = () => width"
+const HELPER = { 'src/index.ts': 'export const a = 1', 'src/testing/width.ts': 'export const width = 1' }
+
+it('lets stories share the helpers of tests, and the settings of tools use them', () => {
+	const settings = USES_HELPER.replace('./testing', './src/testing')
+	const files = {
+		...HELPER,
+		'src/a.stories.ts': USES_HELPER,
+		'src/b.stories.tsx': USES_HELPER,
+		'vitest.setup.ts': settings,
+		'.storybook/preview.ts': settings.replace('./src', '../src'),
+	}
+	expect(check(files)).toEqual(['passed'])
+})
+
+it('keeps Node out of the helpers that stories run in a browser, also through another helper', () => {
+	const files = {
+		'src/index.ts': 'export const a = 1',
+		'src/a.stories.ts': USES_HELPER,
+		'src/testing/width.ts': "import { read } from './read.ts'\nexport const width = read()",
+		'src/testing/read.ts':
+			"import { readFileSync } from 'node:fs'\nexport const read = () => readFileSync('a').length",
+		// Only a type of it gets into the browser, so nothing.
+		'src/testing/save.ts':
+			"import { rmSync } from 'node:fs'\nexport type Save = () => void\nexport const save = () => rmSync('a')",
+		'src/b.stories.ts': "import type { Save } from './testing/save.ts'\nexport const b: Save = () => {}",
+	}
+	const found = ['layers/server-only-module src/testing/read.ts:1']
+	expect(check(files)).toEqual(found)
+	expect(check(files, { kind: 'library', runsIn: 'browser' })).toEqual(found)
+	expect(check(files, { kind: 'library', runsIn: 'server' })).toEqual(['passed'])
+	const { 'src/a.stories.ts': _story, ...rest } = files
+	const preview = { '.storybook/preview.ts': USES_HELPER.replace('./testing', '../src/testing') }
+	expect(check({ ...rest, ...preview })).toEqual(found)
+	const main = { '.storybook/main.ts': USES_HELPER.replace('./testing', '../src/testing') }
+	expect(check({ ...rest, ...main })).toEqual(['passed'])
+})
+
+it.each([
+	['the code of a library', { 'src/index.ts': USES_HELPER }, LIBRARY, 'src/index.ts'],
+	['a story of an app', { 'src/a.stories.ts': USES_HELPER }, FRONTEND, 'src/a.stories.ts'],
+])('keeps the helpers of tests out of %s', (_name, files, kind, file) => {
+	expect(check({ ...HELPER, ...files }, kind)).toContain(`layers/testing-in-production ${file}:1`)
 })
 
 it("doesn't take a file for public because a script of the library runs it", () => {

@@ -18,7 +18,11 @@ type Text = Pick<Finding, 'rule' | 'message' | 'fix'>
  * server code could end up in a browser. Contracts are made for every app, and a library for the apps that run where it
  * does.
  */
-export function createLeavingCheck(root: string, config: Config): (parsed: ParsedFile) => Finding[] {
+export function createLeavingCheck(
+	root: string,
+	config: Config,
+	inStories: ReadonlySet<string>,
+): (parsed: ParsedFile) => Finding[] {
 	const realRoot = realpathSync(root)
 	const find = createFinder(realRoot)
 	const problemOf = (file: string, { specifier, kind }: ImportedModule): Text | null => {
@@ -33,7 +37,7 @@ export function createLeavingCheck(root: string, config: Config): (parsed: Parse
 			return null
 		}
 		const problem = problemWith(specifier, loadConfig(owner), placeOf(config))
-		return problem?.rule === ELSEWHERE && !runsWithLibrary(file, kind) ? null : problem
+		return problem?.rule === ELSEWHERE && !runsWithLibrary(file, kind, inStories) ? null : problem
 	}
 	return ({ file, imports }) =>
 		imports.flatMap(imported => {
@@ -42,9 +46,9 @@ export function createLeavingCheck(root: string, config: Config): (parsed: Parse
 		})
 }
 
-/** A type is gone before anything runs, and tests and their helpers run in Node. */
-function runsWithLibrary(file: string, kind: ImportedModule['kind']): boolean {
-	return kind !== 'type' && !isForTests(file)
+/** A type is gone before anything runs, and tests and their helpers run in Node, unless a story uses them. */
+function runsWithLibrary(file: string, kind: ImportedModule['kind'], inStories: ReadonlySet<string>): boolean {
+	return kind !== 'type' && (!isForTests(file) || inStories.has(file))
 }
 
 function problemWith(specifier: string, other: Config, ownPlace: Place): Text | null {

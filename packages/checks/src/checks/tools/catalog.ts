@@ -91,13 +91,23 @@ const isOnlyList = ({ rule, file }: Finding, { root }: Project) =>
 const isGuessedCrap = ({ rule, message }: Finding) =>
 	rule === 'fallow/high-complexity' && /\bexceeded=crap(?:,|$)/.test(message)
 
+/**
+ * For fallow, a file that a story imports belongs to the app, and an export of it that only tests and stories use to nobody.
+ * In src/testing that is what the export is for. An export that nothing uses is still reported.
+ */
+const helpsStories = ({ rule, file }: Finding, { config }: Project) =>
+	config.kind === 'library' && rule === 'fallow/test-only-export' && file.startsWith('src/testing/')
+
 /** A package may be there only for the rules it brings, before the first import from it. packageRules asks for it. */
 const UNUSED_PACKAGE = new Set(['fallow/unused-dep', 'fallow/unused-devdep', 'fallow/unused-optionaldep'])
 const bringsRules = ({ rule, file, message }: Finding, { config }: Project) =>
 	UNUSED_PACKAGE.has(rule) && file === 'package.json' && rulePackages(config).includes(message)
 
 const isExcused = (finding: Finding, project: Project) =>
-	waitsForDomain(finding, project) || isOnlyList(finding, project) || bringsRules(finding, project)
+	waitsForDomain(finding, project) ||
+	isOnlyList(finding, project) ||
+	helpsStories(finding, project) ||
+	bringsRules(finding, project)
 
 /**
  * On the command line, so a project can't turn them down in its own config. A change fails that removes, skips or empties a

@@ -5,10 +5,9 @@ import { z } from 'zod'
 
 import { parseFile, walk } from '../../lib/ast.ts'
 import { parseJsonc } from '../../lib/parseJson.ts'
-import { isForTests } from '../../lib/project.ts'
+import { isForTests, isToolSetting } from '../../lib/project.ts'
 import type { Node, ParsedFile } from '../../lib/ast.ts'
 import type { Finding } from '../../lib/findings.ts'
-import type { Project } from '../../lib/project.ts'
 
 import { listMutants } from './mutationReport.ts'
 import { UNTESTED_FIX } from './parsers.ts'
@@ -25,20 +24,24 @@ const fallowSchema = z.object({
  * the tests do run, so a new function without a test would pass beside a tested one. A function that a test runs in part is
  * left to the score.
  */
-export function neverRun(project: Project, { mutants }: MutationReport, unnoticed: readonly Mutant[]): Mutant[] {
+export function neverRun(root: string, { mutants }: MutationReport, unnoticed: readonly Mutant[]): Mutant[] {
 	const run = new Set(mutants.filter(({ status }) => !NOT_RUN.has(status)).map(functionOf))
-	const excused = withoutTests(project.root)
-	const missed = unnoticed.filter(
-		mutant =>
-			mutant.status === 'no_coverage' &&
-			!run.has(functionOf(mutant)) &&
-			!isForTests(mutant.file) &&
-			!excused.some(glob => path.matchesGlob(mutant.file, glob)),
-	)
+	const missed = unnoticed.filter(mutant => mutant.status === 'no_coverage' && !run.has(functionOf(mutant)))
 	return [...Map.groupBy(missed, ({ file }) => file)].flatMap(([file, found]) => {
-		const stubs = stubsIn(parseFile(project.root, file))
+		const stubs = stubsIn(parseFile(root, file))
 		return found.filter(({ span }) => !stubs.some(([start, end]) => start <= span[0] && span[1] <= end))
 	})
+}
+
+/**
+ * Without the code that no test runs and that needs none: helpers of tests, settings of tools, and what .fallowrc.json leaves
+ * out. Where a test does run such code, it stays, because it counts in fallow's score.
+ */
+export function withoutUntestable(root: string, unnoticed: readonly Mutant[]): Mutant[] {
+	const excused = withoutTests(root)
+	const needsNone = (file: string) =>
+		isForTests(file) || isToolSetting(file) || excused.some(glob => path.matchesGlob(file, glob))
+	return unnoticed.filter(({ file, status }) => status !== 'no_coverage' || !needsNone(file))
 }
 
 export function describeNeverRun(root: string, missed: readonly Mutant[]): Finding {

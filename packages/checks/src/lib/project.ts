@@ -100,3 +100,15 @@ export function isTestFile(file: string): boolean {
 export function isForTests(file: string): boolean {
 	return isTestFile(file) || file.startsWith('src/testing/')
 }
+
+/** A page of Storybook, which can also run as a test in a real browser. */
+export function isStory(file: string): boolean {
+	return /\.stories\.tsx?$/.test(file)
+}
+
+const TOOL_SETTING = /^(?:\.storybook\/.+|[^/]+\.config\.[cm]?[jt]s|vitest\.setup\.[cm]?[jt]sx?)$/
+
+/** Tells a tool how to work, so no unit test is there for it. Only at the top of a project or in .storybook/, never in src/. */
+export function isToolSetting(file: string): boolean {
+	return TOOL_SETTING.test(file)
+}

@@ -1,4 +1,5 @@
 import { locate } from '../../lib/location.ts'
+import { isStory } from '../../lib/project.ts'
 import type { ImportedModule } from '../../lib/ast.ts'
 import type { Finding } from '../../lib/findings.ts'
 import type { Location } from '../../lib/location.ts'
@@ -25,9 +26,10 @@ export function checkImport(edge: Edge): Finding[] {
 	return [...checkRoutesIndex(edge, to), ...checkDomainEdge(edge, from, to)]
 }
 
-/** Only tests get here through their own files, which this check leaves out. */
+/** The tests themselves don't get here: this check leaves them out. A library's stories are tests too, and may share helpers. */
 function checkTestingImport(edge: Edge): Finding[] {
-	if (!edge.target.startsWith('src/testing/') || edge.file.startsWith('src/testing/')) {
+	const isForStory = edge.kind === 'library' && isStory(edge.file)
+	if (!edge.target.startsWith('src/testing/') || edge.file.startsWith('src/testing/') || isForStory) {
 		return []
 	}
 	return [

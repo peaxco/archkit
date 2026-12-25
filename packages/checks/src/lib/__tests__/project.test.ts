@@ -5,7 +5,7 @@ import { expect, it } from 'vitest'
 
 import { createProject, FRONTEND } from '../../testing/createProject.ts'
 import { createRepository } from '../../testing/createRepository.ts'
-import { loadProject } from '../project.ts'
+import { isStory, isToolSetting, loadProject } from '../project.ts'
 
 const COPY = '.claude/worktrees/x'
 const FILES = { '.gitignore': 'out/\n.claude/worktrees/\n', 'src/a.ts': '', 'src/é.ts': '' }
@@ -39,4 +39,32 @@ it('reads the folder itself without git, or when git ignores all of it', () => {
 		'tmp/app/src/a.ts': '',
 	})
 	expect(loadProject(path.join(project.root, 'tmp/app')).files).toEqual(['archkit.json', 'src/a.ts'])
+})
+
+it.each([
+	['.storybook/main.ts', true],
+	['.storybook/blocks/Colours.tsx', true],
+	['vitest.config.ts', true],
+	['vitest.stories.config.ts', true],
+	['eslint.config.mjs', true],
+	['vitest.setup.ts', true],
+	['src/price.config.ts', false],
+	['src/vitest.setup.ts', false],
+	['src/.storybook/main.ts', false],
+	['scripts/release.config.ts', false],
+	['config.ts', false],
+	['setup.ts', false],
+	['price.setup.ts', false],
+])('knows the settings of a tool, and no code: %s is one: %s', (file, isSetting) => {
+	expect(isToolSetting(file)).toBe(isSetting)
+})
+
+it.each([
+	['src/card/Card.stories.tsx', true],
+	['src/card/card.stories.ts', true],
+	['src/card/Card.tsx', false],
+	['src/stories.ts', false],
+	['src/card.stories.helpers.ts', false],
+])('knows a story by its name: %s is one: %s', (file, isOne) => {
+	expect(isStory(file)).toBe(isOne)
 })

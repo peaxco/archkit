@@ -143,6 +143,19 @@ it('knows a library also before its first build, when the file it exports is not
 	expect(importsFrom(files)).toEqual(['layers/library-runs-elsewhere src/utils/b.ts:1'])
 })
 
+it('lets the helpers of tests use a library that runs on a server, unless stories use them', () => {
+	const files = {
+		'other/archkit.json': JSON.stringify(library('server')),
+		'web/src/utils/b.ts': 'export const b = 1',
+		'web/src/testing/c.ts': "import { a } from '@demo/other/src/a.ts'\nexport const c = a",
+	}
+	expect(importsFrom(files, library('browser'))).toEqual(['passed'])
+	const story = { 'web/src/b.stories.ts': "import { c } from './testing/c.ts'\nexport const Basic = { args: { c } }" }
+	expect(importsFrom({ ...files, ...story }, library('browser'))).toEqual([
+		'layers/library-runs-elsewhere src/testing/c.ts:1',
+	])
+})
+
 it('accepts the types of a library that runs elsewhere, but not those of an app', () => {
 	const code = "import type { a } from '@demo/other/src/a.ts'\nexport type A = typeof a"
 	const imports = (config: object) =>
