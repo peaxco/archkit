@@ -1,25 +1,26 @@
 # archkit
 
-An architecture for Hono backends and React frontends that an AI can follow, because scripts check it.
+An architecture for Hono backends, React frontends and Waku apps that an AI can follow, because scripts check it.
 
 Each rule lives in the cheapest place that can enforce it: the type system first, then a tool or a script. What is left for
 the AI is judgement: names, unions, permissions, and whether a test is worth having.
 
 ## What's in it
 
-| Part                                | What it is                                                                 |
-| ----------------------------------- | -------------------------------------------------------------------------- |
-| `skills/archkit-hono-architecture`  | How to build a backend: domains, routes, actions, models, transactions     |
-| `skills/archkit-react-architecture` | How to build a frontend: features, data, forms, state                      |
-| `skills/archkit-test-reviewer`      | Gives each test a verdict: keep, fix, split or delete                      |
-| `skills/archkit-code-review`        | Reviews a change: checks and fallow first, then what no script sees        |
-| `rules/`                            | What the skills share: types, errors, validation, tests, boundaries, tools |
-| `hooks/`                            | Runs the fast checks when Claude stops, if files changed                   |
-| `packages/checks`                   | The `archkit` command, its configs and the project templates               |
-| `examples/`                         | A backend, a frontend and a library that pass every check                  |
-| `evals/`                            | Test cases for the skills, run with `yarn evals` (see `evals/README.md`)   |
-| `docs/decisions/`                   | Why archkit chose its tools and rules                                      |
-| `packages/checks/CHANGELOG.md`      | What each release changed                                                  |
+| Part                                | What it is                                                                   |
+| ----------------------------------- | ---------------------------------------------------------------------------- |
+| `skills/archkit-hono-architecture`  | How to build a backend: domains, routes, actions, models, transactions       |
+| `skills/archkit-react-architecture` | How to build a frontend: features, data, forms, state                        |
+| `skills/archkit-waku-architecture`  | How to build an app with both sides: pages, server functions, other services |
+| `skills/archkit-test-reviewer`      | Gives each test a verdict: keep, fix, split or delete                        |
+| `skills/archkit-code-review`        | Reviews a change: checks and fallow first, then what no script sees          |
+| `rules/`                            | What the skills share: types, errors, validation, tests, boundaries, tools   |
+| `hooks/`                            | Runs the fast checks when Claude stops, if files changed                     |
+| `packages/checks`                   | The `archkit` command, its configs and the project templates                 |
+| `examples/`                         | A backend, a frontend, a Waku app and a library that pass every check        |
+| `evals/`                            | Test cases for the skills, run with `yarn evals` (see `evals/README.md`)     |
+| `docs/decisions/`                   | Why archkit chose its tools and rules                                        |
+| `packages/checks/CHANGELOG.md`      | What each release changed                                                    |
 
 You install two things:
 
@@ -57,7 +58,7 @@ archkit into the project, at the root of the repository:
 yarn archkit skills
 ```
 
-It copies the architecture skill of each app (Hono, React, or both in a monorepo), the test reviewer and the code
+It copies the architecture skill of each app (Hono, React, Waku, or several in a monorepo), the test reviewer and the code
 reviewer, with the rules they link to in `.claude/archkit`. Links point at the copies, and examples at this version's
 tag on GitHub. Run it again after an upgrade: `verify` says when the copies are from another version. Copies with the
 old names, without `archkit-` (`hono-architecture`, `test-reviewer`), are left: delete those once.
@@ -70,6 +71,7 @@ Pick a shape:
 | -------------------------------------- | ------------------------------------------------------------------------- |
 | `--backend`                            | One Hono service                                                          |
 | `--frontend`                           | One React app                                                             |
+| `--waku`                               | One Waku app on Cloudflare: pages, server functions and API routes in one |
 | `--monorepo --backend --frontend`      | `apps/api`, `apps/web`, and `packages/contracts` for both                 |
 | `--monorepo --backend` or `--frontend` | One app, with `packages/contracts` for its clients                        |
 | `--library --runs-in <place>`          | A package that others use. `<place>` is `anywhere`, `server` or `browser` |
@@ -77,7 +79,7 @@ Pick a shape:
 | `--database`                           | Postgres with Drizzle, migrations and PGlite tests                        |
 | `--name <kebab-case>`                  | The project's name. The folder's name is the default                      |
 
-Without `--database`, a backend keeps no state and nothing in the project mentions Drizzle or Postgres.
+Without `--database`, a backend or a Waku app keeps no state and nothing in the project mentions Drizzle or Postgres.
 
 Then, in an empty folder (`init` never replaces a file):
 
@@ -147,15 +149,15 @@ archkit is installed at the root.
 
 ## What `verify` checks
 
-| Area      | `--fast`                                                                                                                 | The full run adds                                                                                                                                                                                                                        |
-| --------- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Setup     | Node, Yarn, configs, gates, `.env.example`, `CODEOWNERS`, workspaces                                                     |                                                                                                                                                                                                                                          |
-| Structure | Folders and their `index.ts`, files by topic, repeated code, where tests live, code without tests, tests that can't fail |                                                                                                                                                                                                                                          |
-| Layers    | Who imports whom, and through which `index.ts`, queries outside models, requests outside `src/lib/http`                  |                                                                                                                                                                                                                                          |
-| Packages  | What a dependency replaces, for those named in `rulesFrom`                                                               |                                                                                                                                                                                                                                          |
-| Tools     | TypeScript, Biome, Prettier, fallow (with code no test imports), sherif in a monorepo, staged secrets                    | Unit tests, mutation testing (with changed functions that no test runs, and permission checks that no test sees refuse), fallow's audit of the branch, new security candidates, complexity against measured coverage, secrets in history |
-| Backend   |                                                                                                                          | Migrations (drizzle-kit and squawk), regenerated files                                                                                                                                                                                   |
-| Frontend  |                                                                                                                          | End-to-end tests (in a library too), screenshots, bundle size                                                                                                                                                                            |
+| Area           | `--fast`                                                                                                                                                  | The full run adds                                                                                                                                                                                                                        |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Setup          | Node, Yarn, configs, gates, `.env.example`, `CODEOWNERS`, workspaces                                                                                      |                                                                                                                                                                                                                                          |
+| Structure      | Folders and their `index.ts`, files by topic, repeated code, where tests live, code without tests, tests that can't fail                                  |                                                                                                                                                                                                                                          |
+| Layers         | Who imports whom, and through which `index.ts`, queries outside models, requests outside `src/lib/http`, server code that a Waku app sends to the browser |                                                                                                                                                                                                                                          |
+| Packages       | What a dependency replaces, for those named in `rulesFrom`                                                                                                |                                                                                                                                                                                                                                          |
+| Tools          | TypeScript, Biome, Prettier, fallow (with code no test imports), sherif in a monorepo, staged secrets                                                     | Unit tests, mutation testing (with changed functions that no test runs, and permission checks that no test sees refuse), fallow's audit of the branch, new security candidates, complexity against measured coverage, secrets in history |
+| Backend        |                                                                                                                                                           | Migrations (drizzle-kit and squawk), regenerated files                                                                                                                                                                                   |
+| Frontend, Waku |                                                                                                                                                           | End-to-end tests (in a library too), screenshots, bundle size                                                                                                                                                                            |
 
 fallow's audit fails a change that removes, skips or empties a test, or that makes code over a complexity limit more
 complex still; the setup check already refuses a rule or a threshold turned down. A suppression of one line with a reason

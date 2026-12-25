@@ -13,6 +13,7 @@ const copy = (root: string, check = false) => copySkills(root, { check })
 it.each([
 	[{ 'archkit.json': '{"kind":"backend","runtime":"node","database":false}' }, ['archkit-hono-architecture']],
 	[{ 'archkit.json': '{"kind":"frontend"}' }, ['archkit-react-architecture']],
+	[{ 'archkit.json': '{"kind":"waku","runtime":"cloudflare","database":false}' }, ['archkit-waku-architecture']],
 	[{ 'archkit.json': '{"kind":"library","runsIn":"anywhere"}' }, []],
 	[
 		{

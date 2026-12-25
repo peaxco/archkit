@@ -55,14 +55,22 @@ export function removeGenerated(): void {
 	generated.clear()
 }
 
-type ExampleKind = 'backend' | 'frontend' | 'library'
+type ExampleKind = 'backend' | 'frontend' | 'waku' | 'library'
+
+const EXAMPLE_FLAGS = { backend: '--backend --database', frontend: '--frontend', waku: '--waku --database' } as const
+/** What the examples use beyond the packages that a new project has. */
+const EXAMPLE_PACKAGES = {
+	backend: [],
+	frontend: ['react-hook-form', '@hookform/resolvers', 'xstate', '@xstate/react', 'valtio'],
+	waku: ['react-hook-form', '@hookform/resolvers'],
+} as const
 
 /** The example in examples/<kind>, copied onto the kind of project it was written for. */
 export function exampleProject(kind: ExampleKind): string {
 	if (kind === 'library') {
 		return libraryProject()
 	}
-	const root = generate(kind === 'backend' ? '--backend --database' : '--frontend')
+	const root = generate(EXAMPLE_FLAGS[kind])
 	addExample(root, kind)
 	return root
 }
@@ -97,9 +105,10 @@ export function addLibrary(root: string, name: string): string {
 	return path.join(root, 'packages', name)
 }
 
-function addExample(root: string, kind: 'backend' | 'frontend'): void {
-	if (kind === 'frontend') {
-		run(root, 'yarn', ['add', 'react-hook-form', '@hookform/resolvers', 'xstate', '@xstate/react', 'valtio'])
+function addExample(root: string, kind: keyof typeof EXAMPLE_PACKAGES): void {
+	const packages = EXAMPLE_PACKAGES[kind]
+	if (packages.length > 0) {
+		run(root, 'yarn', ['add', ...packages])
 	}
 	cpSync(path.join(EXAMPLES, kind), root, { recursive: true })
 	commit(root, 'feat(example): add the example')

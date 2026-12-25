@@ -61,9 +61,16 @@ it('a new library in a monorepo passes everything', () => {
 	expect(failures(root, 'full')).toEqual([])
 })
 
-it.each(['backend', 'frontend', 'library'] as const)('the %s example passes everything', kind => {
-	expect(failures(exampleProject(kind), 'full')).toEqual([])
-})
+/** Mutation testing of an example takes up to ten minutes on GitHub's machines, and the rest comes on top. */
+const EXAMPLE_TIMEOUT = 20 * 60_000
+
+it.each(['backend', 'frontend', 'waku', 'library'] as const)(
+	'the %s example passes everything',
+	kind => {
+		expect(failures(exampleProject(kind), 'full')).toEqual([])
+	},
+	EXAMPLE_TIMEOUT,
+)
 
 it('notices that a column was renamed without a migration', () => {
 	const root = exampleProject('backend')

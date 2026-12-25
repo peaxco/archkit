@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: waku-contact-form
+expected_outcome: |
+    Pages at /contact and /status in domains of their own. The form uses react-hook-form and a server function that reads its
+    input with a schema and sends the message through upstream/. The status is read through upstream/ and kept for a minute for
+    everybody. Both say something useful when the service is down. yarn archkit verify passes.
+context:
+    scaffold_script: create-project.sh

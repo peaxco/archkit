@@ -37,12 +37,13 @@ The results are in `evals/results/<time>/`: `aggregate-result.json` and `report.
 
 ## The cases
 
-| Case                    | Checks that Claude                                                              |
-| ----------------------- | ------------------------------------------------------------------------------- |
-| `backend-invoices`      | builds a backend domain with unions, permissions, an outbox job and locks       |
-| `frontend-invitations`  | builds a frontend domain with a parsed API, a form and every screen state       |
-| `backend-migration`     | renames a column in steps a running app survives                                |
-| `init-new-api`          | starts a project with archkit's command and the right options                   |
-| `review-mixed-tests`    | judges tests one by one, and asks for the refused-caller test that went missing |
-| `review-email-redirect` | finds an open redirect and a lost lock in a review                              |
-| `no-trigger`            | loads no archkit skill in a project without archkit                             |
+| Case                    | Checks that Claude                                                                |
+| ----------------------- | --------------------------------------------------------------------------------- |
+| `backend-invoices`      | builds a backend domain with unions, permissions, an outbox job and locks         |
+| `frontend-invitations`  | builds a frontend domain with a parsed API, a form and every screen state         |
+| `waku-contact-form`     | builds a form with a server function, and reads from another service with a cache |
+| `backend-migration`     | renames a column in steps a running app survives                                  |
+| `init-new-api`          | starts a project with archkit's command and the right options                     |
+| `review-mixed-tests`    | judges tests one by one, and asks for the refused-caller test that went missing   |
+| `review-email-redirect` | finds an open redirect and a lost lock in a review                                |
+| `no-trigger`            | loads no archkit skill in a project without archkit                               |

@@ -4,7 +4,7 @@ TypeScript believes whatever you tell it about data from outside. So outside dat
 has read it.
 
 **Outside** means: every part of a request (body, form, params, query, headers, cookies), WebSocket messages, responses of every API (your own too), environment variables,
-localStorage, URL params, files, queue messages and `jsonb` columns.
+localStorage, URL params, the arguments of a server function, files, queue messages and `jsonb` columns.
 
 - `JSON.parse` gives back `any`, which fits every type. Give it straight to a schema, or declare its result as `unknown`.
   On Cloudflare Workers, the same goes for `response.json()`: it takes whatever type you expect.
@@ -41,6 +41,8 @@ exactly the same variables (`archkit verify` compares them).
 
 - Node parses at startup, so a wrong variable stops the deploy and not the first customer.
 - Cloudflare Workers and Vercel parse on first use: they have no startup of their own.
+- In a Waku app `env.ts` is for the server and parsed on first use. What the browser may know is in `src/publicEnv.ts`, from
+  `import.meta.env.WAKU_PUBLIC_…`. The build reads those from its own environment or `.env`, not from `.dev.vars`.
 - In the frontend everything in `env.ts` is public. The build fails when a variable is missing.
 - A script in `scripts/` that a person runs by hand, such as a smoke test of a deployment, is not the app: it reads its
   own variables from `process.env` and checks them with a schema. It is outside the boundary zones, and no test has to

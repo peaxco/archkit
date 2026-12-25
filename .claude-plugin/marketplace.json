@@ -6,7 +6,7 @@
 		{
 			"name": "archkit-skills",
 			"source": "./",
-			"description": "Hono and React architecture, a test reviewer and a code reviewer"
+			"description": "Hono, React and Waku architecture, a test reviewer and a code reviewer"
 		}
 	]
 }

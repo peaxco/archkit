@@ -5,12 +5,13 @@ so a change to users touches one folder, and what a domain doesn't export can be
 
 ## Public files
 
-| File                                              | Holds                      | Who may import it        |
-| ------------------------------------------------- | -------------------------- | ------------------------ |
-| `index.ts`                                        | Types of the domain, only  | Everyone                 |
-| `actions/index.ts` (backend), `features/index.ts` | Code other domains may use | Domains that declared it |
-| `schemas/index.ts`                                | Schemas others may use     | Domains that declared it |
-| `routes/index.ts` (backend)                       | What the app mounts        | `src/app` only           |
+| File                                                    | Holds                      | Who may import it             |
+| ------------------------------------------------------- | -------------------------- | ----------------------------- |
+| `index.ts`                                              | Types of the domain, only  | Everyone                      |
+| `actions/index.ts` (backend, Waku), `features/index.ts` | Code other domains may use | Domains that declared it      |
+| `schemas/index.ts`                                      | Schemas others may use     | Domains that declared it      |
+| `routes/index.ts` (backend, Waku)                       | What the app mounts        | `src/app` only                |
+| `pages/index.ts` (Waku)                                 | What has an address        | `src/app` and `src/router.ts` |
 
 - `index.ts` never holds or re-exports code, not even a constant. A type import then never pulls in a domain.
   A domain without public types has no `index.ts`.
@@ -102,7 +103,9 @@ follows the business is for you and the reviewer.
   `export const MyList = Object.assign(List, { Item })`.
 - Types may be exported beside the value, but only when somebody needs them: the props of a component, the type of a
   schema. fallow reports exported types nobody imports. Prefer `ComponentProps<typeof MyList>` where the type is used.
+- In a Waku app, `pages/DraftPage/` exports `DraftPage`, and `serverFunctions/changeDraftFunction/` exports `changeDraftFunction`: the action
+  behind it is called `changeDraft`.
 - `React.lazy` needs a default: `lazy(() => import('./Reports.tsx').then(module => ({ default: module.Reports })))`.
-- Feature folders are PascalCase, all others camelCase. Not `coverage`, `dist` or `drizzle`: tools skip folders with those names.
+- Feature and page folders are PascalCase, all others camelCase. Not `coverage`, `dist` or `drizzle`: tools skip folders with those names.
 - Code in `src` is `.ts` or `.tsx`. The checks read nothing else.
 - A file has at most 300 lines. Split by idea, not by line count: `helpers2.ts` is worse than a long file.

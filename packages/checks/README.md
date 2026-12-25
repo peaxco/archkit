@@ -1,6 +1,6 @@
 # @peax/archkit
 
-The `archkit` command: it starts Hono and React projects with the archkit architecture, and checks that they keep to it.
+The `archkit` command: it starts Hono, React and Waku projects with the archkit architecture, and checks that they keep to it.
 
 ## Start a project
 
@@ -14,6 +14,7 @@ npx -y -p @peax/archkit archkit init --backend
 | ------------------------------------ | --------------------------------------------------------------------------------- |
 | `--backend`                          | One Hono service                                                                  |
 | `--frontend`                         | One React app                                                                     |
+| `--waku`                             | One Waku app on Cloudflare: pages, server functions and API routes in one         |
 | `--monorepo --backend --frontend`    | `apps/api`, `apps/web`, and `packages/contracts` for both                         |
 | `--library --runs-in <place>`        | A package that others use, which runs `anywhere`, on a `server` or in a `browser` |
 | `--runtime node\|cloudflare\|vercel` | Where a backend runs. `node` is the default                                       |
