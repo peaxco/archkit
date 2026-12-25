@@ -1,15 +1,19 @@
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
+import { loadConfig } from './config.ts'
 import { ownVersionNumber } from './ownFiles.ts'
+import { loadProject } from './project.ts'
+import { rulePackageTexts } from './rulePackages.ts'
 import { outputOf, run } from './run.ts'
+import { checkedWorkspaces } from './workspace.ts'
 
 /** Inside node_modules, so git ignores it and a fresh install forgets it. */
 const FILE = 'node_modules/.cache/archkit/fast-pass'
 
 /**
- * What the fast checks depend on: the commit, every file that isn't committed with the time it was written, and the
- * version of archkit. Null outside git, where nobody can tell what changed.
+ * What the fast checks depend on: the commit, every file that isn't committed with the time it was written, the version of
+ * archkit, and the rules that installed packages bring along. Null outside git, where nobody can tell what changed.
  */
 export function fingerprint(root: string): string | null {
 	const head = outputOf(root, 'git', ['rev-parse', 'HEAD'])
@@ -23,7 +27,14 @@ export function fingerprint(root: string): string | null {
 		.split('\0')
 		.filter(entry => entry !== '')
 		.map(entry => `${entry} ${statSync(path.join(top, entry.slice(3)), { throwIfNoEntry: false })?.mtimeMs}`)
-	return [`archkit ${ownVersionNumber()}`, head, ...files].join('\n')
+	return [`archkit ${ownVersionNumber()}`, head, ...files, ...packageRuleTexts(root)].join('\n')
+}
+
+/** Of the project, and in a monorepo of each workspace. */
+function packageRuleTexts(root: string): string[] {
+	const project = loadProject(root)
+	const folders = [root, ...checkedWorkspaces(project).map(folder => path.join(root, folder))]
+	return folders.flatMap(folder => rulePackageTexts(folder, loadConfig(folder)))
 }
 
 /** Whether the fast checks passed with the project just as it is now. */

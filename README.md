@@ -151,6 +151,7 @@ archkit is installed at the root.
 | Setup     | Node, Yarn, configs, gates, `.env.example`, `CODEOWNERS`, workspaces                                                     |                                                                                                                                                                                                                                          |
 | Structure | Folders and their `index.ts`, files by topic, repeated code, where tests live, code without tests, tests that can't fail |                                                                                                                                                                                                                                          |
 | Layers    | Who imports whom, and through which `index.ts`, queries outside models, requests outside `src/lib/http`                  |                                                                                                                                                                                                                                          |
+| Packages  | What a dependency replaces, for those named in `rulesFrom`                                                               |                                                                                                                                                                                                                                          |
 | Tools     | TypeScript, Biome, Prettier, fallow (with code no test imports), sherif in a monorepo, staged secrets                    | Unit tests, mutation testing (with changed functions that no test runs, and permission checks that no test sees refuse), fallow's audit of the branch, new security candidates, complexity against measured coverage, secrets in history |
 | Backend   |                                                                                                                          | Migrations (drizzle-kit and squawk), regenerated files                                                                                                                                                                                   |
 | Frontend  |                                                                                                                          | End-to-end tests (in a library too), screenshots, bundle size                                                                                                                                                                            |
@@ -185,6 +186,19 @@ When Claude stops after changing files, the plugin's hook runs `verify --fast --
 to fix them, once; if the checks still fail after that, you are told. A config archkit can't read, or a crash, is told
 to you and not to Claude. A project on an archkit older than the plugin is checked without `--if-changed`. The hook
 finds a Node that is new enough in nvm, fnm, mise, asdf, Volta or Homebrew when Claude's own is older.
+
+### Rules from your own packages
+
+A team often has a package that apps should use instead of a library, such as one that sends every email. The package says so
+in `archkit.rules.json`, and an app takes its rules in `archkit.json`:
+
+```json
+{ "kind": "frontend", "rulesFrom": ["@acme/browser"] }
+```
+
+`verify` then fails on an import of what the package replaces, and names the export to use. The rules are data: archkit runs no
+code of the package, and a package can't loosen archkit's own rules. Still, name only packages you trust, because an agent
+reads what they say in the findings. `rules/libraries.md` shows how to write the file.
 
 ## Upgrading
 

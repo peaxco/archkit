@@ -39,6 +39,32 @@ own that runs `anywhere`, instead of changing `runsIn`.
 - **What to do about a failure.** It throws an error or returns one as a value. It doesn't log, retry or show anything unless
   it was asked to.
 
+## Rules for those who use it
+
+A library that replaces something, such as the client of an email service, can say so in `archkit.rules.json`, beside its
+`package.json`:
+
+```json
+{
+    "version": 1,
+    "useInstead": [
+        {
+            "id": "email",
+            "modules": [{ "name": "nodemailer" }],
+            "use": { "entry": "@acme/server/email", "names": ["sendEmail"] },
+            "reason": "It retries once, and never logs an address."
+        }
+    ]
+}
+```
+
+- `modules` are what nobody may import any more, with everything inside them. `"only": ["createTransport"]` beside a name
+  refuses just these exports.
+- `use` is what to import instead: exports of this library, by name. `reason` is one sentence, printed with each finding.
+- An app or library takes the rules with `"rulesFrom": ["@acme/server"]` in its own `archkit.json`, and needs the package among
+  its dependencies. Tests, `src/testing` and type-only imports may still use the original.
+- When the library is published, add the file to `files` in `package.json`.
+
 ## Folders
 
 They are yours. Group code by what it is about: `src/money/formatPrice.ts`, not `src/helpers/format.ts`. Tests are in a

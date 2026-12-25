@@ -31,6 +31,7 @@ it('reports a check that throws as crashed, and still runs the checks after it',
 		'setup failed',
 		'structure passed',
 		'layers crashed',
+		'packageRules skipped',
 	])
 	expect(report?.results[2]).toMatchObject({ error: expect.stringContaining('TypeError: boom') })
 })

@@ -14,6 +14,10 @@ it.each([
 	['{ "kind": "frontend", "typo": 1 }', 'typo'],
 	['{ "kind": "library" }', 'Say where this library runs'],
 	['{ "kind": "library", "runsIn": "edge" }', 'Say where this library runs'],
+	['{ "kind": "monorepo", "rulesFrom": ["@acme/server"] }', 'archkit.json of each app'],
+	['{ "kind": "contracts", "rulesFrom": ["@acme/server"] }', 'archkit.json of each app'],
+	['{ "kind": "frontend", "rulesFrom": ["../server"] }', 'Name a package'],
+	['{ "kind": "frontend", "rulesFrom": ["@acme/../server"] }', 'Name a package'],
 	['{ "kind": "frontend", "extraGenerated": [{ "path": "src/x/**", "reason": "because" }] }', 'why this path'],
 ])('refuses %s', (content, message) => {
 	expect(load(content)).toThrow(ConfigError)
