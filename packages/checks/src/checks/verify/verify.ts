@@ -8,6 +8,7 @@ import { checkedWorkspaces } from '../../lib/workspace.ts'
 import { generated } from '../generated/generated.ts'
 import { layers } from '../layers/layers.ts'
 import { packageCycles } from '../packageCycles/packageCycles.ts'
+import { packageRules } from '../packageRules/packageRules.ts'
 import { setup } from '../setup/setup.ts'
 import { structure } from '../structure/structure.ts'
 import { TOOLS } from '../tools/catalog.ts'
@@ -35,7 +36,7 @@ type Check = { readonly name: string; readonly run: (project: Project) => CheckR
 
 const own = (run: (project: Project) => CheckResult): Check => ({ name: run.name, run })
 
-const OWN_FAST: readonly Check[] = [own(setup), own(structure), own(layers)]
+const OWN_FAST: readonly Check[] = [own(setup), own(structure), own(layers), own(packageRules)]
 /** What only the root of a monorepo can see. */
 const OWN_MONOREPO: readonly Check[] = [own(packageCycles)]
 const OWN_FULL: readonly Check[] = [

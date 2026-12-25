@@ -12,8 +12,13 @@ export type { Node }
 export type ImportedModule = {
 	readonly specifier: string
 	readonly kind: 'type' | 'value'
+	/** The values it takes, by their names in the module. A type isn't one. EVERYTHING for import * and import(). */
+	readonly names: readonly string[]
 	readonly line: number
 }
+
+/** Among the names of an import that takes the whole module. */
+export const EVERYTHING = '*'
 
 /** A name the file exports. Default exports are left out: Biome refuses them. */
 export type ExportedName = {
@@ -86,7 +91,7 @@ type Located = Omit<ImportedModule, 'line'> & { readonly start: number }
 function staticImports(module: Module): Located[] {
 	return module.staticImports.map(({ moduleRequest, entries, start }) => {
 		const isType = entries.length > 0 && entries.every(entry => entry.isType)
-		return { specifier: moduleRequest.value, kind: isType ? 'type' : 'value', start }
+		return { specifier: moduleRequest.value, kind: isType ? 'type' : 'value', names: valueNames(entries), start }
 	})
 }
 
@@ -96,8 +101,19 @@ function reExports(module: Module): Located[] {
 		if (from === undefined || from === null) {
 			return []
 		}
-		return [{ specifier: from.value, kind: entries.every(entry => entry.isType) ? 'type' : 'value', start }]
+		const isType = entries.every(entry => entry.isType)
+		return [{ specifier: from.value, kind: isType ? 'type' : 'value', names: valueNames(entries), start }]
 	})
+}
+
+type Entry = Pick<Module['staticImports'][number]['entries'][number], 'isType'> & {
+	readonly importName: { readonly kind: string; readonly name: string | null }
+}
+
+function valueNames(entries: readonly Entry[]): string[] {
+	return entries
+		.filter(({ isType }) => !isType)
+		.map(({ importName: { kind, name } }) => name ?? (kind === 'Default' ? 'default' : EVERYTHING))
 }
 
 function exportedNames(module: Module, lineAt: (offset: number) => number): ExportedName[] {
@@ -142,7 +158,7 @@ function dynamicImports(module: Module, source: string): { known: Located[]; com
 		if (specifier === undefined) {
 			computed.push(start)
 		} else {
-			known.push({ specifier, kind: 'value', start })
+			known.push({ specifier, kind: 'value', names: [EVERYTHING], start })
 		}
 	}
 	return { known, computed }

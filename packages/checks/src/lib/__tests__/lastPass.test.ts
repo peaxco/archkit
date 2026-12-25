@@ -1,4 +1,4 @@
-import { utimesSync } from 'node:fs'
+import { mkdirSync, utimesSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { expect, it } from 'vitest'
@@ -43,4 +43,26 @@ it('never knows outside git', () => {
 	const { root } = createProject(FRONTEND, {})
 	rememberPass(root, fingerprint(root), true)
 	expect(passedAsIs(root)).toBe(false)
+})
+
+it.each([
+	['the project', '.'],
+	['an app of a monorepo', 'apps/api'],
+])('notices when an install brings %s other rules, which git does not see', (_, app) => {
+	const loads = JSON.stringify({ ...FRONTEND, rulesFrom: ['@acme/server'] })
+	const files = app === '.' ? {} : { [`${app}/archkit.json`]: loads }
+	const config = app === '.' ? { ...FRONTEND, rulesFrom: ['@acme/server'] } : { kind: 'monorepo' }
+	const { root } = createRepository(config, { ...files, ...IGNORED }).project
+	const install = (file: string, text: string) => {
+		mkdirSync(path.join(root, 'node_modules/@acme/server'), { recursive: true })
+		writeFileSync(path.join(root, 'node_modules/@acme/server', file), text)
+		const passed = passedAsIs(root)
+		rememberPass(root, fingerprint(root), true)
+		return passed
+	}
+	rememberPass(root, fingerprint(root), true)
+	expect(install('package.json', '{ "version": "1.0.0" }')).toBe(false)
+	expect(install('archkit.rules.json', '{ "version": 1 }')).toBe(false)
+	expect(install('package.json', '{ "version": "1.0.1" }')).toBe(false)
+	expect(install('README.md', 'Other words')).toBe(true)
 })
