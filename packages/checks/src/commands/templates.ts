@@ -12,7 +12,7 @@ const TEMPLATES = path.join(PACKAGE_ROOT, 'templates')
 const jsonObject = z.record(z.string(), z.json())
 type JsonObject = z.infer<typeof jsonObject>
 
-type Replacements = Readonly<Record<string, string>>
+export type Replacements = Readonly<Record<string, string>>
 
 /** File → content, relative to the new project. */
 export type FilePlan = ReadonlyMap<string, string>

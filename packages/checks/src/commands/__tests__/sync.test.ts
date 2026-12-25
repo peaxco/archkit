@@ -18,6 +18,8 @@ it.each([
 	'--monorepo --backend --frontend',
 	'--backend --runtime cloudflare',
 	'--library --runs-in browser',
+	'--waku',
+	'--waku --database',
 ])('changes nothing in a project that init just made: %s', command => {
 	expect(changed(started(command), { check: true })).toEqual([])
 })
@@ -69,6 +71,15 @@ it('compares with the diff of the system, not with one that lies around the temp
 		files: [{ outcome: { kind: 'differs', diff: expect.stringContaining('-echo deploy') } }],
 	})
 	expect(existsSync(path.join(shared, 'node_modules/.bin/ran'))).toBe(false)
+})
+
+it('raises hono in a Waku app only as far as Waku works with it', () => {
+	const root = started('--waku')
+	const made = JSON.parse(read(root, 'package.json')).dependencies.hono
+	setJson(root, 'package.json', ['dependencies', 'hono'], '^4.0.1')
+	expect(changed(root)).toEqual(['updated package.json'])
+	expect(JSON.parse(read(root, 'package.json')).dependencies.hono).toBe(made)
+	expect(made).toMatch(/^\^4\./)
 })
 
 it('raises a version lower than the tested one, and leaves a higher one and the rest alone', () => {

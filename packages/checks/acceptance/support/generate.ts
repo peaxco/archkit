@@ -113,30 +113,94 @@ export function scaffold(script: string): string {
 	return root
 }
 
-export type DomainKind = 'backend' | 'backend-database' | 'frontend'
+export type DomainKind = 'backend' | 'backend-database' | 'frontend' | 'waku' | 'waku-database'
 
-const ROUTES = {
-	file: 'src/app/mountRoutes.ts',
-	edits: [
-		[
-			'import type { AppEnv }',
-			"import { orderItemRoutes } from '@/domains/orderItem/routes/index.ts'\nimport type { AppEnv }",
-		],
+type Edit = readonly [anchor: string, replacement: string]
+/** The app's own files that a domain is connected in. */
+type Connections = Readonly<Record<string, readonly Edit[]>>
+
+const ROUTE_IMPORT = [
+	'import type { AppEnv }',
+	"import { orderItemRoutes } from '@/domains/orderItem/routes/index.ts'\nimport type { AppEnv }",
+] as const
+
+const ROUTES: Connections = {
+	'src/app/mountRoutes.ts': [
+		ROUTE_IMPORT,
 		['mountRoutes(_app:', 'mountRoutes(app:'],
 		['\n}\n', "\n\tapp.route('/orderItem', orderItemRoutes)\n}\n"],
 	],
-} as const
+}
 
-const FEATURES = {
-	file: 'src/app/App.tsx',
-	edits: [
+const FEATURES: Connections = {
+	'src/app/App.tsx': [
 		[
 			'export function App',
 			"import { OrderItemOverview } from '@/domains/orderItem/features/index.ts'\n\nexport function App",
 		],
 		['\t\t</main>', '\t\t\t<OrderItemOverview id="b3f1c8e2-5d7a-4c1e-9a6b-2f8d0e4c7a11" />\n\t\t</main>'],
 	],
-} as const
+}
+
+const PAGES: Connections = {
+	'src/router.ts': [
+		[
+			"import { createPages } from 'waku'\n",
+			"import { createPages } from 'waku'\n\nimport { OrderItemPage } from '@/domains/orderItem/pages/index.ts'\n",
+		],
+		['\t]),', "\t\tcreatePage({ render: 'dynamic', path: '/orderItem/[id]', component: OrderItemPage }),\n\t]),"],
+	],
+}
+
+/** Another service, orders, which the domain reads from. */
+const UPSTREAM: Connections = {
+	'src/env.ts': [['\tLOG_LEVEL:', '\tORDERS_URL: z.url(),\n\tLOG_LEVEL:']],
+	'.env.example': [['LOG_LEVEL', 'ORDERS_URL=http://localhost:3001\nLOG_LEVEL']],
+	'.env.test': [['LOG_LEVEL', 'ORDERS_URL=http://localhost:9\nLOG_LEVEL']],
+	'src/types/services.ts': [
+		[
+			"import type { Logger } from '@/lib/logger/index.ts'\n",
+			"import type { Logger } from '@/lib/logger/index.ts'\nimport type { Upstream } from '@/lib/upstream/index.ts'\n",
+		],
+		['{ readonly log: Logger }', '{ readonly log: Logger; readonly orders: Upstream }'],
+	],
+	'src/app/createServices.ts': [
+		[
+			"import { createLogger } from '@/lib/logger/index.ts'\n",
+			"import { createLogger } from '@/lib/logger/index.ts'\nimport { createUpstream } from '@/lib/upstream/index.ts'\n",
+		],
+		['{ readonly LOG_LEVEL: LogLevel }', '{ readonly LOG_LEVEL: LogLevel; readonly ORDERS_URL: string }'],
+		[
+			'\treturn Promise.resolve({ services: { log: createLogger(settings.LOG_LEVEL) }, close: () => Promise.resolve() })',
+			'\tconst services = { log: createLogger(settings.LOG_LEVEL), orders: createUpstream(settings.ORDERS_URL) }\n\treturn Promise.resolve({ services, close: () => Promise.resolve() })',
+		],
+	],
+	'src/testing/createTestServices.ts': [
+		[
+			"import { createLogger } from '@/lib/logger/index.ts'\n",
+			"import { createLogger } from '@/lib/logger/index.ts'\nimport { createUpstream } from '@/lib/upstream/index.ts'\n",
+		],
+		[
+			"{ log: createLogger('silent') }",
+			"{ log: createLogger('silent'), orders: createUpstream('http://orders.test') }",
+		],
+	],
+}
+
+const CONNECTIONS: Readonly<Record<DomainKind, Connections>> = {
+	backend: ROUTES,
+	'backend-database': ROUTES,
+	frontend: FEATURES,
+	waku: { ...PAGES, ...UPSTREAM },
+	'waku-database': {
+		...PAGES,
+		'src/app/mountRoutes.ts': [
+			ROUTE_IMPORT,
+			['mountRoutes(_api:', 'mountRoutes(api:'],
+			['\n}\n', "\n\tapi.route('/orderItem', orderItemRoutes)\n}\n"],
+		],
+	},
+}
 
 /**
  * A first domain, orderItem, with its tests, connected to the app's own files as a person would do it. Each anchor must
@@ -144,15 +208,16 @@ const FEATURES = {
  */
 export function addDomain(app: string, kind: DomainKind): void {
 	cpSync(path.join(DOMAINS, kind), app, { recursive: true })
-	const { file, edits } = kind === 'frontend' ? FEATURES : ROUTES
-	const target = path.join(app, file)
-	writeFileSync(target, edits.reduce(replaceOnce, readFileSync(target, 'utf8')))
-	if (kind === 'backend-database') {
+	for (const [file, edits] of Object.entries(CONNECTIONS[kind])) {
+		const target = path.join(app, file)
+		writeFileSync(target, edits.reduce(replaceOnce, readFileSync(target, 'utf8')))
+	}
+	if (kind.endsWith('-database')) {
 		run(app, 'yarn', ['drizzle-kit', 'generate'])
 	}
 }
 
-function replaceOnce(text: string, [anchor, replacement]: readonly [string, string]): string {
+function replaceOnce(text: string, [anchor, replacement]: Edit): string {
 	if (text.split(anchor).length !== 2) {
 		throw new Error(`"${anchor}" is not in the template once:\n${text}`)
 	}

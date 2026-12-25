@@ -31,15 +31,24 @@ const refusal = (command: string) => {
 }
 
 it.each([
-	['', 'Say what to start: --backend, --frontend, --library, or --monorepo with one or both apps.'],
+	['', 'Say what to start: --backend, --frontend, --waku, --library, or --monorepo with one or both apps.'],
 	['--backend --frontend', 'A backend and a frontend together need --monorepo.'],
 	['--monorepo', 'Say what the monorepo holds: --backend, --frontend or both.'],
-	['--frontend --database', '--runtime and --database are for a backend: add --backend.'],
-	['--frontend --runtime vercel', '--runtime and --database are for a backend: add --backend.'],
+	['--frontend --database', '--runtime and --database are for an app with a server: add --backend or --waku.'],
+	['--frontend --runtime vercel', '--runtime and --database are for an app with a server: add --backend or --waku.'],
 	['--runs-in server', '--runs-in is for a library: add --library.'],
 	['--library', 'Say where the library runs: --runs-in anywhere, --runs-in server, --runs-in browser.'],
 	[
 		'--library --runs-in server --backend',
+		'--library goes only with --runs-in and --name. In a monorepo, run it at the root for each library.',
+	],
+	[
+		'--waku --backend',
+		'--waku is one app with server and browser code, so it goes without --backend, --frontend and --monorepo.',
+	],
+	['--waku --runtime vercel', 'A Waku app runs on cloudflare, and "vercel" is not supported yet.'],
+	[
+		'--library --runs-in server --waku',
 		'--library goes only with --runs-in and --name. In a monorepo, run it at the root for each library.',
 	],
 	['--backend --runtime workers', '"workers" is not a runtime. Use node, cloudflare, vercel.'],
@@ -149,6 +158,7 @@ it.each([
 	['--backend --runtime cloudflare', without(DATABASE, FRONTEND, MONOREPO, RUNTIMES.node, RUNTIMES.vercel)],
 	['--backend --runtime vercel', without(DATABASE, FRONTEND, MONOREPO, RUNTIMES.node, RUNTIMES.cloudflare)],
 	['--frontend', without(DATABASE, BACKEND, MONOREPO)],
+	['--waku', without(DATABASE, MONOREPO, 'node-server', 'vercel', 'vite-plus', 'axios')],
 	['--monorepo --backend --runtime vercel', without(DATABASE, FRONTEND, RUNTIMES.node, RUNTIMES.cloudflare)],
 	['--monorepo --backend --frontend', without(DATABASE, RUNTIMES.cloudflare, RUNTIMES.vercel)],
 ])('mentions nothing that the project does not have: %s', (command, pattern) => {
