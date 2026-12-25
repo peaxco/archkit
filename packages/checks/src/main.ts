@@ -6,7 +6,7 @@ import { survivorFacts } from './checks/testFacts/survivorFacts.ts'
 import { listTests, testFacts } from './checks/testFacts/testFacts.ts'
 import { countVerdicts } from './checks/testFacts/verdicts.ts'
 import { CHECK_NAMES, FAST_CHECK_NAMES, verify } from './checks/verify/verify.ts'
-import { INIT_OPTIONS, init, layoutOf } from './commands/init.ts'
+import { describeInit, INIT_OPTIONS, init, layoutOf } from './commands/init.ts'
 import { copySkills, describeSkills } from './commands/skills.ts'
 import { describeSync, sync } from './commands/sync.ts'
 import { ConfigError } from './lib/config.ts'
@@ -75,11 +75,7 @@ function start(kind: string | undefined): number {
 	if (result.status === 'refused') {
 		return refuse(result.reason)
 	}
-	console.log(
-		result.addedTo === null
-			? `Created ${result.files} files. Next: git init, yarn install, yarn verify`
-			: `Created ${result.files} files in ${result.addedTo}. Next: yarn install, yarn verify`,
-	)
+	console.log(describeInit(result))
 	return 0
 }
 

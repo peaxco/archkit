@@ -1,13 +1,15 @@
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { expect, it } from 'vitest'
 
+import { setup } from '../../checks/setup/setup.ts'
+import { loadProject } from '../../lib/project.ts'
 import { run as runTool } from '../../lib/run.ts'
 import { createFolder } from '../../testing/createProject.ts'
 import { layoutFrom } from '../../testing/layoutFrom.ts'
-import { init } from '../init.ts'
+import { describeInit, init } from '../init.ts'
 import { sync } from '../sync.ts'
 
 it('starts a library as a project of its own, with the DOM only for one in a browser', () => {
@@ -120,6 +122,71 @@ it('gets a browser in CI, and ignores what its tests write, only when it runs in
 		expect.stringContaining('test-results/\nplaywright-report/\n'),
 	])
 	expect(filesOf('server').join('')).not.toMatch(/playwright|# \{\{/i)
+})
+
+it("has Storybook's files in Biome's config only when it runs in a browser", () => {
+	const biomeOf = (runsIn: string) => {
+		const root = createFolder({})
+		init({ root, name: 'demo', layout: layoutFrom(`--library --runs-in ${runsIn}`) })
+		return readIn(root, 'biome.json')
+	}
+	expect(biomeOf('browser')).toContain('.storybook/')
+	expect(biomeOf('anywhere')).not.toContain('.storybook/')
+	expect(biomeOf('server')).not.toContain('.storybook/')
+})
+
+it("adds what a library in a browser needs to the monorepo's biome.json, and no other library touches it", () => {
+	const root = createFolder({})
+	init({ root, name: 'demo', layout: layoutFrom('--monorepo --backend') })
+	const add = (name: string, runsIn: string) =>
+		init({ root, name, layout: layoutFrom(`--library --runs-in ${runsIn}`) })
+	const before = readIn(root, 'biome.json')
+	expect(add('pricing', 'anywhere')).toMatchObject({ status: 'created', biome: 'same' })
+	expect(readIn(root, 'biome.json')).toBe(before)
+
+	expect(add('widget', 'browser')).toMatchObject({ status: 'created', biome: 'updated' })
+	const after = readIn(root, 'biome.json')
+	expect(after).toContain('.storybook/')
+	const result = setup(loadProject(root))
+	expect(result.status === 'failed' ? result.findings.filter(({ rule }) => rule === 'setup/biome') : []).toEqual([])
+	expect(add('banner', 'browser')).toMatchObject({ status: 'created', biome: 'same' })
+	expect(readIn(root, 'biome.json')).toBe(after)
+})
+
+it.each([
+	[
+		'adds only that to a config of the team',
+		'{"linter":{"enabled":true}}',
+		'updated',
+		', and updated biome.json. Next',
+	],
+	['leaves one with comments to a person', '// ours\n{"linter":{"enabled":true}}', 'byHand', 'add to biome.json'],
+	['makes none where there is none', null, 'same', 'in packages/widget. Next'],
+])('%s, and says so', (_name, own, biome, said) => {
+	const root = createFolder({
+		'archkit.json': '{"kind":"monorepo"}',
+		'package.json': '{"workspaces":["packages/*"]}',
+		...(own === null ? {} : { 'biome.json': own }),
+	})
+	const result = init({ root, name: 'widget', layout: layoutFrom('--library --runs-in browser') })
+	expect(result).toMatchObject({ status: 'created', biome })
+	expect(result.status === 'created' ? describeInit(result) : '').toContain(said)
+	const file = path.join(root, 'biome.json')
+	const text = existsSync(file) ? readFileSync(file, 'utf8') : null
+	if (biome === 'updated') {
+		expect(JSON.parse(text ?? '')).toEqual({ linter: { enabled: true }, overrides: [expect.anything()] })
+	} else {
+		expect(text).toBe(own)
+	}
+})
+
+it('lets sync add it when a library comes to run in a browser later', () => {
+	const root = createFolder({})
+	init({ root, name: 'demo', layout: layoutFrom('--monorepo --backend') })
+	addPricing(root, 'pricing')
+	writeFileSync(path.join(root, 'packages/pricing/archkit.json'), '{ "kind": "library", "runsIn": "browser" }\n')
+	sync(root, { check: false, overwrite: false })
+	expect(readIn(root, 'biome.json')).toContain('.storybook/')
 })
 
 it('installs a browser only once the library has Playwright', () => {

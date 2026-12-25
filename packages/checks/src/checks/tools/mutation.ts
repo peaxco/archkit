@@ -7,7 +7,7 @@ import type { Project } from '../../lib/project.ts'
 import { browserTested } from './browserTested.ts'
 import { CODE, UNIT_TEST } from './catalog.ts'
 import { listMutants, runMutation, survivors } from './mutationReport.ts'
-import { describeNeverRun, neverRun } from './neverRun.ts'
+import { describeNeverRun, neverRun, withoutUntestable } from './neverRun.ts'
 import { untestedRefusals } from './refusals.ts'
 import { timedOut, unparsed } from './runTool.ts'
 import type { Mutant, MutationReport } from './mutationReport.ts'
@@ -45,8 +45,11 @@ function judge(project: Project, report: MutationReport, exitCode: number): Chec
 	const { status } = report.gate_outcomes['mutation-min-score']
 	const unnoticed = survivors(project.root, report)
 	const elsewhere = browserTested(project)
-	const measured = unnoticed.filter(({ file }) => !elsewhere.has(file))
-	const missed = neverRun(project, report, measured)
+	const measured = withoutUntestable(
+		project.root,
+		unnoticed.filter(({ file }) => !elsewhere.has(file)),
+	)
+	const missed = neverRun(project.root, report, measured)
 	const others = measured.filter(mutant => !missed.includes(mutant))
 	const findings = [
 		...untestedRefusals(project, unnoticed),

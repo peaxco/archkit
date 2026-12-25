@@ -1,7 +1,9 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { hasConfig, loadConfig, PLACES } from '../lib/config.ts'
+import { parseJson } from '../lib/parseJson.ts'
+import { jsonObject, partsOf, toJsonText, withBiomeParts } from '../lib/sharedConfigs.ts'
 import { isInWorkspaces, packageNames, repoRoot, scopeOf } from '../lib/workspace.ts'
 
 import { expectedFiles, libraryFiles, RUNTIMES } from './projectFiles.ts'
@@ -35,8 +37,16 @@ type Refusal = { readonly status: 'refused'; readonly reason: string }
 
 type Chosen = { readonly status: 'chosen'; readonly layout: Layout }
 
-/** addedTo: the folder of a package that was added to a monorepo, or null for a new project. */
-type Created = { readonly status: 'created'; readonly files: number; readonly addedTo: string | null }
+/** What a new library needed in the biome.json of its monorepo. One with comments is for a person to change. */
+type BiomeChange = 'same' | 'updated' | 'byHand'
+
+type Created = {
+	readonly status: 'created'
+	readonly files: number
+	/** The folder of a package that was added to a monorepo, or null for a new project. */
+	readonly addedTo: string | null
+	readonly biome: BiomeChange
+}
 
 type InitResult = Created | Refusal
 
@@ -115,7 +125,10 @@ export function init({ root, name: given, layout }: InitOptions): InitResult {
 	return create(root, expectedFiles(layout, name), null)
 }
 
-/** In a monorepo, a library is one more package. The repository's own files stay as they are. */
+/**
+ * In a monorepo, a library is one more package. The repository's own files stay as they are, except for biome.json: every
+ * package shares it, and setup fails without what a library in a browser needs there.
+ */
 function addLibrary(root: string, name: string, library: Library): InitResult {
 	const folder = `packages/${name}`
 	if (!isInWorkspaces(root, folder)) {
@@ -128,9 +141,32 @@ function addLibrary(root: string, name: string, library: Library): InitResult {
 	const scope = scopeOf(names.values())
 	const fullName = scope === null ? name : `@${scope}/${name}`
 	const taken = [...names].find(([, one]) => one === fullName)
-	return taken === undefined
-		? create(root, libraryFiles(library, fullName, folder), folder)
-		: refused(`${taken[0]} is already called ${fullName}, and Yarn needs every name once. Nothing was written.`)
+	if (taken !== undefined) {
+		return refused(
+			`${taken[0]} is already called ${fullName}, and Yarn needs every name once. Nothing was written.`,
+		)
+	}
+	const result = create(root, libraryFiles(library, fullName, folder), folder)
+	return result.status === 'created' ? { ...result, biome: addToBiome(root, library) } : result
+}
+
+function addToBiome(root: string, { runsIn }: Library): BiomeChange {
+	const file = path.join(root, 'biome.json')
+	const parts = partsOf({ kind: 'library', runsIn })
+	// setup reports a biome.json that is missing.
+	if (parts.length === 0 || !existsSync(file)) {
+		return 'same'
+	}
+	const own = jsonObject.safeParse(parseJson(readFileSync(file, 'utf8')))
+	if (!own.success) {
+		return 'byHand'
+	}
+	const next = withBiomeParts(own.data, parts)
+	if (next === own.data) {
+		return 'same'
+	}
+	writeFileSync(file, toJsonText(next))
+	return 'updated'
 }
 
 function create(root: string, plan: FilePlan, addedTo: string | null): InitResult {
@@ -140,7 +176,18 @@ function create(root: string, plan: FilePlan, addedTo: string | null): InitResul
 			`These files are here already, and init would replace them: ${existing.join(', ')}. Nothing was written.`,
 		)
 	}
-	return { status: 'created', files: writeFiles(root, plan).length, addedTo }
+	return { status: 'created', files: writeFiles(root, plan).length, addedTo, biome: 'same' }
+}
+
+export function describeInit({ files, addedTo, biome }: Created): string {
+	if (addedTo === null) {
+		return `Created ${files} files. Next: git init, yarn install, yarn verify`
+	}
+	const created = `Created ${files} files in ${addedTo}`
+	if (biome === 'byHand') {
+		return `${created}. biome.json has comments or can't be read, so it was left as it is. Next: yarn install, yarn verify, which says what to add to biome.json`
+	}
+	return `${created}${biome === 'updated' ? ', and updated biome.json' : ''}. Next: yarn install, yarn verify`
 }
 
 function chosen(layout: Layout): Chosen {

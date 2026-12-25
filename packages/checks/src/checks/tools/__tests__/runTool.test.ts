@@ -140,6 +140,14 @@ it('lets code in src/lib wait for the first domain, and nothing else', () => {
 	expect(fallowSays(WAITING, {}, LIBRARY)).toBe('failed')
 })
 
+it('takes a helper in src/testing for used when only the tests and stories of a library use it', () => {
+	const only = (file: string) => `test-only-export:${file}:1:width`
+	expect(fallowSays(only('src/testing/width.ts'), {}, LIBRARY)).toBe('passed')
+	expect(fallowSays(only('src/width.ts'), {}, LIBRARY)).toBe('failed')
+	expect(fallowSays('unused-export:src/testing/width.ts:1:width', {}, LIBRARY)).toBe('failed')
+	expect(fallowSays(only('src/testing/width.ts'), {}, FRONTEND)).toBe('failed')
+})
+
 it('runs the end-to-end tests of a library too', () => {
 	const e2e = TOOLS.find(tool => tool.check === 'e2e') ?? expect.unreachable('the catalog has no e2e check')
 	const library = createProject(LIBRARY, { 'src/__tests__/banner.e2e.ts': '' })

@@ -17,6 +17,7 @@ import { checkNodeModules } from './libraryRules.ts'
 import { loadedFiles } from './loadedFiles.ts'
 import { createLeavingCheck } from './otherApps.ts'
 import { createResolver } from './resolve.ts'
+import { storyCode } from './storyCode.ts'
 import { checkTestOnlyFields } from './testOnlyFields.ts'
 import { checkTestOnlyFiles, entriesOf } from './testOnlyFiles.ts'
 import { checkTestOnlyOptions } from './testOnlyOptions.ts'
@@ -40,7 +41,8 @@ export function layers(project: Project): CheckResult {
 	}
 	const { published } = entries
 	const resolve = createResolver(project.root)
-	const checkLeaving = createLeavingCheck(project.root, config)
+	const inStories = storyCode(project, resolve)
+	const checkLeaving = createLeavingCheck(project.root, config, inStories)
 	// What a generator writes into an index.ts is not the team's choice, so it keeps nobody out.
 	const written = project.files.filter(file => !isGenerated(config, file))
 	const checkFolderIndex = createFolderIndexCheck(written, { units: foldersFor(kind).units, published })
@@ -61,7 +63,7 @@ export function layers(project: Project): CheckResult {
 					...inside,
 					...checkLeaving(parsed),
 					...checkCode(parsed, kind),
-					...(kind === 'library' ? checkNodeModules(parsed, config.runsIn) : []),
+					...(kind === 'library' ? checkNodeModules(parsed, { runsIn: config.runsIn, inStories }) : []),
 				]
 	})
 	return toResult(CHECK, [
