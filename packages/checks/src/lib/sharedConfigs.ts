@@ -69,14 +69,26 @@ export function sharedFallow(parts: readonly Part[] = []): JsonObject {
 	return withParts('fallow', parts)
 }
 
+/** The project's own biome.json, with what these parts add to archkit's where it lacks that. All else stays. */
+export function withBiomeParts(own: JsonObject, parts: readonly Part[]): JsonObject {
+	return partsWithFile('biome', parts)
+		.map(part => readOwnObject(partFile('biome', part)))
+		.reduce(
+			(config, part) => (absentFrom(part, config).length === 0 ? config : deepMerge(config, part, 'append')),
+			own,
+		)
+}
+
 /** Always in the same order, so that a project and its check agree. */
 function withParts(tool: 'biome' | 'fallow', parts: readonly Part[]): JsonObject {
-	return PARTS.filter(
-		part => parts.includes(part) && existsSync(path.join(PACKAGE_ROOT, partFile(tool, part))),
-	).reduce(
+	return partsWithFile(tool, parts).reduce(
 		(config, part) => deepMerge(config, readOwnObject(partFile(tool, part)), 'append'),
 		readOwnObject(`configs/${tool}.base.json`),
 	)
+}
+
+function partsWithFile(tool: 'biome' | 'fallow', parts: readonly Part[]): Part[] {
+	return PARTS.filter(part => parts.includes(part) && existsSync(path.join(PACKAGE_ROOT, partFile(tool, part))))
 }
 
 /** A part has a file only where it adds something. */

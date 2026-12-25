@@ -48,6 +48,27 @@ it('leaves what a unit test reaches through a story to the unit tests, but never
 	expect(inSource(LIBRARY, { ...STORIES, ...borrows })).toEqual(['src/Card.stories.tsx'])
 })
 
+const PREVIEW = {
+	...STORIES,
+	'package.json': JSON.stringify({ name: 'demo', type: 'module', exports: './src/index.ts' }),
+	'src/index.ts': "export { provide } from './provide.ts'\n",
+	'src/provide.ts': "import { theme } from './theme.ts'\nexport const provide = () => theme\n",
+	'src/theme.ts': "export const theme = 'dark'\n",
+	'src/frame.ts': 'export const frame = () => null\n',
+	'.storybook/preview.ts':
+		"import { frame } from '../src/frame.ts'\nimport { provide } from '../src/provide.ts'\nexport default { decorators: [provide, frame] }\n",
+}
+
+it('takes public code that the preview runs around each story for tested there', () => {
+	const found = inSource(LIBRARY, PREVIEW)
+	expect(found).toEqual(expect.arrayContaining(['src/provide.ts', 'src/theme.ts']))
+	// fallow says nothing of code that only the preview uses and that isn't public, so the scores still have to.
+	expect(found).not.toContain('src/frame.ts')
+	const { 'src/Card.stories.tsx': _story, ...withoutStories } = PREVIEW
+	expect(inSource(LIBRARY, withoutStories)).toEqual([])
+	expect(inSource(FRONTEND, PREVIEW)).toEqual([])
+})
+
 it('finds nothing in an app with stories', () => {
 	expect(inSource(FRONTEND, STORIES)).toEqual([])
 })

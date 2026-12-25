@@ -14,14 +14,19 @@ fails until it has it. For other projects no config changed.
   `*.stories.tsx`, now counts as a browser test there, like `*.e2e.ts`: both leave it out, and also a file that stories import
   and no unit test does. `fallow/untested-file` still reports such a file, and all three report one that nothing tests.
   Repeated code, duplication and the limits on complexity count in stories as before, and in apps nothing changes for them.
+  Public code that `.storybook/preview.ts` runs around every story, such as a theme's provider, is left out in the same way.
 - Both also asked for unit tests of tools' settings, in every kind of project. They now leave out `.storybook/`, and
   `*.config.*` and `vitest.setup.*` at the top of a project. Nothing in `src/` counts as a setting.
 - `layers/testing-in-production` refused a library's stories the helpers in `src/testing/`. Stories may now use them, and
   `fallow/test-only-export` no longer reports a helper there that only tests and stories use. The library's other code still
-  may not use them, and in an app stories may not either.
+  may not use them, and in an app stories may not either. A helper that a story uses runs in a browser, so
+  `layers/server-only-module` and `layers/library-runs-elsewhere` now check it.
+- `mutation/low-score` also listed code that no test runs and that needs none: the helpers of tests, the settings of tools and
+  what `.fallowrc.json` leaves out. None of it counts in the score.
 - `biome/style/noDefaultExport` refused the default exports that Storybook reads. With a library that runs in a `browser`,
   `biome.json` now allows them in `src/**/*.stories.ts` and `.tsx`, and in `main` and `preview` of `.storybook/`. In a monorepo
-  that file is shared, so it allows them in the apps beside the library too.
+  that file is shared, so it allows them in the apps beside the library too. `archkit init --library --runs-in browser` adds
+  this to the monorepo's `biome.json`.
 
 ### Changed
 
