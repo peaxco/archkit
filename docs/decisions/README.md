@@ -14,6 +14,7 @@ in the rules and the skills. A new choice, or a change to one of these, gets a f
 | [0007 Files by topic, folders behind an index.ts](0007-files-by-topic.md)          | Accepted |
 | [0008 Libraries choose their folders, and say where they run](0008-libraries.md)   | Accepted |
 | [0009 A package can bring rules for those who use it](0009-rules-from-packages.md) | Accepted |
+| [0010 Waku apps are a kind of their own](0010-waku.md)                             | Accepted |
 
 Each file says what was decided, why, and what it costs. archkit's own rules can't be turned off in a project, so a
 decision here is where to argue with one.

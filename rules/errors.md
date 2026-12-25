@@ -45,6 +45,12 @@ code is the contract.
 
 Name a code after what happened, from the caller's point of view: `USER_ALREADY_DISABLED`, not `DISABLE_ERROR_2`.
 
+## Waku
+
+Routes answer as a backend does. A server function has no HTTP status that the browser can read, and the message of an error it throws is
+left out. So it returns `answer(…)`: `{ status: 'done', data }` or `{ status: 'failed', code }`. Its codes and statuses are defined
+in the domain like any others. A page catches what a visitor should hear about, and leaves the rest to fail.
+
 ## Frontend
 
 `request()` throws an `ApiError` with a `failure` union: `rejected` (with `status` and `code`) or `unreachable`. Handle

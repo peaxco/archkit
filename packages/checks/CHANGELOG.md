@@ -3,6 +3,32 @@
 Every release of `@peax/archkit`, newest first. A pull request that raises `version` in `package.json` adds its section
 here: CI fails without one.
 
+## 0.6.0 - 2026-12-25
+
+Nothing changes for backends, frontends, libraries and monorepos: no config changed, so there is nothing new for `sync` to write.
+
+### Added
+
+- **Waku apps,** a new kind of project: `{ "kind": "waku", "runtime": "cloudflare", "database": true | false }`. One app holds pages,
+  server functions, API routes and browser code, in domains as in the other kinds. Decision 0010 has the reasons.
+- `archkit init --waku`, with `--database` for Postgres. It starts one app in a repository of its own, with Waku `1.0.0-rc.7` and
+  Hono 4. `sync` keeps its configs up to date.
+- Structure: a Waku app has a closed list of folders in `src/` (`structure/unknown-source-folder`) and in each domain. New are `pages/`,
+  `serverFunctions/` and `upstream/`.
+- Layers, for Waku apps:
+    - `layers/server-code-in-browser`: what a `'use client'` file imports, directly or through others, may not belong to the server.
+    - `layers/server-function-place`, `layers/server-function-directive` and `layers/unchecked-argument`: server functions are in
+      `serverFunctions/`, start with `'use server'` and read each argument with a schema.
+    - `layers/waku-outside-app`: only `src/app` and the entry files import Waku.
+    - `layers/cache-outside-upstream`: only `src/lib/upstream` uses Cloudflare's cache.
+    - `layers/pages-are-for-the-app`: only the app and the router import a domain's pages.
+- `bundleSize` builds a Waku app. That also finds a static page that needs a request.
+- The skill `archkit-waku-architecture`, with an example in `examples/waku`. `archkit skills` copies it into a Waku app.
+
+### Changed
+
+- `sync` raises a package only as far as archkit's template for that kind of project does. This keeps Hono 4 in a Waku app.
+
 ## 0.5.1 - 2026-12-25
 
 With a library that runs in a `browser`, run `yarn archkit sync` after updating: `biome.json` gets a new override, and `setup`
