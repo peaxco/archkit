@@ -1,3 +1,4 @@
+import { isBuiltin } from 'node:module'
 import path from 'node:path'
 
 import { z } from 'zod'
@@ -24,7 +25,7 @@ const useInstead = z.strictObject({
 		.string()
 		.min(10, 'Say why the replacement is better')
 		.max(200, 'Say it in one sentence')
-		.regex(/^[^\p{Cc}\p{Cf}]*$/u, 'Write it on one line, without control characters'),
+		.refine(text => text === printable(text), 'Write it on one line, without control characters'),
 })
 
 const rulesSchema = z.strictObject({
@@ -58,7 +59,7 @@ export function readRules(folder: string, name: string): RulesFile {
 	}
 	const parsed = rulesSchema.safeParse(json)
 	if (!parsed.success) {
-		return { status: 'invalid', problem: json === null ? 'It is not JSON.' : z.prettifyError(parsed.error) }
+		return { status: 'invalid', problem: json === null ? 'It is not JSON.' : describeProblems(parsed.error) }
 	}
 	const foreign = parsed.data.useInstead.find(({ use }) => !isPartOf(use.entry, name))
 	return foreign === undefined
@@ -71,6 +72,31 @@ export function readRules(folder: string, name: string): RulesFile {
 
 /** Whether an import of specifier reaches this module: itself, or something inside it. node:fs and fs are the same. */
 export function isPartOf(specifier: string, module: string): boolean {
-	const [asked, owner] = [specifier, module].map(one => one.replace(/^node:/, ''))
-	return asked === owner || (asked?.startsWith(`${owner}/`) ?? false)
+	const [asked, owner] = [withoutScheme(specifier), withoutScheme(module)]
+	return asked === owner || asked.startsWith(`${owner}/`)
+}
+
+/** node:sqlite stays as it is: without node: it is a package from npm. */
+function withoutScheme(name: string): string {
+	const bare = name.replace(/^node:/, '')
+	return isBuiltin(bare) ? bare : name
+}
+
+const SHOWN_PROBLEMS = 10
+const LONGEST_PROBLEM = 200
+
+/** One line for each problem. They repeat words of the file, such as the name of a field, and an agent reads them. */
+function describeProblems({ issues }: z.ZodError): string {
+	return issues
+		.slice(0, SHOWN_PROBLEMS)
+		.map(({ message, path: at }) => {
+			const text = printable(at.length === 0 ? message : `${message} (${at.join('.')})`)
+			return text.length > LONGEST_PROBLEM ? `${text.slice(0, LONGEST_PROBLEM)}…` : text
+		})
+		.join('\n')
+}
+
+/** Without line breaks, and without characters that nobody sees or that a terminal obeys. */
+function printable(text: string): string {
+	return text.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, ' ')
 }

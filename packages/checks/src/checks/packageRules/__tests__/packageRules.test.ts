@@ -102,6 +102,16 @@ it.each([
 	["import * as all from 'hono/cors'", 'cors of hono/cors'],
 	["export * from 'hono/cors'", 'cors of hono/cors'],
 	["await import('hono/cors')", 'cors of hono/cors'],
+	["const { cors } = await import('hono/cors')", 'cors of hono/cors'],
+	["const { cors: own } = require('hono/cors')", 'cors of hono/cors'],
+	["const { other, ...rest } = await import('hono/cors')", 'cors of hono/cors'],
+	["const { [name]: own } = await import('hono/cors')", 'cors of hono/cors'],
+	["const all = await import('hono/cors')", 'cors of hono/cors'],
+	["const own = (await import('hono/cors')).cors", 'cors of hono/cors'],
+	["const own = require('hono/cors')['cors']", 'cors of hono/cors'],
+	["const own = import('hono/cors').then(({ cors }) => cors)", 'cors of hono/cors'],
+	["const own = import('hono/cors').then(all => all.other)", 'cors of hono/cors'],
+	["const own = import('hono/cors').then(use)", 'cors of hono/cors'],
 ])('refuses only some names of a module: %s', (code, taken) => {
 	expect(run({ 'src/app/createApp.ts': code })).toMatchObject({
 		findings: [{ rule: 'packageRules/@acme/server/cors', message: expect.stringContaining(`replaces ${taken}.`) }],
@@ -112,6 +122,11 @@ it.each([
 	["import { other } from 'hono/cors'"],
 	["import { type cors, other } from 'hono/cors'"],
 	["import { cors } from 'hono'"],
+	["const { other } = await import('hono/cors')"],
+	["const { 'other': own } = require('hono/cors')"],
+	["const own = (await import('hono/cors')).other"],
+	["const own = require('hono/cors').other"],
+	["const own = import('hono/cors').then(({ other }) => other)"],
 	["import { cors } from './cors.ts'"],
 ])('allows the other names: %s', code => {
 	expect(check(code)).toEqual(['passed'])
@@ -123,8 +138,14 @@ it('refuses the default export when a rule names it', () => {
 		[`${SERVER}/archkit.rules.json`]: rulesOf(rule),
 		'src/a.ts': "import tracker from 'tracker-node'",
 		'src/b.ts': "import { Tracker } from 'tracker-node'",
+		// It passes on every name but the default one.
+		'src/c.ts': "export * from 'tracker-node'",
+		'src/d.ts': "export * as tracker from 'tracker-node'",
 	}
-	expect(problems(files)).toEqual(['packageRules/@acme/server/analytics src/a.ts:1'])
+	expect(problems(files)).toEqual([
+		'packageRules/@acme/server/analytics src/a.ts:1',
+		'packageRules/@acme/server/analytics src/d.ts:1',
+	])
 })
 
 it('takes fs and node:fs for the same module', () => {

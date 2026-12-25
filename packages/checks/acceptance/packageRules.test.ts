@@ -34,7 +34,8 @@ it('applies the rules that a package of the monorepo brings to the app that name
 	const root = generate('--monorepo --backend')
 	const library = addLibrary(root, 'pricing')
 	const app = path.join(root, 'apps/api')
-	const found = () => failures(root, 'fast').filter(line => line.startsWith('packageRules/'))
+	const found = () =>
+		failures(root, 'fast').filter(line => line.startsWith('packageRules/') || line.startsWith('fallow/unused-dep'))
 	writeFileSync(path.join(library, 'archkit.rules.json'), rules('clamp'))
 	expect(found()).toEqual([])
 

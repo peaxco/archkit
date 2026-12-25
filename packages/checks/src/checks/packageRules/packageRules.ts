@@ -1,11 +1,12 @@
-import { EVERYTHING, parseFile, walk } from '../../lib/ast.ts'
+import { ALL_BUT_DEFAULT, EVERYTHING, parseFile } from '../../lib/ast.ts'
 import { skipped, toResult } from '../../lib/findings.ts'
 import { isForTests, sourceFiles } from '../../lib/project.ts'
 import { rulePackages } from '../../lib/rulePackages.ts'
-import type { ImportedModule, Node, ParsedFile } from '../../lib/ast.ts'
+import type { ImportedModule, ParsedFile } from '../../lib/ast.ts'
 import type { CheckResult, Finding } from '../../lib/findings.ts'
 import type { Project } from '../../lib/project.ts'
 
+import { lazyNames, requires } from './lazyImports.ts'
 import { loadRules } from './loadRules.ts'
 import { isPartOf } from './rulesFile.ts'
 import type { PackageRule } from './loadRules.ts'
@@ -34,9 +35,10 @@ export function packageRules(project: Project): CheckResult {
 function checkFile(parsed: ParsedFile, rules: readonly PackageRule[]): Finding[] {
 	// A type is gone before anything runs.
 	const imports = [...parsed.imports, ...requires(parsed)].filter(({ kind }) => kind === 'value')
+	const lazy = lazyNames(parsed)
 	return imports.flatMap(imported =>
 		rules.flatMap(rule => {
-			const taken = refusedPart(imported, rule)
+			const taken = refusedPart({ ...imported, names: lazy.get(imported.start) ?? imported.names }, rule)
 			return taken === null ? [] : [replaced(parsed.file, imported.line, { rule, taken })]
 		}),
 	)
@@ -51,12 +53,16 @@ function refusedPart({ specifier, names }: ImportedModule, { modules }: PackageR
 		if (only === undefined) {
 			return specifier
 		}
-		const refused = names.includes(EVERYTHING) ? only : only.filter(one => names.includes(one))
+		const refused = only.filter(one => takes(names, one))
 		if (refused.length > 0) {
 			return `${refused.join(', ')} of ${specifier}`
 		}
 	}
 	return null
+}
+
+function takes(names: readonly string[], one: string): boolean {
+	return names.includes(one) || names.includes(EVERYTHING) || (names.includes(ALL_BUT_DEFAULT) && one !== 'default')
 }
 
 type Refused = { readonly rule: PackageRule; readonly taken: string }
@@ -69,37 +75,4 @@ function replaced(file: string, line: number, { rule: { from, id, use, reason },
 		message: `${from} replaces ${taken}. ${reason}`,
 		fix: `Import ${ONE_OF.format(use.names)} from ${use.entry}.`,
 	}
-}
-
-/** require('x') and import x = require('x'), which are no imports to the parser. */
-function requires({ program, source, lineAt }: ParsedFile): ImportedModule[] {
-	const found: ImportedModule[] = []
-	if (!source.includes('require')) {
-		return found
-	}
-	const add = (path: Node | undefined, start: number) => {
-		const specifier = path === undefined ? null : fixedText(path)
-		if (specifier !== null) {
-			found.push({ specifier, kind: 'value', names: [EVERYTHING], line: lineAt(start) })
-		}
-	}
-	walk(program, node => {
-		if (node.type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === 'require') {
-			add(node.arguments[0], node.start)
-		}
-		if (node.type === 'TSImportEqualsDeclaration' && node.moduleReference.type === 'TSExternalModuleReference') {
-			add(node.importKind === 'type' ? undefined : node.moduleReference.expression, node.start)
-		}
-	})
-	return found
-}
-
-/** A text written out, also in backquotes. */
-function fixedText(node: Node): string | null {
-	if (node.type === 'Literal') {
-		return typeof node.value === 'string' ? node.value : null
-	}
-	return node.type === 'TemplateLiteral' && node.expressions.length === 0
-		? (node.quasis[0]?.value.cooked ?? null)
-		: null
 }

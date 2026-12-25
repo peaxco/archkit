@@ -16,6 +16,7 @@ Nothing changes for a project that doesn't use `rulesFrom`. No config changed, s
 - The check `packageRules`, in the fast stage. It reports each such import as `packageRules/<package>/<rule>`. It also fails
   when it can't apply the rules: `not-a-dependency`, `not-installed`, `no-rules-file`, `invalid-rules`, `newer-rules`,
   `missing-export` for a replacement that the package doesn't export, and `conflict` for two rules that can't both be followed.
+- fallow's `unused-dep` leaves out the packages in `rulesFrom`, which may be there before the first import from them.
 
 ## 0.4.3 - 2026-12-25
 

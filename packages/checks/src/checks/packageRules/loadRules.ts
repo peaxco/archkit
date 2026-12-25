@@ -104,18 +104,17 @@ function unreadable(
 /** Following a rule must work. */
 function checkReplacement(project: Project, folder: string, { id, from, use }: PackageRule): Finding[] {
 	const exported = exportsOf(folder, use.entry)
-	const gone = use.names.filter(name => !exported?.has(name))
-	if (gone.length === 0) {
+	const isMissing = exported.status === 'missing'
+	const gone = exported.status === 'read' ? use.names.filter(name => !exported.names.has(name)) : []
+	if (gone.length === 0 && !isMissing) {
 		return []
 	}
-	const message =
-		exported === null
-			? `The rule ${from}/${id} sends to ${use.entry}, and no file is found for it.`
-			: `The rule ${from}/${id} sends to ${gone.join(', ')}, which ${use.entry} doesn't export by name.`
-	const fix =
-		exported === null
-			? `Correct the rule or "exports" in the package. If they are right, build the package, or give the entry a "source" that names its file in src/.`
-			: 'Correct the rule in the package, or export the name there.'
+	const message = isMissing
+		? `The rule ${from}/${id} sends to ${use.entry}, and no file is found for it.`
+		: `The rule ${from}/${id} sends to ${gone.join(', ')}, which ${use.entry} doesn't export by name.`
+	const fix = isMissing
+		? `Correct the rule or "exports" in the package. If they are right, build the package, or give the entry a "source" that names its file in src/.`
+		: 'Correct the rule in the package, or export the name there.'
 	return [finding(project, from, { problem: 'missing-export', message, fix })]
 }
 

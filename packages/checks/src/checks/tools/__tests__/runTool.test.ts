@@ -166,3 +166,16 @@ it.each(['fallow', 'changes'])("leaves fallow's guess at untested complexity to 
 		expect(print(complex(limits))).toMatchObject({ findings: [{ rule: 'fallow/high-complexity' }] })
 	}
 })
+
+it('lets a package be there only for its rules, and still reports any other that nobody uses', () => {
+	const project = createProject({ ...FRONTEND, rulesFrom: ['@acme/browser'] }, {})
+	const read = (...lines: readonly string[]) => {
+		const tool = TOOLS.find(one => one.check === 'fallow') ?? expect.unreachable('the catalog has no fallow check')
+		return runTool({ ...tool, command: 'sh', args: ['-c', `printf '${lines.join('\\n')}'; exit 1`] }, project)
+	}
+	expect(read('unused-dep:package.json:3:@acme/browser')).toEqual({ status: 'passed', check: 'fallow' })
+	expect(read('unused-devdep:package.json:3:@acme/browser')).toEqual({ status: 'passed', check: 'fallow' })
+	expect(read('unused-dep:package.json:3:@acme/browser', 'unused-dep:package.json:4:other')).toMatchObject({
+		findings: [{ rule: 'fallow/unused-dep', message: 'other' }],
+	})
+})

@@ -1,4 +1,5 @@
 import { parseFile } from '../../lib/ast.ts'
+import { rulePackages } from '../../lib/rulePackages.ts'
 import type { ProjectKind } from '../../lib/config.ts'
 import type { Finding } from '../../lib/findings.ts'
 import type { Project } from '../../lib/project.ts'
@@ -90,8 +91,13 @@ const isOnlyList = ({ rule, file }: Finding, { root }: Project) =>
 const isGuessedCrap = ({ rule, message }: Finding) =>
 	rule === 'fallow/high-complexity' && /\bexceeded=crap(?:,|$)/.test(message)
 
+/** A package may be there only for the rules it brings, before the first import from it. packageRules asks for it. */
+const UNUSED_PACKAGE = new Set(['fallow/unused-dep', 'fallow/unused-devdep', 'fallow/unused-optionaldep'])
+const bringsRules = ({ rule, file, message }: Finding, { config }: Project) =>
+	UNUSED_PACKAGE.has(rule) && file === 'package.json' && rulePackages(config).includes(message)
+
 const isExcused = (finding: Finding, project: Project) =>
-	waitsForDomain(finding, project) || isOnlyList(finding, project)
+	waitsForDomain(finding, project) || isOnlyList(finding, project) || bringsRules(finding, project)
 
 /**
  * On the command line, so a project can't turn them down in its own config. A change fails that removes, skips or empties a

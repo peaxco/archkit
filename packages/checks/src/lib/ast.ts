@@ -12,13 +12,16 @@ export type { Node }
 export type ImportedModule = {
 	readonly specifier: string
 	readonly kind: 'type' | 'value'
-	/** The values it takes, by their names in the module. A type isn't one. EVERYTHING for import * and import(). */
+	/** The values it takes, by their names in the module. A type isn't one. */
 	readonly names: readonly string[]
+	/** The offset of the import, or of the call of import(). */
+	readonly start: number
 	readonly line: number
 }
 
-/** Among the names of an import that takes the whole module. */
+/** Instead of names: import * and import() take the whole module, and export * all but its default export. */
 export const EVERYTHING = '*'
+export const ALL_BUT_DEFAULT = '* without default'
 
 /** A name the file exports. Default exports are left out: Biome refuses them. */
 export type ExportedName = {
@@ -70,9 +73,10 @@ function parseSource(file: string, source: string): ParsedFile {
 	const { program, module, comments } = parseSync(file, source)
 	const lineAt = lineIndex(source)
 	const dynamic = dynamicImports(module, source)
-	const imports = [...staticImports(module), ...reExports(module), ...dynamic.known].map(
-		({ start, ...imported }) => ({ ...imported, line: lineAt(start) }),
-	)
+	const imports = [...staticImports(module), ...reExports(module), ...dynamic.known].map(imported => ({
+		...imported,
+		line: lineAt(imported.start),
+	}))
 	return {
 		file,
 		program,
@@ -86,7 +90,7 @@ function parseSource(file: string, source: string): ParsedFile {
 	}
 }
 
-type Located = Omit<ImportedModule, 'line'> & { readonly start: number }
+type Located = Omit<ImportedModule, 'line'>
 
 function staticImports(module: Module): Located[] {
 	return module.staticImports.map(({ moduleRequest, entries, start }) => {
@@ -113,8 +117,11 @@ type Entry = Pick<Module['staticImports'][number]['entries'][number], 'isType'> 
 function valueNames(entries: readonly Entry[]): string[] {
 	return entries
 		.filter(({ isType }) => !isType)
-		.map(({ importName: { kind, name } }) => name ?? (kind === 'Default' ? 'default' : EVERYTHING))
+		.map(({ importName: { kind, name } }) => name ?? UNNAMED[kind] ?? EVERYTHING)
 }
+
+/** What an import without a name takes, by the parser's word for it. */
+const UNNAMED: Readonly<Record<string, string>> = { Default: 'default', AllButDefault: ALL_BUT_DEFAULT }
 
 function exportedNames(module: Module, lineAt: (offset: number) => number): ExportedName[] {
 	return module.staticExports.flatMap(({ entries }) =>
