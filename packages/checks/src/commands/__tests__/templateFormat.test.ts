@@ -35,6 +35,8 @@ it.each([
 	'--backend --runtime vercel',
 	'--backend --runtime vercel --database',
 	'--frontend',
+	'--waku',
+	'--waku --database',
 	'--monorepo --backend --frontend --database',
 	'--monorepo --backend --runtime vercel',
 	'--monorepo --frontend',

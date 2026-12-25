@@ -8,7 +8,7 @@ import type { Finding } from '../../lib/findings.ts'
 import { environmentRule } from './globalRules.ts'
 import { checkHono } from './honoRule.ts'
 import { PUBLIC_CODE } from './matrix.ts'
-import { checkServerFunctions } from './serverFunctions.ts'
+import { checkServerFunctionFile } from './serverFunctions.ts'
 import { checkWakuApi } from './wakuApi.ts'
 
 /** Its env has a type of its own in each project. The environment of Node and Vite is found by type, in globalRules.ts. */
@@ -26,7 +26,7 @@ export function checkCode(parsed: ParsedFile, kind: Kind): Finding[] {
 		findings.push(...checkHono(parsed))
 	}
 	if (kind === 'waku') {
-		findings.push(...checkWakuApi(parsed), ...checkServerFunctions(parsed))
+		findings.push(...checkWakuApi(parsed), ...checkServerFunctionFile(parsed))
 	}
 	if (location.kind !== 'domainFolder') {
 		return findings

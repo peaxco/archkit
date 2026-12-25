@@ -1,0 +1,30 @@
+{
+	"$schema": "{{modules}}/fallow/schema.json",
+	"extends": ["npm:@peax/archkit/configs/fallow.base.json"],
+	"entry": ["src/waku.server.ts", "src/**/__tests__/*.e2e.ts"],
+	"boundaries": {
+		"zones": [
+			{
+				"name": "domains",
+				"patterns": ["src/domains/**"],
+				"autoDiscover": ["src/domains"],
+				"publicFiles": [
+					"index.ts",
+					"actions/index.ts",
+					"features/index.ts",
+					"schemas/index.ts",
+					"pages/index.ts",
+					"routes/index.ts"
+				]
+			},
+			{
+				"name": "app",
+				"patterns": ["src/app/**", "src/router.ts", "src/waku.server.ts", "src/waku.client.tsx"]
+			},
+			{ "name": "testing", "patterns": ["src/testing/**"] },
+			{ "name": "shared", "patterns": ["src/*/**", "src/env.ts", "src/publicEnv.ts"] }
+		],
+		"rules": [{ "from": "domains", "allow": ["shared", "testing"] }, { "from": "shared", "allow": ["testing"] }],
+		"coverage": { "requireAllFiles": true, "allowUnmatched": ["*.config.*", "scripts/**"] }
+	}
+}

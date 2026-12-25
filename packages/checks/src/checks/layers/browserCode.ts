@@ -32,7 +32,10 @@ export function browserCode(project: Project, resolve: Resolve): ReadonlySet<str
 	const has = (file: string, directive: 'use client' | 'use server') =>
 		startsWith(parseFile(project.root, file), directive)
 	// The browser gets the address of a server function in place of its code, and server code is reported where it comes in.
-	const ends = new Set(sources.filter(file => isServerCode(file) || has(file, 'use server')))
+	// With 'use client' at its top, a file of a server folder is sent to the browser like any other.
+	const ends = new Set(
+		sources.filter(file => has(file, 'use server') || (isServerCode(file) && !has(file, 'use client'))),
+	)
 	const imports = new Map([...valueImports(project, resolve)].map(([file, to]) => [file, ends.has(file) ? [] : to]))
 	const starts = sources.filter(
 		file => !ends.has(file) && (isBrowserFolder(file) || file === BROWSER_ENTRY || has(file, 'use client')),

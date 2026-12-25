@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
+import type { ProjectKind } from '../../lib/config.ts'
 import type { Finding } from '../../lib/findings.ts'
 
 import { envVariables } from './envVariables.ts'
@@ -13,7 +14,7 @@ const SCHEMA = 'envSchema'
 const PUBLIC_SCHEMA_FILE = 'src/publicEnv.ts'
 
 /** .env.example must list exactly the variables of envSchema in src/env.ts, and of a Waku app's src/publicEnv.ts. */
-export function checkEnvironmentExample(root: string): Finding[] {
+export function checkEnvironmentExample(root: string, kind: ProjectKind): Finding[] {
 	if (!existsSync(path.join(root, SCHEMA_FILE))) {
 		return [
 			finding(
@@ -23,7 +24,9 @@ export function checkEnvironmentExample(root: string): Finding[] {
 			),
 		]
 	}
-	const files = [SCHEMA_FILE, PUBLIC_SCHEMA_FILE].filter(file => existsSync(path.join(root, file)))
+	// In another kind of project, a file of this name is the project's own.
+	const hasPublic = kind === 'waku' && existsSync(path.join(root, PUBLIC_SCHEMA_FILE))
+	const files = hasPublic ? [SCHEMA_FILE, PUBLIC_SCHEMA_FILE] : [SCHEMA_FILE]
 	const read = files.map(file => ({ file, variables: envVariables(root, file, SCHEMA) }))
 	const unread = read.filter(({ variables }) => variables === null)
 	if (unread.length > 0) {

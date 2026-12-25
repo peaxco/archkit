@@ -103,7 +103,7 @@ function layoutOf(root: string): Layout | string {
 		case 'contracts':
 			return 'contracts belongs to a monorepo. Run sync at the root of the repository.'
 		case 'waku':
-			return "sync doesn't know the files of a Waku app yet."
+			return { kind: 'waku', database: config.database }
 		case 'library':
 			return { kind: 'library', library: libraryOf(root, config) }
 		case 'monorepo':

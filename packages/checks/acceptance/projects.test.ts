@@ -23,6 +23,8 @@ it.each<[string, DomainKind]>([
 	['--backend --runtime vercel', 'backend'],
 	['--backend --runtime vercel --database', 'backend-database'],
 	['--frontend', 'frontend'],
+	['--waku', 'waku'],
+	['--waku --database', 'waku-database'],
 ])('init %s with one domain passes everything', (flags, domain) => {
 	const root = generate(flags)
 	addDomain(root, domain)

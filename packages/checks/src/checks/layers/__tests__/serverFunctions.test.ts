@@ -18,6 +18,13 @@ declare const table: { input: string }`,
 	`async function save(input: unknown) { return userSchema.parse(input) }\nexport { save }`,
 	`function log(entry: string) { return entry }\nexport async function save() { return log('a') }`,
 	`export type Answer = string`,
+	`export type { Answer } from './answer.ts'`,
+	`export const save = (async (input: unknown) => userSchema.parse(input)) satisfies unknown`,
+	`export function save(input: string): Promise<User>\nexport async function save(input: unknown) { return userSchema.parse(input) }`,
+	`export default async function save(input: unknown) { return userSchema.parse(input) }`,
+	`export async function save(input: unknown) { return z.parse(userSchema, input) }`,
+	`export async function save(form: FormData) { return userSchema.parse({ name: form.get('name'), all: form.getAll('all') }) }`,
+	`export async function save(input: unknown) { return userSchema.parse(await write(userSchema.parse(input))) }`,
 ])('accepts arguments that go into a schema: %s', code => {
 	expect(check(FILE, `'use server'\n${code}`)).toEqual(['passed'])
 })
@@ -31,8 +38,28 @@ it.each([
 	`export async function save(...ids: string[]) { return ids[0] }`,
 	`const save = async (id: string) => write(id); export { save }`,
 	`export async function save(input: string) { const user: unknown = JSON.parse(input); return user }`,
+	`export async function save(when: string) { return Date.parse(when) }`,
+	`export async function save(id: string) { return userSchema.parse(await write(id)) }`,
+	`export async function save(id: string) { return userSchema.parse({ id, user: new Map([[id, 1]]) }) }`,
+	`export async function save(id: string) { return userSchema.parse(tag\`a \${id}\`) }`,
+	`export async function save(ids: string[]) { return userSchema.parse(ids.map(write)) }`,
+	`export async function save(ids: string[]) { return userSchema.parse(await Promise.all(ids.map(id => write(id)))) }`,
+	`export default async (id: string) => write(id)`,
+	`async function save(id: string) { return write(id) } export default save`,
 ])('refuses arguments that nothing checked: %s', code => {
 	expect(check(FILE, `'use server'\n${code}`)).toEqual([`layers/unchecked-argument ${FILE}:2`])
+})
+
+it.each([
+	`export const save = withLog(async (id: string) => write(id))`,
+	`import { change } from './change.ts'; export { change }`,
+	`export { change } from './change.ts'`,
+	`export * from './change.ts'`,
+	`import { change } from './change.ts'; export const save = change`,
+	`import { change } from './change.ts'; export default change`,
+	`export const { save } = table as { save: () => Promise<void> }`,
+])('refuses a function that is written elsewhere: %s', code => {
+	expect(check(FILE, `'use server'\n${code}`)).toEqual([`layers/unreadable-server-function ${FILE}:2`])
 })
 
 it('wants the directive in each server function', () => {

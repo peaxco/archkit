@@ -1,0 +1,13 @@
+{
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "{{name}}",
+	"main": "./src/waku.server",
+	"compatibility_date": "2026-11-01",
+	"compatibility_flags": ["nodejs_compat"],
+	// Static pages and files are served from here, without running the Worker.
+	"assets": { "binding": "ASSETS", "directory": "./dist/public", "html_handling": "drop-trailing-slash" },
+	// waku build has bundled everything already.
+	"no_bundle": true,
+	"rules": [{ "type": "ESModule", "globs": ["**/*.js", "**/*.mjs"] }],
+	"observability": { "enabled": true }
+}

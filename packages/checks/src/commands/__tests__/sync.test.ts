@@ -18,6 +18,8 @@ it.each([
 	'--monorepo --backend --frontend',
 	'--backend --runtime cloudflare',
 	'--library --runs-in browser',
+	'--waku',
+	'--waku --database',
 ])('changes nothing in a project that init just made: %s', command => {
 	expect(changed(started(command), { check: true })).toEqual([])
 })
@@ -69,6 +71,32 @@ it('compares with the diff of the system, not with one that lies around the temp
 		files: [{ outcome: { kind: 'differs', diff: expect.stringContaining('-echo deploy') } }],
 	})
 	expect(existsSync(path.join(shared, 'node_modules/.bin/ran'))).toBe(false)
+})
+
+it('raises hono in a Waku app only as far as Waku works with it', () => {
+	const root = started('--waku')
+	const made = JSON.parse(read(root, 'package.json')).dependencies.hono
+	setJson(root, 'package.json', ['dependencies', 'hono'], '^4.0.1')
+	expect(changed(root)).toEqual(['updated package.json'])
+	expect(JSON.parse(read(root, 'package.json')).dependencies.hono).toBe(made)
+	expect(made).toMatch(/^\^4\./)
+})
+
+it('raises Waku together with the packages of React', () => {
+	const root = started('--waku')
+	const before = read(root, 'package.json')
+	const older = {
+		react: '~19.2.0',
+		'react-dom': '~19.2.0',
+		'react-server-dom-webpack': '~19.2.0',
+		waku: '1.0.0-rc.6',
+	}
+	for (const [name, range] of Object.entries(older)) {
+		setJson(root, 'package.json', ['dependencies', name], range)
+	}
+	setJson(root, 'package.json', ['devDependencies', '@cloudflare/vite-plugin'], '^1.0.0')
+	expect(changed(root)).toEqual(['updated package.json'])
+	expect(JSON.parse(read(root, 'package.json'))).toEqual(JSON.parse(before))
 })
 
 it('raises a version lower than the tested one, and leaves a higher one and the rest alone', () => {

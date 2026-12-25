@@ -15,6 +15,7 @@ import type { FilePlan } from './templates.ts'
 export const INIT_OPTIONS = {
 	backend: { type: 'boolean', default: false },
 	frontend: { type: 'boolean', default: false },
+	waku: { type: 'boolean', default: false },
 	library: { type: 'boolean', default: false },
 	monorepo: { type: 'boolean', default: false },
 	database: { type: 'boolean', default: false },
@@ -26,6 +27,7 @@ export const INIT_OPTIONS = {
 type InitFlags = {
 	readonly backend: boolean
 	readonly frontend: boolean
+	readonly waku: boolean
 	readonly library: boolean
 	readonly monorepo: boolean
 	readonly database: boolean
@@ -54,6 +56,9 @@ export function layoutOf(flags: InitFlags): Chosen | Refusal {
 	if (flags.library || flags['runs-in'] !== undefined) {
 		return libraryLayout(flags)
 	}
+	if (flags.waku) {
+		return wakuLayout(flags)
+	}
 	const backend = backendOf(flags)
 	if (typeof backend === 'string') {
 		return refused(backend)
@@ -71,14 +76,34 @@ export function layoutOf(flags: InitFlags): Chosen | Refusal {
 	}
 	return flags.frontend
 		? chosen({ kind: 'frontend' })
-		: refused('Say what to start: --backend, --frontend, --library, or --monorepo with one or both apps.')
+		: refused('Say what to start: --backend, --frontend, --waku, --library, or --monorepo with one or both apps.')
+}
+
+/** One app with both sides. It goes into a repository of its own for now. */
+function wakuLayout({ backend, frontend, monorepo, database, runtime }: InitFlags): Chosen | Refusal {
+	if (backend || frontend || monorepo) {
+		return refused(
+			'--waku is one app with server and browser code, so it goes without --backend, --frontend and --monorepo.',
+		)
+	}
+	if (runtime !== undefined && runtime !== 'cloudflare') {
+		return refused(`A Waku app runs on cloudflare, and "${runtime}" is not supported yet.`)
+	}
+	return chosen({ kind: 'waku', database })
 }
 
 function libraryLayout(flags: InitFlags): Chosen | Refusal {
 	if (!flags.library) {
 		return refused('--runs-in is for a library: add --library.')
 	}
-	if (flags.backend || flags.frontend || flags.monorepo || flags.database || flags.runtime !== undefined) {
+	if (
+		flags.backend ||
+		flags.frontend ||
+		flags.waku ||
+		flags.monorepo ||
+		flags.database ||
+		flags.runtime !== undefined
+	) {
 		return refused(
 			'--library goes only with --runs-in and --name. In a monorepo, run it at the root for each library.',
 		)
@@ -92,7 +117,9 @@ function libraryLayout(flags: InitFlags): Chosen | Refusal {
 /** null without --backend. A text says what is wrong. */
 function backendOf({ backend, database, runtime }: InitFlags): Backend | null | string {
 	if (!backend) {
-		return database || runtime !== undefined ? '--runtime and --database are for a backend: add --backend.' : null
+		return database || runtime !== undefined
+			? '--runtime and --database are for an app with a server: add --backend or --waku.'
+			: null
 	}
 	const known = RUNTIMES.find(name => name === (runtime ?? 'node'))
 	if (known === undefined) {

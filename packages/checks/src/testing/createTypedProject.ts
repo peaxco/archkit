@@ -68,7 +68,7 @@ const STAND_INS = {
 		type Db = import('drizzle-orm').PgDatabase
 		type Services = { readonly db: Db }
 		type User = { readonly role: string }
-		type Schema = { parse(value: unknown): User; safeParse(value: unknown): User }
+		type Schema = { readonly _zod: object; parse(value: unknown): User; safeParse(value: unknown): User }
 		declare const services: Services
 		declare const db: Db
 		declare const tx: Db
@@ -89,6 +89,7 @@ const STAND_INS = {
 		declare const texts: string[]
 		declare const key: string
 		declare const userSchema: Schema
+		declare const z: { parse(schema: Schema, value: unknown): User }
 		declare const response: Response
 		declare const workerResponse: { json<T>(): Promise<T> }
 		declare const cache: Map<string, string> & { fetch(url: string): string }

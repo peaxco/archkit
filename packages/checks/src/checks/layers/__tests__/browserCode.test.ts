@@ -27,6 +27,14 @@ it("refuses server code in a file with 'use client', wherever it is", () => {
 	])
 })
 
+it("refuses it also in a page with 'use client'", () => {
+	const files = {
+		'src/domains/draft/pages/DraftPage/index.tsx': `'use client'\nimport { load } from '../../actions/load.ts'\nexport const DraftPage = load`,
+		'src/domains/draft/actions/load.ts': `import { drafts } from '../models/drafts.ts'\nexport const load = drafts`,
+	}
+	expect(check(files)).toEqual(['layers/server-code-in-browser src/domains/draft/pages/DraftPage/index.tsx:2'])
+})
+
 it('follows the imports from there, and names the file that brings the server code in', () => {
 	const files = {
 		'src/domains/draft/features/Editor/index.tsx': `'use client'\nimport { price } from '@/utils/price.ts'\nexport const Editor = price`,

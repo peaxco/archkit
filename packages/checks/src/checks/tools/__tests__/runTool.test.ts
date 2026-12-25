@@ -2,7 +2,7 @@ import { tmpdir } from 'node:os'
 
 import { expect, it } from 'vitest'
 
-import { createProject, FRONTEND, LIBRARY } from '../../../testing/createProject.ts'
+import { BACKEND, createProject, FRONTEND, LIBRARY, WAKU } from '../../../testing/createProject.ts'
 import { createRepository } from '../../../testing/createRepository.ts'
 import { TOOLS } from '../catalog.ts'
 import { appliesTo, runCommand, runTool } from '../runTool.ts'
@@ -138,6 +138,19 @@ it('lets code in src/lib wait for the first domain, and nothing else', () => {
 	expect(fallowSays('unused-file:src/lib/a.ts', {})).toBe('failed')
 	// A library may never have a domain.
 	expect(fallowSays(WAITING, {}, LIBRARY)).toBe('failed')
+})
+
+it.each([
+	['upstream', 'upstream'],
+	['validation', 'routes'],
+	['answer', 'serverFunctions'],
+])('lets src/lib/%s of a Waku app wait for the first domain with %s', (folder, user) => {
+	const unused = `unused-file:src/lib/${folder}/index.ts`
+	const other = { 'src/domains/user/actions/getUser.ts': '' }
+	expect(fallowSays(unused, other, WAKU)).toBe('passed')
+	expect(fallowSays(unused, { ...other, [`src/domains/user/${user}/a.ts`]: '' }, WAKU)).toBe('failed')
+	expect(fallowSays(unused, other, BACKEND)).toBe('failed')
+	expect(fallowSays('unused-file:src/lib/errors/index.ts', other, WAKU)).toBe('failed')
 })
 
 it('takes a helper in src/testing for used when only the tests and stories of a library use it', () => {
