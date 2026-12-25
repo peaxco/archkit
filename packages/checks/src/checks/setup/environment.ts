@@ -9,7 +9,10 @@ const SCHEMA_FILE = 'src/env.ts'
 const EXAMPLE_FILE = '.env.example'
 const SCHEMA = 'envSchema'
 
-/** .env.example must list exactly the variables of envSchema in src/env.ts. */
+/** What the browser of a Waku app may know. Not every app has some. */
+const PUBLIC_SCHEMA_FILE = 'src/publicEnv.ts'
+
+/** .env.example must list exactly the variables of envSchema in src/env.ts, and of a Waku app's src/publicEnv.ts. */
 export function checkEnvironmentExample(root: string): Finding[] {
 	if (!existsSync(path.join(root, SCHEMA_FILE))) {
 		return [
@@ -20,16 +23,25 @@ export function checkEnvironmentExample(root: string): Finding[] {
 			),
 		]
 	}
-	const declared = envVariables(root, SCHEMA_FILE, SCHEMA)
-	if (declared === null) {
-		return [
+	const files = [SCHEMA_FILE, PUBLIC_SCHEMA_FILE].filter(file => existsSync(path.join(root, file)))
+	const read = files.map(file => ({ file, variables: envVariables(root, file, SCHEMA) }))
+	const unread = read.filter(({ variables }) => variables === null)
+	if (unread.length > 0) {
+		return unread.map(({ file }) =>
 			finding(
-				SCHEMA_FILE,
+				file,
 				"The variables of envSchema can't be read.",
 				'Define "const envSchema = z.object({...})" in this file, and run yarn install if packages are missing.',
 			),
-		]
+		)
 	}
+	return compareWithExample(
+		root,
+		read.flatMap(({ variables }) => variables ?? []),
+	)
+}
+
+function compareWithExample(root: string, declared: readonly string[]): Finding[] {
 	const examplePath = path.join(root, EXAMPLE_FILE)
 	const example = existsSync(examplePath) ? exampleKeys(readFileSync(examplePath, 'utf8')) : []
 	return [

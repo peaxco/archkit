@@ -4,7 +4,7 @@ import path from 'node:path'
 import { expect, it } from 'vitest'
 
 import { checkLibraryDomains } from '../../checks/setup/fallowConfig.ts'
-import { createFolder } from '../../testing/createProject.ts'
+import { createFolder, WAKU } from '../../testing/createProject.ts'
 import { layoutFrom } from '../../testing/layoutFrom.ts'
 import { changed, read, run, setJson, started } from '../../testing/syncing.ts'
 import { init } from '../init.ts'
@@ -117,6 +117,10 @@ it('guards the domains of a library that is synced on its own', () => {
 	mkdirSync(path.join(library, 'src/domains'))
 	expect(changed(library)).toEqual(['updated .fallowrc.json'])
 	expect(checkLibraryDomains(JSON.parse(read(library, '.fallowrc.json')))).toEqual([])
+})
+
+it('leaves a Waku app alone, whose files it does not know', () => {
+	expect(run(createFolder({ 'archkit.json': JSON.stringify(WAKU) }))).toMatchObject({ status: 'refused' })
 })
 
 it('says at the root of such a monorepo how to sync each library', () => {

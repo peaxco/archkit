@@ -1,3 +1,4 @@
+import { hasServer } from '../../lib/config.ts'
 import { skipped, toResult } from '../../lib/findings.ts'
 import { locate } from '../../lib/location.ts'
 import { isForTests, isGenerated, isTestFile, sourceFiles } from '../../lib/project.ts'
@@ -53,7 +54,7 @@ export function structure(project: Project): CheckResult {
 		...checkLetterCase(project.files),
 		...checkHiddenCode(project),
 		...(isLibrary ? checkLibraryExports(project.root, production) : checkExports(project.root, production)),
-		...(kind === 'backend' ? checkErrorCodes(project.root, production) : []),
+		...(hasServer(kind) ? checkErrorCodes(project.root, production) : []),
 	])
 }
 

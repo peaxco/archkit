@@ -1,4 +1,4 @@
-import { symlinkSync } from 'node:fs'
+import { symlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { expect, it } from 'vitest'
@@ -58,4 +58,13 @@ it('compares .env.example with the schema in both directions', () => {
 		'A is missing.',
 		'OLD_NAME is not in envSchema.',
 	])
+})
+
+it('also reads what the browser of a Waku app may know', () => {
+	const root = createApp('const envSchema = z.object({ A: z.string() })', 'A=1\n')
+	writeFileSync(
+		path.join(root, 'src/publicEnv.ts'),
+		"import { z } from 'zod'\nconst envSchema = z.object({ WAKU_PUBLIC_API: z.url() })",
+	)
+	expect(checkEnvironmentExample(root).map(({ message }) => message)).toEqual(['WAKU_PUBLIC_API is missing.'])
 })

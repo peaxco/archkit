@@ -4,6 +4,7 @@ import path from 'node:path'
 import { z } from 'zod'
 
 import { copiedSkillsVersion, SKILLS_VERSION_FILE } from '../../commands/skills.ts'
+import { hasServer } from '../../lib/config.ts'
 import { toResult } from '../../lib/findings.ts'
 import { isSameText } from '../../lib/lines.ts'
 import { ownVersionNumber, PACKAGE_ROOT } from '../../lib/ownFiles.ts'
@@ -44,10 +45,10 @@ export function setup(project: Project): CheckResult {
 	if (config.kind !== 'monorepo') {
 		findings.push(...checkTypescript(project), ...checkFallow(project), ...checkLiveTests(project))
 	}
-	if (config.kind === 'backend' || config.kind === 'frontend') {
+	if (hasServer(config.kind) || config.kind === 'frontend') {
 		findings.push(...checkEnvironmentExample(root))
 	}
-	if (config.kind === 'frontend' || config.kind === 'library') {
+	if (config.kind === 'frontend' || config.kind === 'waku' || config.kind === 'library') {
 		findings.push(...checkPlaywright(root))
 	}
 	if (config.kind === 'library') {

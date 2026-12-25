@@ -28,11 +28,20 @@ export const FALLOW_SOURCES = 'configs/fallow.*.json'
 
 /**
  * What only some projects need, added to the base: a backend's rules, a frontend's, Drizzle's for a database, and
- * Storybook's for a library that runs in a browser. A project gets the parts of what it has, so a backend's configs say
+ * Storybook's for a library that runs in a browser, and Waku's. A project gets the parts of what it has, so a backend's configs say
  * nothing about React or a database it doesn't have.
  */
-export type Part = 'backend' | 'frontend' | 'database' | 'library-browser'
-const PARTS: readonly Part[] = ['backend', 'frontend', 'database', 'library-browser']
+export type Part = 'backend' | 'frontend' | 'database' | 'library-browser' | 'waku'
+const PARTS: readonly Part[] = ['backend', 'frontend', 'database', 'library-browser', 'waku']
+
+/**
+ * A Waku app is both, so it gets the settings of both. Not a frontend's for fallow: a server that asks other services has
+ * to watch for addresses that a caller chose, and a frontend's config leaves that out.
+ */
+const WAKU_INCLUDES: Readonly<Record<'biome' | 'fallow', readonly Part[]>> = {
+	biome: ['backend', 'frontend'],
+	fallow: ['backend'],
+}
 
 type Described = { readonly kind: string; readonly database?: boolean; readonly runsIn?: string }
 
@@ -40,6 +49,9 @@ type Described = { readonly kind: string; readonly database?: boolean; readonly 
 export function partsOf(config: Described): Part[] {
 	if (config.kind === 'backend') {
 		return config.database === true ? ['backend', 'database'] : ['backend']
+	}
+	if (config.kind === 'waku') {
+		return config.database === true ? ['waku', 'database'] : ['waku']
 	}
 	if (config.kind === 'library') {
 		return config.runsIn === 'browser' ? ['library-browser'] : []
@@ -88,7 +100,8 @@ function withParts(tool: 'biome' | 'fallow', parts: readonly Part[]): JsonObject
 }
 
 function partsWithFile(tool: 'biome' | 'fallow', parts: readonly Part[]): Part[] {
-	return PARTS.filter(part => parts.includes(part) && existsSync(path.join(PACKAGE_ROOT, partFile(tool, part))))
+	const all = new Set(parts.includes('waku') ? [...parts, ...WAKU_INCLUDES[tool]] : parts)
+	return PARTS.filter(part => all.has(part) && existsSync(path.join(PACKAGE_ROOT, partFile(tool, part))))
 }
 
 /** A part has a file only where it adds something. */

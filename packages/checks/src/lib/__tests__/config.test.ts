@@ -12,6 +12,8 @@ it.each([
 	['{ "kind": "backend", "runtime": "deno", "database": true }', '"node"'],
 	['{ "kind": "backend", "runtime": "node", "database": true, "migrations": "drizzle" }', 'Remove "migrations"'],
 	['{ "kind": "frontend", "typo": 1 }', 'typo'],
+	['{ "kind": "waku", "runtime": "cloudflare" }', 'Say whether this app has a database'],
+	['{ "kind": "waku", "runtime": "node", "database": true }', 'runtime'],
 	['{ "kind": "library" }', 'Say where this library runs'],
 	['{ "kind": "library", "runsIn": "edge" }', 'Say where this library runs'],
 	['{ "kind": "monorepo", "rulesFrom": ["@acme/server"] }', 'archkit.json of each app'],

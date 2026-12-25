@@ -13,7 +13,7 @@ export function checkTestsOutsideSource(files: readonly string[]): Finding[] {
 		}))
 }
 
-export function checkTests(files: readonly string[], kind: ProjectKind, units: string): Finding[] {
+export function checkTests(files: readonly string[], kind: ProjectKind, units: readonly string[]): Finding[] {
 	return files.flatMap(file => {
 		const parts = file.split('/')
 		const testsAt = parts.indexOf('__tests__')
@@ -40,7 +40,7 @@ function testOutsideFolder(file: string): Finding {
 type Place = { readonly depths: readonly number[]; readonly fix: string }
 
 /** The only places a __tests__ folder may be. */
-function checkFolder(file: string, parts: readonly string[], testsAt: number, units: string): Finding[] {
+function checkFolder(file: string, parts: readonly string[], testsAt: number, units: readonly string[]): Finding[] {
 	const parent = parts.slice(0, testsAt)
 	const { depths, fix } = placeFor(parent, units)
 	if (depths.includes(parent.length)) {
@@ -61,7 +61,7 @@ function checkFolder(file: string, parts: readonly string[], testsAt: number, un
  * How deep the folder with the tests may be: src/<folder>, src/lib/<folder>, src/domains/<domain>/<folder> or one level
  * more for a unit.
  */
-function placeFor(parent: readonly string[], units: string): Place {
+function placeFor(parent: readonly string[], units: readonly string[]): Place {
 	const [, domains, , folder] = parent
 	if (domains === 'lib') {
 		return { depths: [2, 3], fix: 'Use src/lib/<folder>/__tests__, beside the code it tests.' }
@@ -69,15 +69,15 @@ function placeFor(parent: readonly string[], units: string): Place {
 	if (domains !== 'domains') {
 		return { depths: [2], fix: `Use ${parent.slice(0, 2).join('/')}/__tests__.` }
 	}
-	if (folder === units) {
-		return { depths: [5], fix: `Each child of ${units}/ has its own __tests__, directly inside it.` }
+	if (folder !== undefined && units.includes(folder)) {
+		return { depths: [5], fix: `Each child of ${folder}/ has its own __tests__, directly inside it.` }
 	}
 	const own = parent.slice(0, 4).join('/')
 	return { depths: [3, 4], fix: `Use ${own}/__tests__: one per top-level domain folder.` }
 }
 
 /** Where the tests of a folder go: in itself, or for one deeper down, such as components/Card, in the nearest that may. */
-export function testsFolderOf(folder: string, units: string): string {
+export function testsFolderOf(folder: string, units: readonly string[]): string {
 	const parts = folder.split('/')
 	const depth = Math.max(...placeFor(parts, units).depths)
 	return `${parts.slice(0, depth).join('/')}/__tests__`
@@ -90,6 +90,11 @@ const PLAIN: Names = {
 	fix: 'Use <topic>.test.ts, .prop.test.ts or .live.test.ts. Helpers go in __tests__/support/.',
 }
 
+const WITH_BROWSER: Names = {
+	suffix: /^[^.]+((\.prop|\.live)?\.test\.tsx?|\.e2e\.ts)$/,
+	fix: 'Use <topic>.test.ts(x), .prop.test.ts, .live.test.ts or .e2e.ts. Helpers go in __tests__/support/.',
+}
+
 const NAMES: Readonly<Record<ProjectKind, Names>> = {
 	backend: PLAIN,
 	contracts: PLAIN,
@@ -98,11 +103,9 @@ const NAMES: Readonly<Record<ProjectKind, Names>> = {
 		suffix: /^[^.]+(\.test\.tsx?|\.(prop|live)\.test\.ts|\.visual\.test\.tsx|\.e2e\.ts)$/,
 		fix: 'Use <topic>.test.ts(x), .prop.test.ts, .live.test.ts, .visual.test.tsx or .e2e.ts. Helpers go in __tests__/support/.',
 	},
+	waku: WITH_BROWSER,
 	// A library may also try its code in a real browser.
-	library: {
-		suffix: /^[^.]+((\.prop|\.live)?\.test\.tsx?|\.e2e\.ts)$/,
-		fix: 'Use <topic>.test.ts(x), .prop.test.ts, .live.test.ts or .e2e.ts. Helpers go in __tests__/support/.',
-	},
+	library: WITH_BROWSER,
 }
 
 function checkName(
@@ -110,7 +113,7 @@ function checkName(
 	parts: readonly string[],
 	testsAt: number,
 	kind: ProjectKind,
-	units: string,
+	units: readonly string[],
 ): Finding[] {
 	const inside = parts.slice(testsAt + 1)
 	const [first = ''] = inside
@@ -122,7 +125,7 @@ function checkName(
 	}
 	const { suffix, fix } = NAMES[kind]
 	if (inside.length === 1 && suffix.test(first)) {
-		return kind === 'frontend' ? checkEndToEnd(file, units) : []
+		return kind === 'frontend' || kind === 'waku' ? checkEndToEnd(file, units) : []
 	}
 	return [
 		{
@@ -145,7 +148,7 @@ function testAmongHelpers(file: string): Finding {
 	}
 }
 
-function checkEndToEnd(file: string, units: string): Finding[] {
+function checkEndToEnd(file: string, units: readonly string[]): Finding[] {
 	const isWholeDomainOrApp = /^src\/(app|domains\/[^/]+)\/__tests__\//.test(file)
 	if (!file.endsWith('.e2e.ts') || isWholeDomainOrApp) {
 		return []
@@ -155,7 +158,7 @@ function checkEndToEnd(file: string, units: string): Finding[] {
 			rule: 'structure/e2e-place',
 			file,
 			line: 1,
-			message: `End-to-end tests belong to the whole domain, not to one part of ${units}.`,
+			message: `End-to-end tests belong to the whole domain, not to one part of ${units.join(' or ')}.`,
 			fix: 'Move it to src/domains/<domain>/__tests__/, or src/app/__tests__/ when it checks the app itself.',
 		},
 	]

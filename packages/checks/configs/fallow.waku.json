@@ -1,0 +1,13 @@
+{
+	"rules": {
+		"unused-component-props": "error"
+	},
+	"overrides": [
+		{
+			"files": ["src/waku.server.ts", "src/waku.client.tsx", "src/router.ts", "src/publicEnv.ts"],
+			"rules": {
+				"coverage-gaps": "off"
+			}
+		}
+	]
+}
