@@ -23,6 +23,20 @@ const shared = {
 	generators: z.array(generator).default([]),
 }
 
+/** A name as npm allows it, so that it can't lead out of node_modules. */
+const PACKAGE_NAME = /^(?:@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*$/
+
+const withPackageRules = {
+	...shared,
+	/** Dependencies whose archkit.rules.json applies here too. */
+	rulesFrom: z.array(z.string().regex(PACKAGE_NAME, 'Name a package, such as "@acme/server".')).default([]),
+}
+
+/** For a kind that loads no rules. Without this, the message would only say that the field is unknown. */
+const noPackageRules = z
+	.never({ error: 'Name these packages in the archkit.json of each app or library that uses them.' })
+	.optional()
+
 export const PLACES = ['anywhere', 'server', 'browser'] as const
 export type Place = (typeof PLACES)[number]
 
@@ -37,22 +51,23 @@ const configSchema = z.discriminatedUnion('kind', [
 		database: z.boolean({ error: 'Say whether this backend has a database: "database": true or false.' }),
 		/** Written by older versions of init. The folder is always drizzle/ now, so the setting would only mislead. */
 		migrations: z.never({ error: 'Remove "migrations": migrations are always in drizzle/.' }).optional(),
-		...shared,
+		...withPackageRules,
 	}),
-	z.strictObject({ kind: z.literal('frontend'), ...shared }),
-	z.strictObject({ kind: z.literal('contracts'), ...shared }),
+	z.strictObject({ kind: z.literal('frontend'), ...withPackageRules }),
+	z.strictObject({ kind: z.literal('contracts'), rulesFrom: noPackageRules, ...shared }),
 	z.strictObject({
 		kind: z.literal('library'),
 		/** Who may use it. No default: a frontend that uses a library made for a server would ship its code to everyone. */
 		runsIn: z.enum(PLACES, {
 			error: 'Say where this library runs: "runsIn": "anywhere", "server" or "browser".',
 		}),
-		...shared,
+		...withPackageRules,
 	}),
 	z.strictObject({
 		kind: z.literal('monorepo'),
 		/** Workspaces without an archkit.json of their own, such as an app with another stack. */
 		unchecked: z.array(exemption).default([]),
+		rulesFrom: noPackageRules,
 		...shared,
 	}),
 ])
