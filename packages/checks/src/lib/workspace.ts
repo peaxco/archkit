@@ -31,7 +31,7 @@ export function repoRoot(root: string): string {
 }
 
 /** .git is a folder, or a file in a linked worktree. */
-function isCheckout(folder: string): boolean {
+export function isCheckout(folder: string): boolean {
 	return existsSync(path.join(folder, '.git'))
 }
 

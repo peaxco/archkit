@@ -1,5 +1,5 @@
 {
 	"name": "archkit-skills",
 	"description": "Architecture for Hono backends and React frontends, a reviewer for tests and one for whole changes. Scripts check the rules; AI does the judging.",
-	"version": "0.4.4"
+	"version": "0.5.1"
 }

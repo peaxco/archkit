@@ -3,7 +3,7 @@
 Every release of `@peax/archkit`, newest first. A pull request that raises `version` in `package.json` adds its section
 here: CI fails without one.
 
-## 0.4.4 - 2026-12-25
+## 0.5.1 - 2026-12-25
 
 With a library that runs in a `browser`, run `yarn archkit sync` after updating: `biome.json` gets a new override, and `setup`
 fails until it has it. For other projects no config changed.
@@ -31,6 +31,21 @@ fails until it has it. For other projects no config changed.
 ### Changed
 
 - The rules on tests and libraries say how to run stories as tests: from a config of their own, `vitest.stories.config.ts`.
+
+## 0.5.0 - 2026-12-25
+
+Nothing changes for a project that doesn't use `rulesFrom`. No config changed, so there is nothing new for `sync` to write.
+
+### Added
+
+- `rulesFrom` in the `archkit.json` of a backend, a frontend or a library: dependencies that bring rules of their own, such as
+  `"rulesFrom": ["@acme/server"]`. An older archkit refuses the field, so upgrade first.
+- `archkit.rules.json` in such a package: which modules, or which of their exports, its users may not import, and what to
+  import instead. `rules/libraries.md` has the format, and decision 0009 the reasons.
+- The check `packageRules`, in the fast stage. It reports each such import as `packageRules/<package>/<rule>`. It also fails
+  when it can't apply the rules: `not-a-dependency`, `not-installed`, `no-rules-file`, `invalid-rules`, `newer-rules`,
+  `missing-export` for a replacement that the package doesn't export, and `conflict` for two rules that can't both be followed.
+- fallow's `unused-dep` leaves out the packages in `rulesFrom`, which may be there before the first import from them.
 
 ## 0.4.3 - 2026-12-25
 
