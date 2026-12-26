@@ -68,7 +68,7 @@ function workspaceFiles(monorepo: string, root: string): FilePlan | string {
  */
 function ignoresFor(root: string): [string, string][] {
 	const isIgnored = (line: string) => {
-		const result = run(root, 'git', ['check-ignore', '--quiet', '--', line.replace('*', '.production')])
+		const result = run(root, 'git', ['check-ignore', '--quiet', '--', line.replaceAll('*', '.production')])
 		return result.status === 'finished' && result.exitCode === 0
 	}
 	const missing = WAKU_IGNORES.filter(line => !isIgnored(line))
