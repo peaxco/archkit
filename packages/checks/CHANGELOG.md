@@ -3,6 +3,21 @@
 Every release of `@peax/archkit`, newest first. A pull request that raises `version` in `package.json` adds its section
 here: CI fails without one.
 
+## 0.6.1 - 2026-12-26
+
+No config changed, so there is nothing new for `sync` to write, except in a monorepo with a Waku app.
+
+### Added
+
+- `archkit sync` inside a Waku app of a monorepo: `cd <folder> && yarn run -T archkit sync`. As in a library, it updates the
+  app's `.fallowrc.json` and `tsconfig.json`, raises only archkit's tools, and writes nothing outside the app. It also adds a
+  `.gitignore` for what builds and browser tests leave behind, unless the repository ignores it already.
+
+### Fixed
+
+- `archkit sync` at the root of a monorepo that `init` made updates the Waku apps in it too, and adds what they need to
+  `biome.json`, `.gitignore` and `.prettierignore`. Until now it passed over them, while `setup` asked for those settings.
+
 ## 0.6.0 - 2026-12-25
 
 Nothing changes for backends, frontends, libraries and monorepos: no config changed, so there is nothing new for `sync` to write. The

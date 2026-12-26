@@ -6,9 +6,10 @@ import { parseJson } from '../lib/parseJson.ts'
 import { jsonObject, partsOf, toJsonText, withBiomeParts } from '../lib/sharedConfigs.ts'
 import { isInWorkspaces, packageNames, repoRoot, scopeOf } from '../lib/workspace.ts'
 
-import { expectedFiles, libraryFiles, RUNTIMES } from './projectFiles.ts'
+import { RUNTIMES } from './layout.ts'
+import { expectedFiles, libraryFiles } from './projectFiles.ts'
 import { conflicts, writeFiles } from './templates.ts'
-import type { Backend, Layout, Library } from './projectFiles.ts'
+import type { Backend, Layout, Library } from './layout.ts'
 import type { FilePlan } from './templates.ts'
 
 /** init's flags, for parseArgs. */
@@ -66,7 +67,7 @@ export function layoutOf(flags: InitFlags): Chosen | Refusal {
 	if (flags.monorepo) {
 		return backend === null && !flags.frontend
 			? refused('Say what the monorepo holds: --backend, --frontend or both.')
-			: chosen({ kind: 'monorepo', backend, frontend: flags.frontend, libraries: new Map() })
+			: chosen({ kind: 'monorepo', backend, frontend: flags.frontend, libraries: new Map(), wakuApps: new Map() })
 	}
 	if (backend !== null && flags.frontend) {
 		return refused('A backend and a frontend together need --monorepo.')

@@ -5,7 +5,7 @@ import path from 'node:path'
 
 import { z } from 'zod'
 
-const PACKAGE = path.resolve(import.meta.dirname, '../..')
+export const PACKAGE = path.resolve(import.meta.dirname, '../..')
 const EXAMPLES = path.resolve(PACKAGE, '../../examples')
 const DOMAINS = path.resolve(import.meta.dirname, '../domains')
 

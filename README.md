@@ -104,6 +104,10 @@ After that:
 - **A library** in a monorepo: run `yarn archkit init --library --runs-in anywhere --name <name>` at its root. It writes
   `packages/<name>`, and for one that runs in a `browser` what Storybook needs in `biome.json`. Then run `yarn install`, and
   add the library to each app that uses it.
+- **A Waku app** in a monorepo: `init` starts one only in a repository of its own, so add it by hand, with an `archkit.json` like
+  `{ "kind": "waku", "runtime": "cloudflare", "database": false }`. Then run sync, see [Upgrading](#upgrading): at the root, or
+  in the app when `init` didn't make the monorepo. Waku works with Hono 4 only. Beside a backend with Hono 5, tell sherif in the
+  root's `package.json`: `"sherif": { "ignoreDependency": ["hono"] }`.
 - **New domains** are written by hand, or by Claude with the skills. `verify` checks each one.
 
 ## What a project gets
@@ -228,19 +232,22 @@ A library's `lib` stays too, when `setup` accepts it.
 
 It never touches `src/`. A finding that sync fixes says so.
 
-### One library at a time
+### One package at a time
 
-A monorepo that `init` didn't make can move to archkit one library at a time. Its root `archkit.json` has the kind `monorepo`
+A monorepo that `init` didn't make can move to archkit one library or Waku app at a time. Its root `archkit.json` has the kind `monorepo`
 and lists the other workspaces under `unchecked`, and archkit is installed only at the root. sync refuses to run at such a
-root. Run it in each library instead:
+root. Run it in each library and each Waku app instead:
 
 ```bash
 cd packages/pricing && yarn run -T archkit sync
 ```
 
-It updates the library's `.fallowrc.json` and `tsconfig.json`, as in the table above, and raises the tools that archkit runs
-there: `fallow`, `typescript`, `vite` and `vitest`. It writes nothing outside the library, which keeps its name, scripts,
-`exports`, own settings and the versions of its other packages.
+It updates that package's `.fallowrc.json` and `tsconfig.json`, as in the table above, and raises the tools that archkit runs
+there: `fallow`, `typescript`, `vite` and `vitest`. It writes nothing outside that folder. The package keeps its name, scripts,
+`exports`, own settings and the versions of its other dependencies, such as `waku` and `react`, which the whole monorepo shares.
+
+In a Waku app, sync also adds a `.gitignore` for what builds and browser tests leave behind, unless the root's ignores it already.
+Biome runs only at the root: `yarn archkit verify` there says which settings its `biome.json` lacks.
 
 ## Deploying a backend to Vercel
 

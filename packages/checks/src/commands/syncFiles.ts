@@ -26,7 +26,7 @@ import { restore } from './restore.ts'
  * - merged: a config the project may add to. archkit's settings are put back, the project's own stay.
  * - lines: an ignore file. archkit's lines that are missing are added.
  * - projects: a file that teams change, such as a hook. Written when it is missing, else only compared.
- * - packages: package.json. Versions lower than the ones archkit was tested with are raised, in one library only the tools'.
+ * - packages: package.json. Versions lower than the ones archkit was tested with are raised, in one workspace only the tools'.
  */
 type Treatment = 'archkits' | 'merged' | 'lines' | 'projects' | 'packages'
 
@@ -55,8 +55,8 @@ export type FileOptions = {
 	readonly overwrite: boolean
 }
 
-/** A whole repository, or one library of a monorepo. */
-export type Scope = 'repository' | 'library'
+/** A whole repository, or one library or Waku app of a monorepo. */
+export type Scope = 'repository' | 'workspace'
 
 type SyncOptions = FileOptions & { readonly scope: Scope }
 
@@ -123,7 +123,7 @@ function updated(
 		case 'projects':
 			return overwrite ? expected : actual
 		case 'packages':
-			return withVersions(actual, expected, scope === 'library' ? toolsIn(expected) : () => true)
+			return withVersions(actual, expected, scope === 'workspace' ? isTool : () => true)
 		default:
 			return notReachable(treatment)
 	}
@@ -217,14 +217,15 @@ const manifestSchema = z.looseObject({
 	devDependencies: versionsSchema.optional(),
 })
 
+const TOOLS: ReadonlySet<string> = new Set(['fallow', 'typescript', 'vite', 'vitest'])
+
 /**
- * What archkit's checks run in a library: the tools that init gives it. Anything else has to stay at the version that the
- * rest of the monorepo has. With a zod of its own, a library can't use another package's schemas. vitest wants its own
- * packages at exactly its version.
+ * What archkit's checks run everywhere. Anything else has to stay at the version that the rest of the monorepo has. With a
+ * zod of its own, a library can't use another package's schemas, and with a React of its own, an app can't use another
+ * package's components. vitest wants its own packages at exactly its version.
  */
-function toolsIn(expected: string): (name: string, field: string) => boolean {
-	const tools = manifestSchema.parse(JSON.parse(expected)).devDependencies ?? {}
-	return (name, field) => field === 'devDependencies' && (name in tools || name.startsWith('@vitest/'))
+function isTool(name: string, field: string): boolean {
+	return field === 'devDependencies' && (TOOLS.has(name) || name.startsWith('@vitest/'))
 }
 
 /** In no other kind, so versions.json lacks them. Waku and the packages of React refuse to work with other versions. */
