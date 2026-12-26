@@ -3,36 +3,15 @@ import path from 'node:path'
 import { readOwnJson } from '../lib/ownFiles.ts'
 import { jsonObject, LIBRARY_DOMAINS, partsOf, toJsonText } from '../lib/sharedConfigs.ts'
 import { notReachable } from '../utils/notReachable.ts'
-import type { Place } from '../lib/config.ts'
 import type { Part } from '../lib/sharedConfigs.ts'
 
 import { inlineConfigs } from './inlineConfigs.ts'
+import { backendTemplates, librariesOf, wakuAppsOf } from './layout.ts'
+import { repoFiles } from './repoFiles.ts'
 import { ownVersion, planFiles } from './templates.ts'
 import { planWaku } from './wakuFiles.ts'
+import type { Backend, Layout, Library, WakuApp } from './layout.ts'
 import type { FilePlan } from './templates.ts'
-
-export const RUNTIMES = ['node', 'cloudflare', 'vercel'] as const
-
-type Runtime = (typeof RUNTIMES)[number]
-
-export type Backend = { readonly runtime: Runtime; readonly database: boolean }
-
-/** domains: whether it has a src/domains, whose domains fallow has to keep apart. */
-export type Library = { readonly runsIn: Place; readonly domains: 'some' | 'none' }
-
-/** What init writes: one app or library, or a monorepo with contracts and one or both apps. */
-export type Layout =
-	| { readonly kind: 'backend'; readonly backend: Backend }
-	| { readonly kind: 'frontend' }
-	| { readonly kind: 'waku'; readonly database: boolean }
-	| { readonly kind: 'library'; readonly library: Library }
-	| {
-			readonly kind: 'monorepo'
-			readonly backend: Backend | null
-			readonly frontend: boolean
-			/** Those that are there already, by folder. init adds them one at a time. */
-			readonly libraries: ReadonlyMap<string, Library>
-	  }
 
 /** Every file init writes for this layout, with archkit's configs written out. sync compares a project with it. */
 export function expectedFiles(layout: Layout, name: string): FilePlan {
@@ -45,6 +24,11 @@ export function expectedFiles(layout: Layout, name: string): FilePlan {
 /** The files of one library in a monorepo, and none of the repository's own. */
 export function libraryFiles(library: Library, name: string, folder: string): FilePlan {
 	return withLibraryDomains(new Map([[folder, library]]), inlineConfigs(planLibrary(library, name, folder)))
+}
+
+/** The files of one Waku app in a monorepo, and none of the repository's own. */
+export function wakuFiles(app: WakuApp, name: string, folder: string): FilePlan {
+	return inlineConfigs(planWakuApp(app, name, folder), () => partsOf({ kind: 'waku', ...app }))
 }
 
 /** Only a library may do without domains, so only a library's config depends on whether it has some. */
@@ -60,34 +44,17 @@ function withLibraryDomains(libraries: ReadonlyMap<string, Library>, plan: FileP
 	)
 }
 
-function librariesOf(layout: Layout): ReadonlyMap<string, Library> {
-	switch (layout.kind) {
-		case 'library':
-			return new Map([['.', layout.library]])
-		case 'monorepo':
-			return layout.libraries
-		case 'backend':
-		case 'frontend':
-		case 'waku':
-			return new Map()
-		default:
-			return notReachable(layout)
-	}
-}
-
 /** The parts of archkit's configs that a folder's configs get: its own, or everybody's at the repository root. */
 function partsIn(layout: Layout, folder: string): Part[] {
-	if (layout.kind === 'waku') {
-		return folder === '.' ? partsOf(layout) : []
-	}
 	const { backend, frontend } = appParts(layout)
+	const waku = new Map([...wakuAppsOf(layout)].map(([at, app]) => [at, partsOf({ kind: 'waku', ...app })]))
 	const libraries = [...librariesOf(layout).values()].flatMap(({ runsIn }) => partsOf({ kind: 'library', runsIn }))
 	const byFolder: Readonly<Record<string, Part[]>> = {
-		'.': [...new Set([...backend, ...frontend, ...libraries])],
+		'.': [...new Set([...backend, ...frontend, ...libraries, ...[...waku.values()].flat()])],
 		'apps/api': backend,
 		'apps/web': frontend,
 	}
-	return byFolder[folder] ?? []
+	return byFolder[folder] ?? waku.get(folder) ?? []
 }
 
 type AppParts = { readonly backend: Part[]; readonly frontend: Part[] }
@@ -110,87 +77,6 @@ function appParts(layout: Layout): AppParts {
 	}
 }
 
-const EDITOR = (language: string) => `\t"[${language}]": {\n\t\t"editor.defaultFormatter": "biomejs.biome"\n\t},\n`
-
-/** In a monorepo Playwright is at the top, and "yarn playwright" works only inside the app that asks for it. */
-const BROWSER_STEP = `            - name: Install Chrome for end-to-end tests
-              run: node node_modules/playwright/cli.js install --with-deps chromium
-`
-
-/** A new library has no end-to-end tests, and no Playwright until it gets the first one. */
-const BROWSER_STEP_IF_USED = `            - name: Install Chrome for end-to-end tests
-              run: if [ -f node_modules/playwright/cli.js ]; then node node_modules/playwright/cli.js install --with-deps chromium; fi
-`
-
-const BROWSER_IGNORES = 'test-results/\nplaywright-report/\n'
-
-/** Where the repository's own files name an app: a runtime's local files, a frontend's browser tests and file types. */
-const APP_LINES: Readonly<Record<LineKey, string>> = {
-	ignores: '# {{appIgnores}}\n',
-	browserStep: '            # {{browserStep}}\n',
-	reactEditors: '\t// {{reactEditors}}\n',
-	cssEditor: '\t// {{cssEditor}}\n',
-	extensions: '{{lintedExtensions}}',
-}
-const LINE_KEYS = ['ignores', 'browserStep', 'reactEditors', 'cssEditor', 'extensions'] as const
-type LineKey = (typeof LINE_KEYS)[number]
-
-type RepoApp = Runtime | 'frontend' | 'browserLibrary'
-
-const LINES_OF: Readonly<Record<RepoApp, Partial<Record<LineKey, string>>>> = {
-	node: {},
-	cloudflare: { ignores: '.wrangler/\n.dev.vars*\n', extensions: ',jsonc' },
-	vercel: { ignores: '.vercel/\n' },
-	frontend: {
-		ignores: BROWSER_IGNORES,
-		browserStep: BROWSER_STEP,
-		reactEditors: EDITOR('typescriptreact') + EDITOR('javascriptreact'),
-		cssEditor: EDITOR('css'),
-		extensions: ',tsx,css',
-	},
-	browserLibrary: { ignores: BROWSER_IGNORES, browserStep: BROWSER_STEP_IF_USED },
-}
-
-function repoApps(layout: Layout): RepoApp[] {
-	switch (layout.kind) {
-		case 'backend':
-			return [layout.backend.runtime]
-		case 'frontend':
-			return ['frontend']
-		case 'waku':
-			return ['cloudflare', 'frontend']
-		case 'library':
-			return browserLibrary(layout)
-		case 'monorepo':
-			return [
-				...(layout.backend === null ? [] : [layout.backend.runtime]),
-				// A frontend's lines do for the libraries beside it too.
-				...(layout.frontend ? ['frontend' as const] : browserLibrary(layout)),
-			]
-		default:
-			return notReachable(layout)
-	}
-}
-
-function browserLibrary(layout: Layout): 'browserLibrary'[] {
-	return [...librariesOf(layout).values()].some(({ runsIn }) => runsIn === 'browser') ? ['browserLibrary'] : []
-}
-
-/** What the repository's own files say, from the apps it has. */
-function repoFiles(layout: Layout): Readonly<Record<string, string>> {
-	const apps = repoApps(layout)
-	return {
-		'# {{drizzle}}\n': hasDatabase(layout) ? 'drizzle\n' : '',
-		...Object.fromEntries(
-			LINE_KEYS.map(key => [APP_LINES[key], apps.map(app => LINES_OF[app][key] ?? '').join('')]),
-		),
-	}
-}
-
-function hasDatabase(layout: Layout): boolean {
-	return layout.kind === 'waku' ? layout.database : appParts(layout).backend.includes('database')
-}
-
 function planProject(layout: Layout, name: string): FilePlan {
 	const replacements = {
 		'{{name}}': name,
@@ -209,10 +95,7 @@ function planProject(layout: Layout, name: string): FilePlan {
 		case 'frontend':
 			return planFiles(['repo', 'frontend'], replacements)
 		case 'waku':
-			return planWaku(backendTemplates({ runtime: 'cloudflare', database: layout.database }), layout.database, {
-				...replacements,
-				...databaseLines(layout.database),
-			})
+			return planWaku('repo', layout, { ...replacements, ...databaseLines(layout.database) })
 		case 'library':
 			return planFiles(['repo', ...libraryTemplates(layout.library)], {
 				...replacements,
@@ -245,6 +128,9 @@ function planProject(layout: Layout, name: string): FilePlan {
 				...[...layout.libraries].flatMap(([folder, library]) => [
 					...planLibrary(library, `@${name}/${path.posix.basename(folder)}`, folder),
 				]),
+				...[...layout.wakuApps].flatMap(([folder, app]) => [
+					...planWakuApp(app, `@${name}/${path.posix.basename(folder)}`, folder),
+				]),
 			])
 		}
 		default:
@@ -259,22 +145,30 @@ function planLibrary(library: Library, name: string, folder: string): FilePlan {
 		{
 			'{{workspace}}': name,
 			'{{runsIn}}': library.runsIn,
-			'{{modules}}': `${path.posix.relative(folder, '.')}/node_modules`,
+			'{{modules}}': modulesFrom(folder),
 		},
 		folder,
 	)
 }
 
-function libraryTemplates({ runsIn }: Library): string[] {
-	return ['library', ...(runsIn === 'browser' ? ['library-browser'] : [])]
+/** A Waku app as one package of a monorepo, with archkit's configs still named and not written out. */
+function planWakuApp(app: WakuApp, name: string, folder: string): FilePlan {
+	const replacements = {
+		'{{workspace}}': name,
+		'{{name}}': path.posix.basename(folder),
+		'{{modules}}': modulesFrom(folder),
+		...databaseLines(app.database),
+	}
+	return planWaku('workspace', app, replacements, folder)
 }
 
-/** Runtimes that connect to the database their own way: Cloudflare for each request, Vercel with a pool it closes. */
-const OWN_CONNECTION: ReadonlySet<Runtime> = new Set(['cloudflare', 'vercel'])
+/** Yarn puts the packages of every workspace at the top. */
+function modulesFrom(folder: string): string {
+	return `${path.posix.relative(folder, '.')}/node_modules`
+}
 
-function backendTemplates({ runtime, database }: Backend): string[] {
-	const connection = OWN_CONNECTION.has(runtime) ? [`backend-${runtime}-database`] : []
-	return ['backend', `backend-${runtime}`, ...(database ? ['backend-database', ...connection] : [])]
+function libraryTemplates({ runsIn }: Library): string[] {
+	return ['library', ...(runsIn === 'browser' ? ['library-browser'] : [])]
 }
 
 /** What differs between backends inside shared files: the runtime's name, and the lines of the database. */

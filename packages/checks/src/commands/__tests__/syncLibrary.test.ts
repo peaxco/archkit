@@ -123,7 +123,7 @@ it('says at the root of such a monorepo how to sync each library', () => {
 	const { root } = moving()
 	expect(run(root)).toEqual({
 		status: 'refused',
-		reason: 'Neither apps/api nor apps/web has an archkit.json, so this is not a monorepo as init makes it, and sync only knows those. Sync each library in its own folder: cd <folder> && yarn run -T archkit sync. Here: packages/pricing.',
+		reason: 'Neither apps/api nor apps/web has an archkit.json, so this is not a monorepo as init makes it, and sync only knows those. Sync each library and Waku app in its own folder: cd <folder> && yarn run -T archkit sync. Here: packages/pricing.',
 	})
 	rmSync(path.join(root, 'packages/pricing/archkit.json'))
 	expect(changed(root)[0]).toMatch(/sync only knows those\.$/)

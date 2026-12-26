@@ -38,7 +38,7 @@ Never run `yarn fallow fix`: it deletes code that looks unused, and deleting is 
 `npx -y -p @peax/archkit archkit init --backend` (or `--frontend`, or `--monorepo`). Use npx, not `yarn dlx`: Yarn refuses a
 release younger than a day, and older Yarn can't install TypeScript 7. A package called just `archkit` is somebody else's.
 After an upgrade of `@peax/archkit`, `yarn archkit sync` brings archkit's configs, plugins and tool versions up to it. In a
-library of a monorepo, `yarn run -T archkit sync` does it for that library alone.
+library or a Waku app of a monorepo, `yarn run -T archkit sync` does it for that one alone.
 
 ## Reviewing a change
 

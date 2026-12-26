@@ -6,13 +6,15 @@ import { z } from 'zod'
 import { hasConfig, loadConfig } from '../lib/config.ts'
 import { parseJson } from '../lib/parseJson.ts'
 import { loadProject } from '../lib/project.ts'
+import { run } from '../lib/run.ts'
 import { checkedWorkspaces, repoRoot } from '../lib/workspace.ts'
 import { notReachable } from '../utils/notReachable.ts'
 import type { Config } from '../lib/config.ts'
 
-import { expectedFiles, libraryFiles } from './projectFiles.ts'
+import { expectedFiles, libraryFiles, wakuFiles } from './projectFiles.ts'
+import { WAKU_IGNORES } from './repoFiles.ts'
 import { syncFile } from './syncFiles.ts'
-import type { Layout, Library } from './projectFiles.ts'
+import type { Layout, Library, WakuApp } from './layout.ts'
 import type { FileOptions, Outcome, Scope } from './syncFiles.ts'
 import type { FilePlan } from './templates.ts'
 
@@ -24,16 +26,16 @@ type SyncResult =
 
 /**
  * Brings archkit's files up to this version of archkit, as init would write them now. At the top that is the whole
- * repository. Inside a library of a monorepo it is that library alone, so that a team can move to archkit one package at a
- * time.
+ * repository. Inside a library or a Waku app of a monorepo it is that one alone, so that a team can move to archkit one
+ * package at a time.
  */
 export function sync(root: string, options: FileOptions): SyncResult {
 	const monorepo = repoRoot(root)
-	const plan = monorepo === root ? repositoryFiles(root) : libraryIn(monorepo, root)
+	const plan = monorepo === root ? repositoryFiles(root) : workspaceFiles(monorepo, root)
 	if (typeof plan === 'string') {
 		return refused(plan)
 	}
-	const scope = monorepo === root ? 'repository' : 'library'
+	const scope = monorepo === root ? 'repository' : 'workspace'
 	const files = [...plan]
 		.map(([file, expected]) => ({ file, outcome: syncFile(root, file, expected, { ...options, scope }) }))
 		.filter(({ outcome }) => outcome.kind !== 'same')
@@ -45,15 +47,32 @@ function repositoryFiles(root: string): FilePlan | string {
 	return typeof layout === 'string' ? layout : expectedFiles(layout, nameOf(root))
 }
 
-/** Its own files, by their names in its folder. An app shares files with the root, so it is synced from there. */
-function libraryIn(monorepo: string, root: string): FilePlan | string {
+/** Its own files, by their names in its folder. Another app shares files with the root, so it is synced from there. */
+function workspaceFiles(monorepo: string, root: string): FilePlan | string {
 	const config = hasConfig(root) ? loadConfig(root) : null
-	if (config?.kind !== 'library') {
-		return 'This is a workspace of a monorepo. Run sync at the root of the repository.'
-	}
 	const folder = path.relative(monorepo, root).replaceAll(path.sep, '/')
-	const files = libraryFiles(libraryOf(root, config), nameOf(root), folder)
-	return new Map([...files].map(([file, text]) => [path.posix.relative(folder, file), text]))
+	const named = (files: FilePlan) =>
+		[...files].map(([file, text]) => [path.posix.relative(folder, file), text] as const)
+	if (config?.kind === 'library') {
+		return new Map(named(libraryFiles(libraryOf(root, config), nameOf(root), folder)))
+	}
+	if (config?.kind === 'waku') {
+		return new Map([...named(wakuFiles(wakuOf(config), nameOf(root), folder)), ...ignoresFor(root)])
+	}
+	return 'This is a workspace of a monorepo. Run sync at the root of the repository.'
+}
+
+/**
+ * The root's .gitignore is the team's. Output that it lets through would be linted and committed, so the app ignores that
+ * itself.
+ */
+function ignoresFor(root: string): [string, string][] {
+	const isIgnored = (line: string) => {
+		const result = run(root, 'git', ['check-ignore', '--quiet', '--', line.replaceAll('*', '.production')])
+		return result.status === 'finished' && result.exitCode === 0
+	}
+	const missing = WAKU_IGNORES.filter(line => !isIgnored(line))
+	return missing.length === 0 ? [] : [['.gitignore', `${missing.join('\n')}\n`]]
 }
 
 /** What to print, and the exit code: with --check, 1 when something would change. */
@@ -67,7 +86,7 @@ export function describeSync(result: SyncResult, { check }: FileOptions): { text
 	if (changed.length === 0) {
 		lines.push("archkit's files are up to date.")
 	} else if (!check) {
-		const verify = result.scope === 'library' ? 'yarn run -T archkit verify' : 'yarn archkit verify'
+		const verify = result.scope === 'workspace' ? 'yarn run -T archkit verify' : 'yarn archkit verify'
 		lines.push(needsInstall ? `Next: yarn install, then ${verify}` : `Next: ${verify}`)
 	}
 	return { text: lines.join('\n'), exitCode: check && changed.length > 0 ? 1 : 0 }
@@ -103,7 +122,7 @@ function layoutOf(root: string): Layout | string {
 		case 'contracts':
 			return 'contracts belongs to a monorepo. Run sync at the root of the repository.'
 		case 'waku':
-			return { kind: 'waku', database: config.database }
+			return { kind: 'waku', ...wakuOf(config) }
 		case 'library':
 			return { kind: 'library', library: libraryOf(root, config) }
 		case 'monorepo':
@@ -118,8 +137,8 @@ function monorepoLayout(root: string): Layout | string {
 	const app = (folder: string) => (hasConfig(path.join(root, folder)) ? loadConfig(path.join(root, folder)) : null)
 	const api = app('apps/api')
 	const web = app('apps/web')
-	const libraries = librariesIn(root)
-	const unknown = `so this is not a monorepo as init makes it, and sync only knows those.${oneByOne([...libraries.keys()])}`
+	const { libraries, wakuApps } = packagesIn(root)
+	const unknown = `so this is not a monorepo as init makes it, and sync only knows those.${oneByOne([...libraries.keys(), ...wakuApps.keys()])}`
 	if (api !== null && api.kind !== 'backend') {
 		return `apps/api is not a backend, ${unknown}`
 	}
@@ -134,28 +153,38 @@ function monorepoLayout(root: string): Layout | string {
 		backend: api === null ? null : backendOf(api),
 		frontend: web !== null,
 		libraries,
+		wakuApps,
 	}
 }
 
 /** What does work in a monorepo that moves to archkit one package at a time. */
-function oneByOne(libraries: readonly string[]): string {
-	return libraries.length === 0
+function oneByOne(folders: readonly string[]): string {
+	return folders.length === 0
 		? ''
-		: ` Sync each library in its own folder: cd <folder> && yarn run -T archkit sync. Here: ${libraries.join(', ')}.`
+		: ` Sync each library and Waku app in its own folder: cd <folder> && yarn run -T archkit sync. Here: ${folders.join(', ')}.`
 }
 
-/** Wherever they are: init adds them to packages/, but a team may keep them elsewhere. */
-function librariesIn(root: string) {
-	return new Map(
-		checkedWorkspaces(loadProject(root)).flatMap(folder => {
-			const config = loadConfig(path.join(root, folder))
-			return config.kind === 'library' ? [[folder, libraryOf(path.join(root, folder), config)] as const] : []
-		}),
-	)
+/** Wherever they are: init adds libraries to packages/, but a team may keep them elsewhere. */
+function packagesIn(root: string) {
+	const libraries = new Map<string, Library>()
+	const wakuApps = new Map<string, WakuApp>()
+	for (const folder of checkedWorkspaces(loadProject(root))) {
+		const config = loadConfig(path.join(root, folder))
+		if (config.kind === 'library') {
+			libraries.set(folder, libraryOf(path.join(root, folder), config))
+		} else if (config.kind === 'waku') {
+			wakuApps.set(folder, wakuOf(config))
+		}
+	}
+	return { libraries, wakuApps }
 }
 
 function libraryOf(folder: string, { runsIn }: Extract<Config, { kind: 'library' }>): Library {
 	return { runsIn, domains: existsSync(path.join(folder, 'src/domains')) ? 'some' : 'none' }
+}
+
+function wakuOf({ database }: Extract<Config, { kind: 'waku' }>): WakuApp {
+	return { database }
 }
 
 function backendOf(config: Extract<Config, { kind: 'backend' }>) {
