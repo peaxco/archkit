@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util'
 
 import { INIT_OPTIONS, layoutOf } from '../commands/init.ts'
-import type { Layout } from '../commands/projectFiles.ts'
+import type { Layout } from '../commands/layout.ts'
 
 /** The layout for flags as typed after archkit init, such as "--backend --runtime vercel". */
 export function layoutFrom(command: string): Layout {

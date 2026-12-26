@@ -1,4 +1,8 @@
+import path from 'node:path'
+
+import { backendTemplates } from './layout.ts'
 import { planFiles } from './templates.ts'
+import type { WakuApp } from './layout.ts'
 import type { FilePlan, Replacements } from './templates.ts'
 
 /** What a Waku app takes from a backend as it is: files, and folders with a slash at the end. */
@@ -18,10 +22,18 @@ const FROM_BACKEND = [
 	'src/types/services.ts',
 ]
 
-export function planWaku(templates: readonly string[], database: boolean, replacements: Replacements): FilePlan {
-	const backend = planFiles(templates, replacements)
+/** A whole repository, or one workspace of a monorepo in this folder. */
+export function planWaku(
+	base: 'repo' | 'workspace',
+	{ database }: WakuApp,
+	replacements: Replacements,
+	folder = '',
+): FilePlan {
+	const backend = planFiles(backendTemplates({ runtime: 'cloudflare', database }), replacements)
 	return new Map([
-		...[...backend].filter(([file]) => FROM_BACKEND.some(start => file.startsWith(start))),
-		...planFiles(['repo', 'waku', ...(database ? ['waku-database'] : [])], replacements),
+		...[...backend]
+			.filter(([file]) => FROM_BACKEND.some(start => file.startsWith(start)))
+			.map(([file, text]) => [path.posix.join(folder, file), text] as const),
+		...planFiles([base, 'waku', ...(database ? ['waku-database'] : [])], replacements, folder),
 	])
 }

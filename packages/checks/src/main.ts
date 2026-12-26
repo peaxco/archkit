@@ -30,7 +30,7 @@ const HELP = `archkit <command>
        --monorepo --backend --frontend  A monorepo with contracts and one or both apps
        --runtime node|cloudflare|vercel --database  For a backend: where it runs, and Postgres
   sync [--check] [--overwrite]      Bring archkit's configs, plugins and versions up to this archkit.
-                                    Inside a library of a monorepo, only the files of that library.
+                                    Inside a library or a Waku app of a monorepo, only its files.
                                     --check only says what would change. --overwrite also replaces
                                     hooks and the workflow, which sync otherwise only compares
   skills [--check]                  Copy archkit's skills into .claude, for agents that load no plugins

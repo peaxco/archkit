@@ -3,7 +3,8 @@ import path from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
 
-import { AUTHOR, addLibrary, exampleProject, failures, generate, removeGenerated, run } from './support/generate.ts'
+import { addLibrary, exampleProject, failures, generate, removeGenerated, run } from './support/generate.ts'
+import { leaveOthers } from './support/monorepo.ts'
 
 afterEach(removeGenerated)
 
@@ -11,16 +12,7 @@ afterEach(removeGenerated)
 function movingMonorepo() {
 	const root = generate('--monorepo --backend')
 	const library = addLibrary(root, 'pricing')
-	const others = ['apps/api', 'packages/contracts']
-	for (const folder of others) {
-		rmSync(path.join(root, folder, 'archkit.json'))
-	}
-	const unchecked = others.map(folder => ({ path: folder, reason: 'It moves to archkit later' }))
-	writeFileSync(path.join(root, 'archkit.json'), `${JSON.stringify({ kind: 'monorepo', unchecked })}\n`)
-	writeFileSync(path.join(root, 'commitlint.config.mjs'), 'export default {}\n')
-	run(root, 'git', ['add', '-A'])
-	run(root, 'git', [...AUTHOR, 'commit', '--no-verify', '-qm', 'chore(pricing): move to archkit'])
-	run(root, 'git', ['branch', '-f', 'main', 'HEAD'])
+	leaveOthers(root, ['apps/api', 'packages/contracts'])
 	return { root, library }
 }
 
