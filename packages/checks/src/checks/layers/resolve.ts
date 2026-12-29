@@ -6,6 +6,9 @@ import { ResolverFactory } from 'oxc-resolver'
 /** The imported file on disk, or null for an installed package. */
 type Find = (file: string, specifier: string) => string | null
 
+/** What tells a bundler how to load the file, as in `./fonts.css?url`. The resolver keeps it on the path. */
+const QUERY = /\?.*$/
+
 /** A package of the same monorepo is a link, and counts as the folder behind it. */
 export function createFinder(root: string): Find {
 	const resolver = new ResolverFactory({
@@ -16,7 +19,7 @@ export function createFinder(root: string): Find {
 	})
 	return (file, specifier) => {
 		const { path: found } = resolver.resolveFileSync(path.join(root, file), specifier)
-		return found === undefined || found.includes('/node_modules/') ? null : found
+		return found === undefined || found.includes('/node_modules/') ? null : found.replace(QUERY, '')
 	}
 }
 

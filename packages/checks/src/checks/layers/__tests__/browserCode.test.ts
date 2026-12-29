@@ -44,6 +44,14 @@ it('follows the imports from there, and names the file that brings the server co
 	expect(check(files)).toEqual(['layers/server-code-in-browser src/utils/tax.ts:1'])
 })
 
+it('finds the file behind an import with a query', () => {
+	const files = {
+		'src/app/Fonts.tsx': `'use client'\nimport url from './fonts.css?url'\nimport { env } from '../env.ts?raw'\nexport const Fonts = [url, env]`,
+		'src/app/fonts.css': '',
+	}
+	expect(check(files)).toEqual(['layers/server-code-in-browser src/app/Fonts.tsx:3'])
+})
+
 it('takes the folders of the browser for browser code, also without the directive', () => {
 	const files = {
 		'src/domains/draft/components/Card.tsx': `import { env } from '@/env.ts'\nexport const Card = env`,

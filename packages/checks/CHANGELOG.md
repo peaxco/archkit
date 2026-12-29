@@ -3,6 +3,15 @@
 Every release of `@peax/archkit`, newest first. A pull request that raises `version` in `package.json` adds its section
 here: CI fails without one.
 
+## 0.6.3 - 2026-12-29
+
+No config changed, so there is nothing new for `sync` to write.
+
+### Fixed
+
+- `layers` stopped with "no such file" on an import with a query, such as `import fonts from './fonts.css?url'`. It now
+  checks the file behind it, as for any other import.
+
 ## 0.6.2 - 2026-12-29
 
 No config changed, so there is nothing new for `sync` to write.
