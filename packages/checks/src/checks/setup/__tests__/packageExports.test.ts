@@ -52,6 +52,45 @@ it("isn't content with a test that .fallowrc.json names", () => {
 	expect(problems(LIBRARY, files, 'setup/package-exports')).toEqual(['"exports" leads to no file in src/.'])
 })
 
+const withCommands = (manifest: object) => {
+	const files = {
+		'package.json': JSON.stringify({ name: 'demo', ...manifest }),
+		'scripts/build.ts': "import { a } from '../src/a.ts'\n\na()",
+		'src/a.ts': 'export const a = () => 1',
+	}
+	return problems(LIBRARY, files, 'setup/package-exports')
+}
+
+it.each([
+	['by name', { 'acme-build': './scripts/build.ts' }],
+	['without ./', { 'acme-build': 'scripts/build.ts' }],
+	['one file', './scripts/build.ts'],
+	['that a build writes', { 'acme-build': './dist/build.js' }],
+])('accepts a library with only commands: %s', (_name, bin) => {
+	expect(withCommands({ exports: {}, bin })).toEqual([])
+})
+
+it.each([
+	['no commands', { exports: {}, bin: {} }, '"exports" leads to no file in src/.'],
+	[
+		'a command that is gone',
+		{ exports: {}, bin: { 'acme-build': './scripts/build.ts', 'acme-test': './scripts/test.ts' } },
+		'"bin" names ./scripts/test.ts, and there is no such file.',
+	],
+	[
+		'commands without exports',
+		{ bin: { 'acme-build': './scripts/build.ts' } },
+		'It has no "exports", so others can import any file of this library.',
+	],
+	[
+		'commands beside exports that lead nowhere',
+		{ exports: './lib/gone.js', bin: { 'acme-build': './scripts/build.ts' } },
+		'"exports" leads to no file in src/.',
+	],
+])('refuses a library with %s', (_name, manifest, message) => {
+	expect(withCommands(manifest)).toEqual([message])
+})
+
 it('leaves the exports of contracts alone', () => {
 	expect(problems({ kind: 'contracts' }, { 'package.json': '{"name":"demo"}' }, 'setup/package-exports')).toEqual([])
 })

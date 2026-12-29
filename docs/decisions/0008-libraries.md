@@ -9,7 +9,8 @@ gets the same tools and limits as an app. What differs:
 
 - **Folders are free.** `src/domains` is optional. Where it exists, its domains follow the rules of domains, with `actions`,
   `models`, `api`, `state`, `schemas`, `utils`, `constants` and `types` as their folders.
-- **`exports` in `package.json` is what is public.** It is required. Everything else in the library is private.
+- **`exports` in `package.json` is what is public.** It is required. Everything else in the library is private. A
+  library of commands has `"exports": {}` and names them in `bin`.
 - **`runsIn`** is `anywhere`, `server` or `browser`. Code may only import a library that runs where it does. There is no
   default.
 - **It reads no environment variables.** Its user passes the values in.
