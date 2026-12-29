@@ -29,6 +29,8 @@ own that runs `anywhere`, instead of changing `runsIn`.
 - A public file gathers what others may use from anywhere in the library, by name: `export { addTax } from './tax/addTax.ts'`.
   Never `export *`.
 - Export only what somebody uses. Taking an export away later breaks them.
+- A package that only has commands gives others nothing to import: `"exports": {}`, and `bin` names the commands. Each is a
+  short file in `scripts/` that reads the arguments and the environment, and calls code in `src/` with them.
 - If the build gives a file another name than it has in `src/`, also name the source file in `entry` in `.fallowrc.json`.
 
 ## What it doesn't know

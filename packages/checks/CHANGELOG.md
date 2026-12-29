@@ -3,6 +3,15 @@
 Every release of `@peax/archkit`, newest first. A pull request that raises `version` in `package.json` adds its section
 here: CI fails without one.
 
+## 0.6.2 - 2026-12-29
+
+No config changed, so there is nothing new for `sync` to write.
+
+### Changed
+
+- `setup/package-exports` accepts a library that only has commands: `"exports": {}`, with the commands in `bin`. It reports a
+  TypeScript file in `bin` that isn't there. Until now a library had to export something from `src/`.
+
 ## 0.6.1 - 2026-12-26
 
 No config changed, so there is nothing new for `sync` to write, except in a monorepo with a Waku app.
