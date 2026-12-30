@@ -3,6 +3,30 @@
 Every release of `@peax/archkit`, newest first. A pull request that raises `version` in `package.json` adds its section
 here: CI fails without one.
 
+## 0.7.0 - 2026-12-30
+
+`verify` can now fail on backend code that passed before: each finding below is new. No config changed, so there is nothing new for
+`sync` to write.
+
+### Added
+
+- For backends and Waku apps with a database, two mistakes inside `db.transaction(…)`:
+    - `layers/outside-its-transaction`: something still uses the connection from before the transaction, such as `services.db`, or
+      `services` passed on whole. Its work stays when the rest is undone.
+    - `layers/request-in-transaction`: a `fetch`, or a function from a file with one. It can't be undone, and the transaction waits
+      for it.
+- `structure/error-code-with-two-statuses`: one error code has two HTTP statuses in the lists of a backend or a Waku app.
+- `setup/queue-without-dead-letters`, on Cloudflare: a queue in `wrangler.json` or `wrangler.jsonc` without a second one for messages
+  that keep failing. Cloudflare deletes those.
+- `layers/request-outside-lib`: a backend calls another service outside `src/lib` and `src/testing`. Decision 0011 has the reasons.
+- The skill `archkit-hono-architecture` has a page on Cloudflare: queues, the same code as two Workers, and Hyperdrive.
+
+### Upgrading
+
+- A `fetch` in an action or a route is the finding you are most likely to see. Move it into a client in `src/lib/<service>`, make that
+  in `src/app/createServices.ts`, and call it from the action.
+- None of these sees everything. `rules/tooling.md` and the skill's pages say what each one misses.
+
 ## 0.6.3 - 2026-12-29
 
 No config changed, so there is nothing new for `sync` to write.

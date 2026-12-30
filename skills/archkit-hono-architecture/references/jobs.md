@@ -20,9 +20,8 @@ until `idle`, sleep a few seconds, again. It stops on `SIGTERM` after the job it
 
 A Cron Trigger in `wrangler.jsonc` (such as every minute) and a `scheduled` handler next to `fetch` in `server.ts`, which
 runs jobs until `idle` or until its time budget is used. For work that must start at once, Cloudflare Queues send it
-without waiting for the next minute; the job table stays the record of what must happen. Each queue needs a second one in
-`dead_letter_queue`, with a consumer that logs an error: without it, a message that keeps failing is deleted.
-`archkit verify` reports a queue that has none.
+without waiting for the next minute; the job table stays the record of what must happen. Each queue needs a second one for
+messages that keep failing, and with two Workers only one gets the timer: see `cloudflare.md`.
 
 ## Vercel
 
