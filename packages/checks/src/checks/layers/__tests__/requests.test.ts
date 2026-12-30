@@ -21,7 +21,26 @@ it.each([
 		'layers/request-outside-http src/domains/user/api/load.ts:1',
 	])
 	expect(check(FRONTEND, 'src/lib/http/load.ts', code)).toEqual(['passed'])
-	expect(check(BACKEND, 'src/domains/user/actions/load.ts', code)).toEqual(['passed'])
+})
+
+it.each([`fetch('/a')`, `globalThis.fetch('/a')`, `new WebSocket('/a')`, `new EventSource('/a')`])(
+	'keeps %s in src/lib of a backend',
+	call => {
+		const code = `export const load = () => ${call}`
+		const reported = (file: string) => [`layers/request-outside-lib ${file}:1`]
+		for (const file of ['src/domains/user/actions/load.ts', 'src/app/load.ts']) {
+			expect(check(BACKEND, file, code)).toEqual(reported(file))
+		}
+		expect(check(BACKEND, 'src/lib/pay/load.ts', code)).toEqual(['passed'])
+		expect(check(BACKEND, 'src/testing/load.ts', code)).toEqual(['passed'])
+	},
+)
+
+it("accepts an app's own fetch, which answers requests", () => {
+	const code = `declare const app: { fetch(request: Request): Promise<Response> }
+		export default { fetch: (request: Request) => app.fetch(request) }
+		start({ fetch: async () => response })`
+	expect(check(BACKEND, 'src/server.ts', code)).toEqual(['passed'])
 })
 
 it.each([

@@ -56,6 +56,9 @@ easy, because the folders are the same.
 `src/lib` (wrappers around libraries), `src/utils` (small pure functions), `src/types`, `src/db`, `src/testing`. They
 never import from a domain. Move code there when a second domain needs it and it knows nothing about any domain.
 
+In a backend, `src/lib` is also the only place that calls another service, even when one domain needs it: a client per service, with
+a time limit and a schema for each answer.
+
 ## Files: one topic each, and as few as that takes
 
 Split code by what it is about in the business, not by counting exports. Somebody who changes a rule should find all of it in
