@@ -97,19 +97,20 @@ gateway, a third has no callers to tell apart. Whatever the tool, when there are
 
 ## Read when you need it
 
-| Question                                                                                   | File                                                                            |
-| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| Unions, booleans, `notReachable`, where a type goes                                        | `${CLAUDE_PLUGIN_ROOT}/rules/types.md`                                          |
-| Using another domain, new domain or not, names                                             | `${CLAUDE_PLUGIN_ROOT}/rules/boundaries.md`                                     |
-| Working in a library, or sharing code between apps                                         | `${CLAUDE_PLUGIN_ROOT}/rules/libraries.md`                                      |
-| Error codes and HTTP statuses                                                              | `${CLAUDE_PLUGIN_ROOT}/rules/errors.md`                                         |
-| Outside data, shared contracts, environment                                                | `${CLAUDE_PLUGIN_ROOT}/rules/validation.md`                                     |
-| What to test, which kind, where                                                            | `${CLAUDE_PLUGIN_ROOT}/rules/tests.md`                                          |
-| Commands, asking fallow, reviewing a change, skipped checks, suppressions, generated files | `${CLAUDE_PLUGIN_ROOT}/rules/tooling.md`                                        |
-| Tables, migrations, transactions, jobs, side effects                                       | `${CLAUDE_PLUGIN_ROOT}/skills/archkit-hono-architecture/references/database.md` |
-| Signing in, requests, logging, following a request, runtimes, no database                  | `${CLAUDE_PLUGIN_ROOT}/skills/archkit-hono-architecture/references/app.md`      |
-| An endpoint that returns a list: paging, limits, order                                     | `${CLAUDE_PLUGIN_ROOT}/skills/archkit-hono-architecture/references/lists.md`    |
-| Running the jobs of the outbox on Node, Workers or Vercel                                  | `${CLAUDE_PLUGIN_ROOT}/skills/archkit-hono-architecture/references/jobs.md`     |
+| Question                                                                                   | File                                                                              |
+| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| Unions, booleans, `notReachable`, where a type goes                                        | `${CLAUDE_PLUGIN_ROOT}/rules/types.md`                                            |
+| Using another domain, new domain or not, names                                             | `${CLAUDE_PLUGIN_ROOT}/rules/boundaries.md`                                       |
+| Working in a library, or sharing code between apps                                         | `${CLAUDE_PLUGIN_ROOT}/rules/libraries.md`                                        |
+| Error codes and HTTP statuses                                                              | `${CLAUDE_PLUGIN_ROOT}/rules/errors.md`                                           |
+| Outside data, shared contracts, environment                                                | `${CLAUDE_PLUGIN_ROOT}/rules/validation.md`                                       |
+| What to test, which kind, where                                                            | `${CLAUDE_PLUGIN_ROOT}/rules/tests.md`                                            |
+| Commands, asking fallow, reviewing a change, skipped checks, suppressions, generated files | `${CLAUDE_PLUGIN_ROOT}/rules/tooling.md`                                          |
+| Tables, migrations, transactions, jobs, side effects                                       | `${CLAUDE_PLUGIN_ROOT}/skills/archkit-hono-architecture/references/database.md`   |
+| Signing in, requests, logging, following a request, runtimes, no database                  | `${CLAUDE_PLUGIN_ROOT}/skills/archkit-hono-architecture/references/app.md`        |
+| An endpoint that returns a list: paging, limits, order                                     | `${CLAUDE_PLUGIN_ROOT}/skills/archkit-hono-architecture/references/lists.md`      |
+| Running the jobs of the outbox on Node, Workers or Vercel                                  | `${CLAUDE_PLUGIN_ROOT}/skills/archkit-hono-architecture/references/jobs.md`       |
+| On Cloudflare: queues, the same code as two Workers, Hyperdrive                            | `${CLAUDE_PLUGIN_ROOT}/skills/archkit-hono-architecture/references/cloudflare.md` |
 
 A complete example that passes every check is in `${CLAUDE_PLUGIN_ROOT}/examples/backend/src/domains/`. `user` has three
 endpoints and states, `session` is used by `user`, and `job` is the outbox. Copy its style.

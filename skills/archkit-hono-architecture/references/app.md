@@ -83,7 +83,8 @@ and `vercel link`, serve it with `yarn build && yarn vercel dev`. Vercel's Edge 
 
 On Workers: nothing is shared between requests, so connect per request; `createServices` also returns `close`, which
 `server.ts` calls in `waitUntil` after the answer. Other work after the answer goes in `ctx.waitUntil` too, and is lost if
-it fails, so what matters is a job. There are no Node APIs unless `nodejs_compat` has them.
+it fails, so what matters is a job. There are no Node APIs unless `nodejs_compat` has them. Queues, two Workers and
+Hyperdrive are in `cloudflare.md`.
 
 ## Another service
 
