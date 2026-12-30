@@ -82,6 +82,8 @@ Sometimes a rule is wrong for one line. Then suppress that line, with the reason
   `{ ...services, db: tx }`. What must stay after a rollback, such as a count of failed tries, goes after the transaction.
 - `layers/request-in-transaction`: another service is called inside a transaction. Call it after, or save a job inside.
 - `setup/code-owners`: a line in `CODEOWNERS` that matches no file, so nobody is asked for a review. Write the new path.
+- `setup/queue-without-dead-letters`: Cloudflare deletes a message of this queue for good after its last try. Name a second queue in
+  `dead_letter_queue`, with a consumer that logs an error. The second queue needs no third.
 - `packageRules/<package>/<rule>`: a package that `rulesFrom` in `archkit.json` names has a replacement for this import. Use what
   the fix names. If it can't do what you need, tell the person: the package is the place to add it. Don't take the package off
   the list.
