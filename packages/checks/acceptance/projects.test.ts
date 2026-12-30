@@ -96,6 +96,19 @@ it("brings a project that drifted from archkit's configs back with sync", () => 
 	expect(failures(root, 'fast')).toEqual([])
 })
 
+it('asks for a second queue on Cloudflare', () => {
+	const root = generate('--backend --runtime cloudflare')
+	const wrangler = path.join(root, 'wrangler.jsonc')
+	const plain = readFileSync(wrangler, 'utf8')
+	const last = '"observability": { "enabled": true }'
+	const write = (consumer: string) =>
+		writeFileSync(wrangler, plain.replace(last, `${last},\n\t"queues": { "consumers": [${consumer}] }`))
+	write('{ "queue": "work" }')
+	expect(failures(root, 'fast')).toEqual(['setup/queue-without-dead-letters wrangler.jsonc'])
+	write('{ "queue": "work", "dead_letter_queue": "work-failed" }, { "queue": "work-failed" }')
+	expect(failures(root, 'fast')).toEqual([])
+})
+
 it('wants a test for each permission check, and notices it', () => {
 	const root = exampleProject('backend')
 	// Only the new action is measured, not the whole example again.
