@@ -125,6 +125,12 @@ export const BROKEN_BACKEND: readonly BrokenCase[] = [
 		'structure/repeated-error-codes',
 	),
 	unused(
+		'an error code with another status in another domain',
+		'src/domains/session/constants.ts',
+		"import { defineErrors } from '@/lib/errors/index.ts'\n\nexport const sessionError = defineErrors({ USER_NOT_FOUND: 409 })",
+		'structure/error-code-with-two-statuses',
+	),
+	unused(
 		'a schema that depends on an action',
 		`${USER}/schemas/nameSchema.ts`,
 		"import { getUser } from '../actions/getUser.ts'\n\nexport const nameSchema = { getUser }",
