@@ -194,7 +194,7 @@ function passedTo(node: Node): Node | null {
 	return WRAPPING.has(whole.kind) ? whole : null
 }
 
-function functionAround(node: Node): Node | null {
+export function functionAround(node: Node): Node | null {
 	for (let { parent } = node; parent !== undefined; { parent } = parent) {
 		if (isFunctionLikeDeclaration(parent)) {
 			return isFunctionValue(parent) ? parent : null

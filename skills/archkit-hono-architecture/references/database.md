@@ -43,9 +43,10 @@ Give the role that runs migrations a `lock_timeout`, so that a waiting migration
 Only actions open them. Throwing rolls everything back.
 
 - Read, decide and write in the same transaction, and lock what you read if you are about to change it.
-- Pass `tx` on to everything inside. A call that still uses `db` runs outside the transaction. Biome finds it by that name
-  only: nothing notices `services.db`, or `services` passed on instead of `{ ...services, db: tx }`.
-- Keep them short: no HTTP calls, no waiting.
+- Pass `tx` on to everything inside, and `{ ...services, db: tx }` where services are expected. A call that still uses
+  `services.db` runs outside the transaction. `archkit verify` finds it, but only in a function written inside
+  `db.transaction(…)`, not in one that is defined elsewhere and named there.
+- Keep them short: no HTTP calls, no waiting. `archkit verify` finds `fetch`, and a function that is defined in a file with one.
 
 ## Emails and other calls to the outside
 

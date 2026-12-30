@@ -29,7 +29,7 @@ export type TypedFile = {
 	readonly lineOf: (node: Node) => number
 }
 
-type Types = {
+export type Types = {
 	readonly checker: Checker
 	/** The file with its types, or null when tsconfig.json leaves it out. "setup" reports such a file. */
 	readonly read: (file: string) => TypedFile | null
