@@ -22,6 +22,7 @@ import { checkEnvironmentExample } from './environment.ts'
 import { checkFallowConfig, checkLibraryDomains } from './fallowConfig.ts'
 import { checkLiveTests } from './liveTests.ts'
 import { checkPackageExports } from './packageExports.ts'
+import { checkQueues } from './queues.ts'
 import { checkTypescript } from './typescript.ts'
 
 const MINIMUM_NODE = 24
@@ -46,7 +47,7 @@ export function setup(project: Project): CheckResult {
 		findings.push(...checkTypescript(project), ...checkFallow(project), ...checkLiveTests(project))
 	}
 	if (hasServer(config.kind) || config.kind === 'frontend') {
-		findings.push(...checkEnvironmentExample(root, config.kind))
+		findings.push(...checkEnvironmentExample(root, config.kind), ...checkQueues(project))
 	}
 	if (config.kind === 'frontend' || config.kind === 'waku' || config.kind === 'library') {
 		findings.push(...checkPlaywright(root))
