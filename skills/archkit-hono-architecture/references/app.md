@@ -95,15 +95,6 @@ of its own, such as `src/lib/mailer`:
 - Give each call a time limit, such as `signal: AbortSignal.timeout(5000)`. Without one, a slow service keeps your caller waiting too.
 - Parse every answer with a schema, as with any outside data.
 
-## Another service
-
-Only `src/lib` calls other services: `archkit verify` reports a `fetch` anywhere else, except in `src/testing`. Each service has a client
-of its own, such as `src/lib/mailer`:
-
-- `createServices` makes it, `Services` names it, and an action calls it. A test then passes another one.
-- Give each call a time limit, such as `signal: AbortSignal.timeout(5000)`. Without one, a slow service keeps your caller waiting too.
-- Parse every answer with a schema, as with any outside data.
-
 ## Without a database
 
 `"database": false` in `archkit.json`: the service keeps no state. Domains have no `models/`; an action gets its data from
