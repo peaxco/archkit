@@ -85,8 +85,16 @@ On Workers: nothing is shared between requests, so connect per request; `createS
 `server.ts` calls in `waitUntil` after the answer. Other work after the answer goes in `ctx.waitUntil` too, and is lost if
 it fails, so what matters is a job. There are no Node APIs unless `nodejs_compat` has them.
 
+## Another service
+
+Only `src/lib` calls other services: `archkit verify` reports a `fetch` anywhere else, except in `src/testing`. Each service has a client
+of its own, such as `src/lib/mailer`:
+
+- `createServices` makes it, `Services` names it, and an action calls it. A test then passes another one.
+- Give each call a time limit, such as `signal: AbortSignal.timeout(5000)`. Without one, a slow service keeps your caller waiting too.
+- Parse every answer with a schema, as with any outside data.
+
 ## Without a database
 
-`"database": false` in `archkit.json`: the service keeps no state. Domains have no `models/`; an action gets its data from an
-upstream API, through a client that `createServices` makes and `Services` names. Parse every answer with a schema, as with any
-outside data. `archkit init --database` starts a backend with Postgres.
+`"database": false` in `archkit.json`: the service keeps no state. Domains have no `models/`; an action gets its data from
+another service, as above. `archkit init --database` starts a backend with Postgres.

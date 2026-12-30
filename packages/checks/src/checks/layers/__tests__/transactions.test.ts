@@ -33,10 +33,14 @@ export async function run(services: All) { const { db: main, db } = services; co
 ${code}
 }) }`
 
+/** Outside src/lib, a fetch is a mistake of its own. */
+const withoutOthers = (lines: readonly string[]) => {
+	const left = lines.filter(line => !/^layers\/(?:only-tests|request-outside-lib)/.test(line))
+	return left.length === 0 ? ['passed'] : left
+}
+
 const check = (code: string, opened?: string, config: object = BACKEND) =>
-	summary(layers(createTypedProject(config, { ...MAILER, [ACTION]: action(code, opened) }))).filter(
-		line => !line.startsWith('layers/only-tests'),
-	)
+	withoutOthers(summary(layers(createTypedProject(config, { ...MAILER, [ACTION]: action(code, opened) }))))
 
 it.each([
 	`await find(services.db)`,
@@ -166,7 +170,7 @@ it('accepts a call to another service before and after the transaction, and a fu
 			await fetch('/after')
 		}
 	`
-	expect(summary(layers(createTypedProject(BACKEND, { [ACTION]: code })))).toEqual(['passed'])
+	expect(withoutOthers(summary(layers(createTypedProject(BACKEND, { [ACTION]: code }))))).toEqual(['passed'])
 })
 
 it("counts a domain's upstream/ as another service in a Waku app", () => {

@@ -83,6 +83,8 @@ Sometimes a rule is wrong for one line. Then suppress that line, with the reason
 - `layers/request-in-transaction`: another service is called inside a transaction. Call it after, or save a job inside.
 - `structure/error-code-with-two-statuses`: one error code has two HTTP statuses. Give both the same, or give one a name that says
   what is different.
+- `layers/request-outside-lib`: a backend calls another service outside `src/lib`. Write a client there, make it in
+  `src/app/createServices.ts`, and call it from the action.
 - `setup/code-owners`: a line in `CODEOWNERS` that matches no file, so nobody is asked for a review. Write the new path.
 - `packageRules/<package>/<rule>`: a package that `rulesFrom` in `archkit.json` names has a replacement for this import. Use what
   the fix names. If it can't do what you need, tell the person: the package is the place to add it. Don't take the package off

@@ -3,6 +3,7 @@ import { isBinaryExpression, isPropertyAccessExpression } from 'typescript/ast/i
 import { SymbolFlags } from 'typescript/sync'
 
 import { memberType } from '../../lib/types.ts'
+import { notReachable } from '../../utils/notReachable.ts'
 import type { ProjectKind } from '../../lib/config.ts'
 import type { Finding } from '../../lib/findings.ts'
 import type { Checker, Node, Type, TypedFile } from '../../lib/types.ts'
@@ -87,6 +88,17 @@ const WAKU_REQUESTS: GlobalRule = {
 	},
 }
 
+/** Each service has a client of its own there, which knows its address, its time limit and what it answers. */
+const BACKEND_REQUESTS: GlobalRule = {
+	...REQUESTS,
+	homes: ['src/lib/', 'src/testing/'],
+	text: {
+		rule: 'layers/request-outside-lib',
+		message: 'Only src/lib talks to other services.',
+		fix: 'Write a client in src/lib/<service> with a time limit and a schema for the answer, make it in src/app/createServices.ts, and call it from the action.',
+	},
+}
+
 /** One place sees that nothing is kept for ever, and that no answer made for one person is kept for all. */
 const CACHES: GlobalRule = {
 	homes: ['src/lib/upstream/'],
@@ -100,10 +112,20 @@ const CACHES: GlobalRule = {
 
 function rulesFor(kind: ProjectKind): readonly GlobalRule[] {
 	const environment = environmentRule(kind)
-	if (kind === 'waku') {
-		return [environment, WAKU_REQUESTS, CACHES]
+	switch (kind) {
+		case 'backend':
+			return [environment, BACKEND_REQUESTS]
+		case 'frontend':
+			return [environment, REQUESTS]
+		case 'waku':
+			return [environment, WAKU_REQUESTS, CACHES]
+		case 'contracts':
+		case 'library':
+		case 'monorepo':
+			return [environment]
+		default:
+			return notReachable(kind)
 	}
-	return kind === 'frontend' ? [environment, REQUESTS] : [environment]
 }
 
 /**

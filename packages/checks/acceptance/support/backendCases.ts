@@ -119,6 +119,12 @@ export const BROKEN_BACKEND: readonly BrokenCase[] = [
 		'layers/hono-outside-routes',
 	),
 	unused(
+		'a request from an action',
+		`${USER}/actions/pingMailer.ts`,
+		"export const pingMailer = () => fetch('https://mail.example.com')",
+		'layers/request-outside-lib',
+	),
+	unused(
 		'error codes written a second time',
 		'src/lib/errorCodes/index.ts',
 		"export const ERROR_CODES = ['USER_NOT_FOUND', 'USER_ALREADY_DISABLED']",
