@@ -78,6 +78,9 @@ Sometimes a rule is wrong for one line. Then suppress that line, with the reason
 - `layers/only-tests-read-it`: a field of a domain's constants that tests read and no code does. Delete it, or use it.
 - `layers/only-tests-pass-it`: an optional field of a function's argument that tests pass and the app never does. Delete it and
   replace the thing itself in the test, as the rules on tests say.
+- `layers/outside-its-transaction`: inside a transaction, something still uses the connection from before it. Pass `tx`, or
+  `{ ...services, db: tx }`. What must stay after a rollback, such as a count of failed tries, goes after the transaction.
+- `layers/request-in-transaction`: another service is called inside a transaction. Call it after, or save a job inside.
 - `setup/code-owners`: a line in `CODEOWNERS` that matches no file, so nobody is asked for a review. Write the new path.
 - `packageRules/<package>/<rule>`: a package that `rulesFrom` in `archkit.json` names has a replacement for this import. Use what
   the fix names. If it can't do what you need, tell the person: the package is the place to add it. Don't take the package off

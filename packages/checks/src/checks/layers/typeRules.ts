@@ -7,6 +7,7 @@ import type { TypedFile } from '../../lib/types.ts'
 import { checkDatabase } from './databaseRules.ts'
 import { watchGlobals } from './globalRules.ts'
 import { checkServerFunctionArguments } from './serverFunctionArguments.ts'
+import { watchTransactions } from './transactionRules.ts'
 import { watchValues } from './uncheckedValues.ts'
 import { watchPackages } from './untypedPackages.ts'
 import type { IsSchema } from './uncheckedUses.ts'
@@ -23,6 +24,7 @@ export function checkTypes(root: string, files: readonly string[], { kind }: Con
 		const checkGlobals = watchGlobals(types.checker, kind)
 		const checkValues = watchValues(types.checker, kind)
 		const checkPackages = watchPackages(types.checker)
+		const checkTransactions = watchTransactions(types, files)
 		return files.flatMap(file => {
 			const typed = types.read(file)
 			if (typed === null) {
@@ -32,7 +34,7 @@ export function checkTypes(root: string, files: readonly string[], { kind }: Con
 				...checkGlobals(typed),
 				...checkValues(typed),
 				...checkPackages(typed),
-				...(hasServer(kind) ? checkDatabase(typed) : []),
+				...(hasServer(kind) ? [...checkDatabase(typed), ...checkTransactions(typed)] : []),
 				...(kind === 'waku' ? checkServerFunctionArguments(root, file, schemasIn(typed)) : []),
 			])
 		})

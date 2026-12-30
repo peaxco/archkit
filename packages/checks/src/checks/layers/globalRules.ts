@@ -111,18 +111,25 @@ function rulesFor(kind: ProjectKind): readonly GlobalRule[] {
  * compiler is asked for these few types once, because asking it about each type in the code takes seconds.
  */
 export function watchGlobals(checker: Checker, kind: ProjectKind): (typed: TypedFile) => Finding[] {
-	const rules = rulesFor(kind).map(rule => ({
-		...rule,
-		ids: new Set(rule.find(checker).flatMap(type => type?.id ?? [])),
-	}))
-	return ({ file, nodes, typeOf, lineOf }) =>
+	const rules = rulesFor(kind).map(rule => ({ ...rule, usesIn: findUses(checker, rule) }))
+	return typed =>
 		rules
-			.filter(({ homes }) => !homes.some(home => file.startsWith(home)))
-			.flatMap(({ ids, text }) =>
-				nodes
-					.filter(node => ids.has(typeOf(node)?.id ?? -1) && !isQuestion(node))
-					.map(node => ({ ...text, file, line: lineOf(node) })),
+			.filter(({ homes }) => !homes.some(home => typed.file.startsWith(home)))
+			.flatMap(({ usesIn, text }) =>
+				usesIn(typed).map(node => ({ ...text, file: typed.file, line: typed.lineOf(node) })),
 			)
+}
+
+type Uses = (typed: TypedFile) => readonly Node[]
+
+/** Where a file itself talks to another service, or to a server. */
+export function findRequests(checker: Checker): Uses {
+	return findUses(checker, REQUESTS)
+}
+
+function findUses(checker: Checker, { find }: GlobalRule): Uses {
+	const ids = new Set(find(checker).flatMap(type => type?.id ?? []))
+	return ({ nodes, typeOf }) => nodes.filter(node => ids.has(typeOf(node)?.id ?? -1) && !isQuestion(node))
 }
 
 /** socket.readyState === WebSocket.OPEN, and socket instanceof WebSocket. Neither of them opens a connection. */

@@ -127,7 +127,8 @@ Go through these before you finish:
 - Is each topic in one file, and did you split only where the business does? Is something now written twice?
 - If the project has permissions: does each action that needs one check it first, and is it the right one? The script only
   finds a check in changed code that no test sees refuse, not one that is missing.
-- Is an email or an outside call made inside a transaction? It can't be rolled back: see `database.md`.
+- Is an email or an outside call made inside a transaction? It can't be rolled back: see `database.md`. The script finds `fetch`
+  and your own clients around it, but not a package that sends something, a Cloudflare binding or queue, or a call two steps away.
 - Did a schema read all data from outside? The script finds the usual ways around it, not every one.
 - Does each error code say what happened, in the caller's words?
 - Would each test fail if the behaviour broke?

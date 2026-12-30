@@ -13,7 +13,7 @@ import type { Finding } from '../../lib/findings.ts'
 import type { Node, Type, TypedFile } from '../../lib/types.ts'
 
 /** Where Drizzle declares what a connection and a transaction can do, and the findMany of db.query. */
-const CONNECTION = /\/drizzle-orm\/.*\/(?:db|session|query-builders\/query)\.d\.c?ts$/
+export const CONNECTION = /\/drizzle-orm\/.*\/(?:db|session|query-builders\/query)\.d\.c?ts$/
 /** What Drizzle itself talks to. src/db could hand it out, and then it runs any SQL. */
 const DRIVER = /\/node_modules\/(?:postgres|pg|@types\/pg|@neondatabase\/serverless|@electric-sql\/pglite)\//
 /** The other methods of a driver open, close or describe a connection. */
