@@ -18,6 +18,9 @@ code is the contract.
     export const userError = defineErrors({ USER_NOT_FOUND: 404, UNABLE_TO_UPDATE_DISABLED_USER: 409 })
     ```
 
+    A code has the same status in every list, also in `commonError`: `archkit verify` reports a second one. If it means something
+    else in your domain, give it another name.
+
 2. Actions throw them: `throw userError('USER_NOT_FOUND')`. A code that isn't in the list doesn't compile.
 3. `src/app/handleError.ts` is the only place that turns an error into a response. Routes have no `try`/`catch`.
 4. Everything that isn't an `AppError` becomes `INTERNAL_ERROR`, 500. The details go to the log, never to the client.

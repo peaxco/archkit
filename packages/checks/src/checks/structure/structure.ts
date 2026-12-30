@@ -9,6 +9,7 @@ import { checkCopiedSchemas } from './copiedSchemas.ts'
 import { checkDomains } from './domainRules.ts'
 import { checkEmptyTests } from './emptyTests.ts'
 import { checkErrorCodes } from './errorCodes.ts'
+import { checkErrorStatuses } from './errorStatuses.ts'
 import { checkExports, checkLibraryExports } from './exportRules.ts'
 import { checkFolderIndexes } from './folderIndexes.ts'
 import { foldersFor } from './folders.ts'
@@ -54,7 +55,9 @@ export function structure(project: Project): CheckResult {
 		...checkLetterCase(project.files),
 		...checkHiddenCode(project),
 		...(isLibrary ? checkLibraryExports(project.root, production) : checkExports(project.root, production)),
-		...(hasServer(kind) ? checkErrorCodes(project.root, production) : []),
+		...(hasServer(kind)
+			? [...checkErrorCodes(project.root, production), ...checkErrorStatuses(project.root, app)]
+			: []),
 	])
 }
 

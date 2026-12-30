@@ -1,4 +1,4 @@
-import { walk } from './ast.ts'
+import { parseFile, walk } from './ast.ts'
 import type { Node, ParsedFile } from './ast.ts'
 
 type DefinedError = { readonly code: string; readonly status: number | null }
@@ -17,6 +17,11 @@ export function definedErrors({ program }: ParsedFile): DefinedError[][] {
 		}
 	})
 	return found
+}
+
+/** How many lists of errors a file has. */
+export function countErrorLists(root: string, file: string): number {
+	return definedErrors(parseFile(root, file)).length
 }
 
 function errorOf(property: Node): DefinedError[] {

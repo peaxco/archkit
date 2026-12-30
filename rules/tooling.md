@@ -81,6 +81,8 @@ Sometimes a rule is wrong for one line. Then suppress that line, with the reason
 - `layers/outside-its-transaction`: inside a transaction, something still uses the connection from before it. Pass `tx`, or
   `{ ...services, db: tx }`. What must stay after a rollback, such as a count of failed tries, goes after the transaction.
 - `layers/request-in-transaction`: another service is called inside a transaction. Call it after, or save a job inside.
+- `structure/error-code-with-two-statuses`: one error code has two HTTP statuses. Give both the same, or give one a name that says
+  what is different.
 - `setup/code-owners`: a line in `CODEOWNERS` that matches no file, so nobody is asked for a review. Write the new path.
 - `setup/queue-without-dead-letters`: Cloudflare deletes a message of this queue for good after its last try. Name a second queue in
   `dead_letter_queue`, with a consumer that logs an error. The second queue needs no third.
