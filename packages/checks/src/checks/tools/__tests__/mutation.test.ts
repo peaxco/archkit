@@ -1,11 +1,14 @@
 import { chmodSync } from 'node:fs'
 import path from 'node:path'
 
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 
 import { BACKEND, createProject, FRONTEND, summary } from '../../../testing/createProject.ts'
 import { createRepository } from '../../../testing/createRepository.ts'
 import { mutation } from '../mutation.ts'
+
+const cores = vi.hoisted(() => vi.fn(() => 2))
+vi.mock('node:os', async original => ({ ...(await original<typeof import('node:os')>()), availableParallelism: cores }))
 
 const ACTION = 'src/domains/user/actions/changeEmail.ts'
 const TEST = 'src/domains/user/actions/__tests__/changeEmail.test.ts'
@@ -196,17 +199,25 @@ it('fails when fallow fails for another reason, and passes on what it said', () 
 	})
 })
 
+/** What fallow was called with. */
+function messageFor(config: object): string {
+	const result = mutation(repository(config, 'cat called.txt >&2; exit 2'))
+	return result.status === 'failed' ? result.findings.map(({ message }) => message).join('') : ''
+}
+
 it('breaks code around a database only in a backend, and keeps its tests off the network', () => {
-	const called = 'cat called.txt >&2; exit 2'
-	const messageFor = (config: object) => {
-		const result = mutation(repository(config, called))
-		return result.status === 'failed' ? result.findings.map(({ message }) => message).join('') : ''
-	}
 	expect(messageFor(BACKEND)).toMatch(/--allow-side-effects.*--import=file:.*configs\/offline\.mjs/)
 	expect(messageFor(FRONTEND)).not.toMatch(/side-effects|offline/)
 	expect([BACKEND, FRONTEND].map(messageFor)).toEqual(
 		Array.from({ length: 2 }, () => expect.stringMatching(/--import=file:.*configs\/propertySeed\.mjs/)),
 	)
+})
+
+it('runs at most four at a time, and leaves a small machine its lower number', () => {
+	cores.mockReturnValueOnce(24)
+	expect(messageFor(BACKEND)).toContain('--concurrency 4 ')
+	cores.mockReturnValueOnce(4)
+	expect(messageFor(BACKEND)).toMatch(/^mutation (?!.*--concurrency)/)
 })
 
 it('skips what it has nothing to say about', () => {

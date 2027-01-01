@@ -1,5 +1,5 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { availableParallelism, tmpdir } from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -50,6 +50,11 @@ type MutationRun = {
 
 /** fallow 3.57 can't read back its own mutation cache: every second run would fail. */
 const MUTATION = ['mutation', '--allow-dirty', '--no-cache', '--time-budget', '10m', '--quiet'] as const
+/**
+ * fallow alone starts one for every two cores, and counts 1 GB for each. One whose tests open databases in memory can take
+ * 7 GB: on 24 cores, twelve filled 48 GB, and the system stopped them halfway.
+ */
+const MOST_RUNNERS = 4
 const preload = (file: string) => `--import=${pathToFileURL(path.join(PACKAGE_ROOT, 'configs', file)).href}`
 
 /** Breaks the changed code in small ways and runs the tests that reach it. */
@@ -79,12 +84,17 @@ function runOn({ root, config }: Pick<Project, 'root' | 'config'>, scope: readon
 	const isServer = hasServer(config.kind)
 	// fallow leaves out code that reaches a database, and with it every permission check of an action. In a backend's
 	// tests the database is in memory, and offline.mjs keeps the rest of the world out of reach.
-	const args = [...MUTATION, ...(isServer ? ['--allow-side-effects'] : []), ...scope]
+	const args = [...MUTATION, ...fewerRunners(), ...(isServer ? ['--allow-side-effects'] : []), ...scope]
 	const preloads = [preload('propertySeed.mjs'), ...(isServer ? [preload('offline.mjs')] : [])]
 	const options = [process.env['NODE_OPTIONS'], ...preloads].filter(Boolean).join(' ')
 	const result = run(root, 'fallow', [...args, '--format', 'json'], { NODE_OPTIONS: options }, DEFAULT_TIMEOUT_MS)
 	const report = reportSchema.safeParse(result.status === 'finished' ? parseJson(reportIn(result.stdout)) : null)
 	return { result, report: report.data ?? null }
+}
+
+/** On fewer cores fallow starts no more than this by itself, and there the flag could only raise it. */
+function fewerRunners(): readonly string[] {
+	return availableParallelism() > MOST_RUNNERS ? ['--concurrency', String(MOST_RUNNERS)] : []
 }
 
 /** Progress lines may surround the report. */
