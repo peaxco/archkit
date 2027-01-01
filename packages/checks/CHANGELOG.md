@@ -3,6 +3,16 @@
 Every release of `@peax/archkit`, newest first. A pull request that raises `version` in `package.json` adds its section
 here: CI fails without one.
 
+## 0.7.1 - 2027-01-01
+
+No config changed, so there is nothing new for `sync` to write.
+
+### Fixed
+
+- Mutation testing could fill the memory of a machine with many cores, and the system then stopped its tests halfway. fallow starts a
+  runner for every two cores, and one whose tests open databases in memory can take 7 GB. `verify` and `test-facts` now run at most
+  four at a time. With more than four cores, a large change can take longer.
+
 ## 0.7.0 - 2026-12-30
 
 `verify` can now fail on backend code that passed before: each finding below is new. No config changed, so there is nothing new for
